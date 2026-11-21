@@ -1,14 +1,14 @@
 {
-  "results_seq": 44,
-  "results_version": "v0.6.3-res.44",
+  "results_seq": 45,
+  "results_version": "v0.6.3-res.45",
   "code_version": "0.6.3",
-  "git_rev": "d73a83f-dirty",
-  "sync_label": "checkpoint-Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s43:20261121T164216Z",
-  "updated_utc": "2026-11-21T16:56:33Z",
+  "git_rev": "0408f4b-dirty",
+  "sync_label": "checkpoint-Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s44:20261121T164216Z",
+  "updated_utc": "2026-11-21T16:57:29Z",
   "consistent_code_versions": false,
   "version_warnings": [
-    "Multiple code versions across model results: 0.5.31, 0.6.0, 0.6.1, 0.6.3",
-    "Repo VERSION is v0.6.3, while models have versions: ['0.5.31', '0.6.0', '0.6.1', '0.6.3']"
+    "Multiple code versions across model results: 0.6.0, 0.6.1, 0.6.3",
+    "Repo VERSION is v0.6.3, while models have versions: ['0.6.0', '0.6.1', '0.6.3']"
   ],
   "models": {
     "HuggingFaceTB__SmolLM3-3B": {
@@ -396,33 +396,33 @@
     },
     "Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s44": {
       "model": "Qwen/Qwen3.5-4B",
-      "code_version": "0.5.31",
-      "git_rev": "73e20d2",
-      "run_id": "20261120T123558Z",
-      "sync_seq": 2,
-      "result_version": "v0.5.31+m2",
+      "code_version": "0.6.3",
+      "git_rev": "0408f4b-dirty",
+      "run_id": "20261121T164216Z",
+      "sync_seq": 3,
+      "result_version": "v0.6.3+m3",
       "diag_pools": {
         "default": {
-          "code_version": "0.5.31",
-          "git_rev": "73e20d2",
-          "run_id": "20261120T123558Z",
+          "code_version": "0.6.3",
+          "git_rev": "0408f4b-dirty",
+          "run_id": "20261121T164216Z",
           "seed": 44,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "strict341": {
-          "code_version": "0.5.31",
-          "git_rev": "73e20d2",
-          "run_id": "20261120T123558Z",
+          "code_version": "0.6.3",
+          "git_rev": "0408f4b-dirty",
+          "run_id": "20261121T164216Z",
           "seed": 44,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         }
       },
       "artifact_sha256": {
-        "calibration_summary.json": "098388476e704810625bf2ef8a3ee2e289013c1e787facb4cc8ffb6a4136fb01",
-        "matrix_summary.json": "64e4efd87d40ff5206e3169a757e528dc453e41d98b9ee08aa85b214b8f3345e",
-        "matrix_summary_strict341.json": "64e4efd87d40ff5206e3169a757e528dc453e41d98b9ee08aa85b214b8f3345e",
+        "calibration_summary.json": "667d572e7a8a88121a01b480047154962021053dc4e5e3bddcc0349ece41ab21",
+        "matrix_summary.json": "6b41d19555f4340a7b04a701a6bdaee60a7c640c85855bfed0210a7fc1b5c107",
+        "matrix_summary_strict341.json": "6b41d19555f4340a7b04a701a6bdaee60a7c640c85855bfed0210a7fc1b5c107",
         "tables_rows.tex": "7c15d94a2ffe3102686344dfa1721e9fed810c6cc0bc8e340ab7b85ffdb5ae75",
         "tables_rows_strict341.tex": "7c15d94a2ffe3102686344dfa1721e9fed810c6cc0bc8e340ab7b85ffdb5ae75",
         "seed_60_cache.jsonl.gz": "ccb8a670610256d087a45ecff86c9830b0c0c26e246dad01fcbe9948f501c879",

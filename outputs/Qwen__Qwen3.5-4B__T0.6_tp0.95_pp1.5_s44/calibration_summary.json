@@ -329,18 +329,18 @@
       }
     }
   },
-  "wall_time_sec": 0.14,
+  "wall_time_sec": 0.13,
   "runtime": {
     "device": "cuda",
     "dtype": "torch.bfloat16"
   },
-  "code_version": "0.5.31",
-  "git_rev": "73e20d2",
-  "run_id": "20261120T123558Z",
+  "code_version": "0.6.3",
+  "git_rev": "0408f4b-dirty",
+  "run_id": "20261121T164216Z",
   "training_params": {
-    "code_version": "0.5.31",
-    "git_rev": "73e20d2",
-    "run_id": "20261120T123558Z",
+    "code_version": "0.6.3",
+    "git_rev": "0408f4b-dirty",
+    "run_id": "20261121T164216Z",
     "model": "Qwen/Qwen3.5-4B",
     "diag_pool": "strict341",
     "device": "cuda",
