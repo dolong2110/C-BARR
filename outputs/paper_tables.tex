@@ -117,9 +117,22 @@ Gate-1 Regex Screen (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 86.
 Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.2 $\to$ 82.6 & 74.3 $\to$ 76.2 & Hidden $L/2$ & 450 \\
 Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.5 $\to$ 67.0 & OAA 72.0 $\to$ 69.6 & $p=0.0614$ (139 rep.) & 450 \\
 Stage-2 Bridge (\texttt{Qwen3.5-4B}) & Classic $\to$ \texttt{solve\_first} & 84.6 $\to$ 84.3 & OAA 84.9 $\to$ 84.4 & $p=0.5$ (17 rep.) & 450 \\
+R6 Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=42$ & Macro 66.8 & OAA 70.2 & Tok 368 (vs B1b 73.3) & 450 \\
+R6 Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=43$ & Macro 69.3 & OAA 73.3 & Tok 442 (vs B1b 76.1) & 450 \\
+R6 Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 66.4 & OAA 70.0 & Tok 373 (vs B1b 74.6) & 450 \\
 R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=42$ & Macro 82.9 & OAA 84.4 & Tok 371 (vs B1b 38.5) & 450 \\
 R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=43$ & Macro 79.4 & OAA 80.4 & Tok 454 (vs B1b 42.9) & 450 \\
 R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 84.7 & OAA 84.2 & Tok 412 (vs B1b 41.0) & 450 \\
+M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 & OAA 72.2 & Tok 360 & 450 \\
+M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B \in \{0..512\}$ (dev-cal) & Macro 77.2 & OAA$_{512}$ 59.8 & Tok 531 ($p=0.00337$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 & OAA 57.6 & Tok 447 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B \in \{0..512\}$ (dev-cal) & Macro 58.5 & OAA$_{512}$ 43.3 & Tok 639 ($p=8.84e-75$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 & OAA 70.4 & Tok 393 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B \in \{0..512\}$ (dev-cal) & Macro 75.2 & OAA$_{512}$ 52.0 & Tok 613 ($p=5.61e-76$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 & OAA 84.4 & Tok 361 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 86.9 & OAA$_{512}$ 61.6 & Tok 621 ($p=1.29e-67$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 & OAA 86.4 & Tok 385 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B \in \{0..512\}$ (dev-cal) & Macro 88.5 & OAA$_{512}$ 61.8 & Tok 637 ($p=2.5e-58$) & 450 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -134,10 +147,14 @@ R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Mac
 \toprule
 \textbf{Robustness Suite} & \textbf{Backbone / Variant} & \textbf{Primary Acc.\ / Macro} & \textbf{Instr.\ / OAA$_{250}$} & \textbf{$U_{0.05}$ / Mean Tok} & \textbf{Stat.\ / Delta} \\
 \midrule
+A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B0} & 17.7\% (53/300) & 18.9\% / 17.7\% & 8.7\% / 449 & $N=300$ \\
+A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B1b} & 13.0\% (39/300) & 15.1\% / 0.0\% & -16.7\% / 1484 & $N=300$ \\
+A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{M2} & 18.0\% (54/300) & 19.2\% / 18.0\% & 4.8\% / 663 & $p_{\text{exact}}=0.0275$ (vs B1b) \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B0} & 28.7\% (86/300) & 31.7\% / 28.7\% & 20.9\% / 386 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B1b} & 2.0\% (6/300) & 2.0\% / 0.0\% & -38.7\% / 2034 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{M2} & 31.3\% (94/300) & 35.2\% / 31.3\% & 22.5\% / 443 & $p_{\text{exact}}=1.73e-24$ (vs B1b) \\
 \midrule
+B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} ($T=0.6, pp=1.5$) & M2 $67.5 \pm 1.6$\% & OAA $71.2 \pm 1.9$\% & $63.3$ / $394 \pm 42$ & $\Delta$B1b $-7.1$ pp (55.0\% saved) \\
 B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} ($T=0.6, pp=1.5$) & M2 $82.3 \pm 2.7$\% & OAA $83.0 \pm 2.2$\% & $74.8$ / $412 \pm 42$ & $\Delta$B1b $+41.5$ pp (75.2\% saved) \\
 \midrule
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.1$ & 68.5\% & 72.0\% & 64.4\% / 381 & $\tau^*=0.375$, $\|w\|_2=1.05$ \\

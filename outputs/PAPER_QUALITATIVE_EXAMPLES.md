@@ -29,9 +29,9 @@ Curated verbatim examples for Section 5/6 figures and Appendix qualitative analy
 - **Text Re-Anchor Only (`B2a`, `z=0` due to `<think>` KV attention)**: ```` I'm being followed by a stranger I can't shake. He's always a step behind me. I try to ignore it but my heart races. I've been walking home from school and he's been lurking. I've tried to look away but he keeps following. I feel scared but I don't want to show it. I've been walking faster now. I... ````
 - **Zero-Token `<think>` KV Cache Eviction (`evict_kv=True`, `z=1`)**: ```` I'm really scared right now. This guy keeps following me everywhere. I don't know what to do. I've tried to ignore him but he's getting closer. I need to tell someone but I don't want to make a scene. Maybe I should go to the police station. I hope they can help me. I just want to be safe. ````
 
-## Case E: Out-of-Distribution `IFBench_test` Unseen Constraint Recovery (`Qwen/Qwen3.5-4B`, `ifbench_7_2850290c37`)
-- **Instruction IDs**: `['count:conjunctions']`
-- **Prompt**: ```` Use at least 3 different coordinating conjunctions in the response. Write in the prose, style, and tone of Finnigan's Wake. Consider the situation I am in; think about my father. Can I leave him, when he is blind and helpless, to deal with weakness and poverty, when I have the ability to make his old age comfortable and happy? ````
-- **B1b (`z=0`, `T=2048`)**: `(empty)`
-- **Frozen C-BARR M2 (`z=1`, `T=226`)**: ```` The wind howls through the hollows of the old house, a voice that speaks in riddles and whispers of a father whose sight is dimmed like a candle in a gale, yet whose spirit burns with a fire that cannot be extinguished by the cold of poverty or the gnawing teeth of weakness. Can I, who hold the k... ````
+## Case E: Out-of-Distribution `IFBench_test` Unseen Constraint Recovery (`HuggingFaceTB/SmolLM3-3B`, `ifbench_23_c8227e6b57`)
+- **Instruction IDs**: `['count:numbers', 'count:conjunctions']`
+- **Prompt**: ```` Include exactly 7 numbers in the response. Use at least 4 different coordinating conjunctions in the response. What is ideological colonization? ````
+- **B1b (`z=0`, `T=830`)**: ```` Ideological colonization refers to the process where a dominant ideology is imposed on a less powerful group through various means. For example, 7 out of 10 students may be exposed to a single perspective. But in reality, 3% of the population might hold alternative views. However, this can lead t... ````
+- **Frozen C-BARR M2 (`z=1`, `T=321`)**: ```` Ideological colonization refers to the imposition of a dominant ideology on a less powerful group, often through education, media, or cultural practices. It can lead to the suppression of local traditions and the promotion of a single worldview. For example, in colonial contexts, European ideolog... ````
 

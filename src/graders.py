@@ -70,7 +70,7 @@ CONCLUSION_HDR_RE = re.compile(
     re.IGNORECASE,
 )
 BOLD_NUM_RE = re.compile(
-    r"\*\*[ \t]*(?:\\\$|\$)?[ \t]*([-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:/\d+)?)(?:[ \t]*[a-zA-Z%$]+)*[ \t]*\*\*"
+    r"\*\*[ \t]*(?:\\\$|\$)?[ \t]*([-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:/\d+)?)[ \tA-Za-z%$]*\*\*"
 )
 CHECK_INLINE_TAIL_RE = re.compile(r"(?:\n|[ \t]+)\*?\([ \t]*check\b[^)]*\)\*?[ \t.]*$", re.IGNORECASE)
 CHECK_BLOCK_RE = re.compile(r"\n[ \t]*\*\*check\b[:\s*]", re.IGNORECASE)

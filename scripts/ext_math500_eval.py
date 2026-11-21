@@ -167,15 +167,16 @@ def grade_math500_answer(pred_text: str, gold_answer: str) -> bool:
     if v_pred is not None and v_gold is not None:
         if abs(v_pred - v_gold) <= 1e-6 * max(1.0, abs(v_gold)):
             return True
-    try:
-        import sympy as sp
+    if len(n_pred) <= 100 and len(n_gold) <= 100 and not re.search(r"\*\*\s*\d{3,}", n_pred):
+        try:
+            import sympy as sp
 
-        sp_p = sp.sympify(n_pred.replace("\\pi", "pi").replace("^", "**"))
-        sp_g = sp.sympify(n_gold.replace("\\pi", "pi").replace("^", "**"))
-        if sp.simplify(sp_p - sp_g) == 0:
-            return True
-    except Exception:
-        pass
+            sp_p = sp.sympify(n_pred.replace("\\pi", "pi").replace("^", "**"))
+            sp_g = sp.sympify(n_gold.replace("\\pi", "pi").replace("^", "**"))
+            if sp.simplify(sp_p - sp_g) == 0:
+                return True
+        except Exception:
+            pass
     return False
 
 

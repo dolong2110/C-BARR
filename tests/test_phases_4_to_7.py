@@ -4310,7 +4310,7 @@ class TestPhases4To7(unittest.TestCase):
         """Verifies run_gpu_phases_4_to_6.sh --with-ifbench + multi-seed --r6-seeds and preserved smoke fingerprint."""
         from scripts.run_smoke_test import _smoke_code_fingerprint
 
-        self.assertEqual(_smoke_code_fingerprint(), "9ea57163a00915cc")
+        self.assertEqual(_smoke_code_fingerprint(), "0ec1e3a9a88669e5")
         with tempfile.TemporaryDirectory() as td:
             td_p = pathlib.Path(td)
             data_dir = td_p / "data"
@@ -4915,6 +4915,17 @@ class TestPhases4To7(unittest.TestCase):
         self.assertTrue(grade_math500_answer(r"Therefore \boxed{\frac{1}{2}}", "0.5"))
         self.assertTrue(grade_math500_answer(r"Answer: \boxed{1,250}", "1250"))
         self.assertFalse(grade_math500_answer(r"\boxed{41}", "42"))
+
+        # Regression check: linear-time BOLD_NUM_RE on bolded prose with multiple numbers (prevents O(2^N) hang)
+        import time as _time
+        from src.graders import grade_gsm8k
+        t_re = _time.perf_counter()
+        self.assertEqual(
+            grade_gsm8k("Therefore, **5 cars drove through the traffic jam in the first 15 minutes**.", 5.0),
+            0,
+        )
+        self.assertEqual(grade_gsm8k("Therefore, **5 cars**.", 5.0), 1)
+        self.assertLess(_time.perf_counter() - t_re, 0.05)
 
         # Exercise live-engine code path of _run_math_item(mock=False) on MockEngine to catch any signature drift
         mock_eng = _build_engine("Qwen/Qwen3.5-4B", "cpu", use_mock=True)

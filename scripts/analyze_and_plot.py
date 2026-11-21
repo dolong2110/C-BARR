@@ -3,9 +3,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 from typing import Any
+
+# Prevent OpenBLAS/OpenMP multi-core thread contention & NFS Matplotlib lock waits on 64-256 core Linux servers
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("MPLCONFIGDIR", "/tmp/cbarr_mpl_cache")
 
 import matplotlib
 matplotlib.use("Agg")
@@ -1990,6 +1997,17 @@ def plot_fig4_horizons_and_w7(
     plt.close(fig)
 
 
+def _peek_bundle_temperature(model_dir: pathlib.Path) -> float | None:
+    """Fast header check on matrix_summary*.json before parsing 450-row JSONL caches."""
+    for cand in ("matrix_summary_diag491.json", "matrix_summary_strict341.json", "matrix_summary.json"):
+        p = model_dir / cand
+        if p.exists():
+            rep = json.loads(p.read_text(encoding="utf-8"))
+            tp = rep.get("training_params") if isinstance(rep.get("training_params"), dict) else {}
+            return float(tp.get("temperature", 0.0) or 0.0)
+    return None
+
+
 def discover_bundles(
     out_dir: pathlib.Path, include_sampled: bool = False
 ) -> dict[str, dict[str, Any]]:
@@ -1999,12 +2017,12 @@ def discover_bundles(
     for sub in sorted(out_dir.iterdir()):
         if not sub.is_dir():
             continue
+        temp = _peek_bundle_temperature(sub)
+        if temp is None or (not include_sampled and temp > 0.0):
+            # Keep greedy (do_sample=False) bundles canonical in primary Phase 7 tables/figures.
+            continue
         bundle = load_model_bundle(sub)
         if bundle is None:
-            continue
-        tp = bundle["report"].get("training_params", {})
-        if not include_sampled and float(tp.get("temperature", 0.0) or 0.0) > 0.0:
-            # Keep greedy (do_sample=False) bundles canonical in primary Phase 7 tables/figures.
             continue
         model_name = bundle["report"]["model"]
         bundles[model_name] = bundle
@@ -2167,12 +2185,13 @@ def discover_sampled_bundles(out_dir: pathlib.Path) -> list[dict[str, Any]]:
     for sub in sorted(out_dir.iterdir()):
         if not sub.is_dir():
             continue
+        temp = _peek_bundle_temperature(sub)
+        if temp is None or temp <= 0.0:
+            continue
         bundle = load_model_bundle(sub)
         if bundle is None:
             continue
-        tp = bundle["report"].get("training_params", {})
-        if float(tp.get("temperature", 0.0) or 0.0) > 0.0:
-            out.append(bundle)
+        out.append(bundle)
     return out
 
 
@@ -2704,6 +2723,7 @@ def main() -> None:
     fig_dir.mkdir(parents=True, exist_ok=True)
     table_dir.mkdir(parents=True, exist_ok=True)
 
+    print(f"[Phase 7] Discovering greedy model bundles in {out_dir}...", flush=True)
     bundles = discover_bundles(out_dir)
     if not bundles:
         raise SystemExit(f"No model matrix summaries found under {out_dir}")
@@ -2717,7 +2737,8 @@ def main() -> None:
         "n_boot": args.n_boot,
         "seed": args.seed,
     }
-    for m_name, bundle in bundles.items():
+    for idx_m, (m_name, bundle) in enumerate(bundles.items(), start=1):
+        print(f"[Phase 7] Statistical & bootstrap audit ({idx_m}/{len(bundles)}): {m_name}...", flush=True)
         stats_out["models"][m_name] = analyze_model_bundle(bundle, n_boot=args.n_boot, seed=args.seed)
 
     # Gate 5 cross-scale + dense parity summary if >=2 models present
@@ -2734,6 +2755,7 @@ def main() -> None:
             },
         }
 
+    print("[Phase 7] Aggregating R6 sampled bundles, tables, and vector PDF figures...", flush=True)
     sampled_bundles = discover_sampled_bundles(out_dir)
     r6_sampled_rows: list[dict[str, Any]] = []
     for sb in sampled_bundles:

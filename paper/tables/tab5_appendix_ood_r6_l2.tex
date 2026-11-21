@@ -9,10 +9,14 @@
 \toprule
 \textbf{Robustness Suite} & \textbf{Backbone / Variant} & \textbf{Primary Acc.\ / Macro} & \textbf{Instr.\ / OAA$_{250}$} & \textbf{$U_{0.05}$ / Mean Tok} & \textbf{Stat.\ / Delta} \\
 \midrule
+A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B0} & 17.7\% (53/300) & 18.9\% / 17.7\% & 8.7\% / 449 & $N=300$ \\
+A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B1b} & 13.0\% (39/300) & 15.1\% / 0.0\% & -16.7\% / 1484 & $N=300$ \\
+A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{M2} & 18.0\% (54/300) & 19.2\% / 18.0\% & 4.8\% / 663 & $p_{\text{exact}}=0.0275$ (vs B1b) \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B0} & 28.7\% (86/300) & 31.7\% / 28.7\% & 20.9\% / 386 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B1b} & 2.0\% (6/300) & 2.0\% / 0.0\% & -38.7\% / 2034 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{M2} & 31.3\% (94/300) & 35.2\% / 31.3\% & 22.5\% / 443 & $p_{\text{exact}}=1.73e-24$ (vs B1b) \\
 \midrule
+B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} ($T=0.6, pp=1.5$) & M2 $67.5 \pm 1.6$\% & OAA $71.2 \pm 1.9$\% & $63.3$ / $394 \pm 42$ & $\Delta$B1b $-7.1$ pp (55.0\% saved) \\
 B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} ($T=0.6, pp=1.5$) & M2 $82.3 \pm 2.7$\% & OAA $83.0 \pm 2.2$\% & $74.8$ / $412 \pm 42$ & $\Delta$B1b $+41.5$ pp (75.2\% saved) \\
 \midrule
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.1$ & 68.5\% & 72.0\% & 64.4\% / 381 & $\tau^*=0.375$, $\|w\|_2=1.05$ \\
