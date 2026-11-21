@@ -236,7 +236,7 @@ def load_stratified_math500(
                 "slice": f"math_level_{lvl}",
                 "level": lvl,
                 "subject": str(row.get("subject", "Math")),
-                "prompt": f"{prob}\nPlease reason concise and put your final answer within \\boxed{{}}.",
+                "prompt": f"{prob}\nPut your final answer within \\boxed{{}}.",
                 "gold": ans,
             }
         )
@@ -300,21 +300,43 @@ def _run_math_item(
                 "think_exhausted": lvl == 5,
             },
         )
-        probe = {"T_probe": 16, "H_first": 0.4, "H_mean": 0.35 * lvl, "H_max": 0.4 * lvl, "I_inertia": int(lvl >= 3), "latency_ms": 1.0}
+        probe = {
+            "T_probe": 16,
+            "hit_eos": bool(lvl <= 2),
+            "H_first": 0.25,
+            "H_mean": 0.20 * lvl,
+            "H_max": 0.22 * lvl,
+            "I_inertia": int(lvl >= 4),
+            "latency_ms": 1.0,
+        }
         fast_done = dict(b0)
         m2_250 = _pack_math_run(
             item,
             {"t_think": "plan", "a_final": f"\\boxed{{{gold}}}" if lvl <= 3 else "\\boxed{0}", "T_think": 200, "T_final": 40, "T_total": 240, "truncated": lvl >= 3},
         )
+        m2_512 = _pack_math_run(
+            item,
+            {"t_think": "med plan", "a_final": f"\\boxed{{{gold}}}" if lvl <= 4 else "\\boxed{0}", "T_think": 340, "T_final": 40, "T_total": 380, "truncated": lvl >= 4},
+        )
         m2_1024 = _pack_math_run(
             item,
             {"t_think": "deep plan", "a_final": f"\\boxed{{{gold}}}", "T_think": 520, "T_final": 45, "T_total": 565, "truncated": False},
         )
-        return {"item": item, "probe": probe, "b0": b0, "fast_done": fast_done, "b1b": b1b, "m2_b250": m2_250, "m2_b1024": m2_1024}
+        return {
+            "item": item,
+            "probe": probe,
+            "b0": b0,
+            "fast_done": fast_done,
+            "b1b": b1b,
+            "m2_b250": m2_250,
+            "m2_b512": m2_512,
+            "m2_b1024": m2_1024,
+        }
 
     g1 = run_gate1_lexical(prompt_str)
     probe_raw = engine.run_gate2_fast_probe(prompt_str, g1=g1, probe_tokens=32)
     fast_raw = engine.complete_fast_probe(dict(probe_raw), max_ans_tokens=1024)
+    probe_raw.pop("_kv_state", None)
     b0_rec = _pack_math_run(item, fast_raw)
 
     b1b_s1_cache: dict[str, Any] = {}
@@ -329,6 +351,7 @@ def _run_math_item(
     b1b_rec = _pack_math_run(item, b1b_raw)
 
     b_250 = max(32, 250 - int(probe_raw["T_probe"]))
+    b_512 = max(64, 512 - int(probe_raw["T_probe"]))
     b_1024 = max(128, 1024 - int(probe_raw["T_probe"]))
     s1_ref = b1b_s1_cache if float(getattr(engine, "temperature", 0.0)) == 0.0 else None
     m2_250 = _pack_math_run(
@@ -336,6 +359,17 @@ def _run_math_item(
         engine.run_capped_think_and_anchor(
             prompt_str,
             budget_b=b_250,
+            anchor_clause="",
+            max_ans_tokens=1024,
+            anchor_locus="post_stripped",
+            precomputed_b1b_s1=s1_ref,
+        ),
+    )
+    m2_512 = _pack_math_run(
+        item,
+        engine.run_capped_think_and_anchor(
+            prompt_str,
+            budget_b=b_512,
             anchor_clause="",
             max_ans_tokens=1024,
             anchor_locus="post_stripped",
@@ -361,6 +395,7 @@ def _run_math_item(
         "fast_done": dict(b0_rec),
         "b1b": b1b_rec,
         "m2_b250": m2_250,
+        "m2_b512": m2_512,
         "m2_b1024": m2_1024,
     }
 
@@ -393,12 +428,17 @@ def summarize_math500_rows(
         esc_250 = (p_esc >= params.tau_prob) or (i_in == 1)
         m2_250 = _merge_probe_slow(probe, r["m2_b250"]) if esc_250 else r["fast_done"]
 
-        # M2_Adapt: fast-exits on low-entropy confident items; escalates to B=250 on moderate uncertainty
-        # and B=1024 when Thinking Inertia or high entropy signals multi-step competition derivation.
-        if i_in == 1 or h_max >= max(0.75, float(params.tau_h_high)):
+        # M2_Adapt: fast-exits immediately if the 32-token non-thinking probe already finished with EOS
+        # and zero Thinking Inertia; otherwise escalates tiered thinking (B=512 -> B=1024) by prefix signals.
+        hit_eos = bool(probe.get("hit_eos", False))
+        m2_512_rec = r.get("m2_b512") or r["m2_b250"]
+        prompt_len = len(str(r["item"].get("prompt", "")))
+        if hit_eos and i_in == 0 and h_max < 0.85:
+            m2_ad = r["fast_done"]
+        elif i_in == 1 or h_max >= 0.60 or (not hit_eos and prompt_len >= 220):
             m2_ad = _merge_probe_slow(probe, r["m2_b1024"])
-        elif p_esc >= params.tau_prob or h_max >= 0.45:
-            m2_ad = _merge_probe_slow(probe, r["m2_b250"])
+        elif not hit_eos or h_max >= 0.35 or p_esc >= params.tau_prob:
+            m2_ad = _merge_probe_slow(probe, m2_512_rec)
         else:
             m2_ad = r["fast_done"]
 

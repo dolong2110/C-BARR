@@ -169,9 +169,28 @@ if [ "$SKIP_U2" -eq 0 ] && [ -d "${OUT_DIR}/HuggingFaceTB__SmolLM3-3B" ]; then
   bash scripts/run_gpu_phases_4_to_6.sh "${R6_WRAP_FLAGS[@]}"
 fi
 
-# 3. Stage U3: Competition-Level Hard Math MATH-500 (Stratified Levels 1-5) on Qwen3.5-4B & SmolLM3-3B
+# 2c. Stage U1b: Regime-Calibrated M2-Adapt across all 6 Stochastic R6 Runs (Qwen3.5-4B & SmolLM3-3B, seeds 42,43,44)
+if [ "$SKIP_U1" -eq 0 ]; then
+  for r6_m in "Qwen/Qwen3.5-4B" "HuggingFaceTB/SmolLM3-3B"; do
+    r6_base="${r6_m//\//__}"
+    for r6_s in 42 43 44; do
+      r6_slug="${r6_base}__T0.6_tp0.95_pp1.5_s${r6_s}"
+      if [ -d "${OUT_DIR}/${r6_slug}" ]; then
+        echo "=== [Spotlight U1b: Sampled R6 M2-Adapt] ${r6_slug} ==="
+        "$PY_BIN" scripts/ext_m2_state_and_adaptive.py \
+          --model "$r6_m" \
+          --model-slug "$r6_slug" \
+          --skip-state-surgery \
+          "${COMMON_PY_FLAGS[@]}"
+        checkpoint_model "$r6_slug" "spotlight-u1b-${r6_slug}"
+      fi
+    done
+  done
+fi
+
+# 3. Stage U3: Competition-Level Hard Math MATH-500 (Stratified Levels 1-5) across 3 Backbones
 if [ "$SKIP_U3" -eq 0 ]; then
-  for m_id in "Qwen/Qwen3.5-4B" "HuggingFaceTB/SmolLM3-3B"; do
+  for m_id in "Qwen/Qwen3.5-4B" "HuggingFaceTB/SmolLM3-3B" "Qwen/Qwen3.5-9B"; do
     m_slug="${m_id//\//__}"
     if [ -d "${OUT_DIR}/${m_slug}" ] || [ "$IS_MOCK" -eq 1 ]; then
       echo "=== [Spotlight U3: Stratified MATH-500 Hard Reasoning] ${m_id} ==="

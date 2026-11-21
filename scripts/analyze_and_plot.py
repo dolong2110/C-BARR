@@ -2125,30 +2125,37 @@ def _aggregate_r6_sampled_summary(r6_rows: list[dict[str, Any]]) -> list[dict[st
         b1b_t_mu, _ = _mean_std([float(x.get("sampled_b1b_tok", 0.0)) for x in grp_sorted])
         b0_m_mu, b0_m_sd = _mean_std([float(x["sampled_b0_macro"]) for x in grp_sorted])
         tok_sav = (100.0 * (b1b_t_mu - m2_t_mu) / b1b_t_mu) if b1b_t_mu > 1e-6 else 0.0
-        summary.append(
-            {
-                "model": model_id,
-                "temperature": temp,
-                "top_p": top_p,
-                "presence_penalty": pp,
-                "n_seeds": len(grp_sorted),
-                "seeds": [int(x.get("seed", 42)) for x in grp_sorted],
-                "b0_macro_mean": b0_m_mu,
-                "b0_macro_std": b0_m_sd,
-                "b1b_macro_mean": b1b_m_mu,
-                "b1b_macro_std": b1b_m_sd,
-                "m2_macro_mean": m2_m_mu,
-                "m2_macro_std": m2_m_sd,
-                "m2_oaa250_mean": m2_o_mu,
-                "m2_oaa250_std": m2_o_sd,
-                "m2_u005_mean": m2_u_mu,
-                "m2_u005_std": m2_u_sd,
-                "m2_tok_mean": m2_t_mu,
-                "m2_tok_std": m2_t_sd,
-                "delta_m2_minus_b1b_pp": 100.0 * (m2_m_mu - b1b_m_mu),
-                "delta_tok_savings_pct": tok_sav,
-            }
-        )
+        entry_s: dict[str, Any] = {
+            "model": model_id,
+            "temperature": temp,
+            "top_p": top_p,
+            "presence_penalty": pp,
+            "n_seeds": len(grp_sorted),
+            "seeds": [int(x.get("seed", 42)) for x in grp_sorted],
+            "b0_macro_mean": b0_m_mu,
+            "b0_macro_std": b0_m_sd,
+            "b1b_macro_mean": b1b_m_mu,
+            "b1b_macro_std": b1b_m_sd,
+            "m2_macro_mean": m2_m_mu,
+            "m2_macro_std": m2_m_sd,
+            "m2_oaa250_mean": m2_o_mu,
+            "m2_oaa250_std": m2_o_sd,
+            "m2_u005_mean": m2_u_mu,
+            "m2_u005_std": m2_u_sd,
+            "m2_tok_mean": m2_t_mu,
+            "m2_tok_std": m2_t_sd,
+            "delta_m2_minus_b1b_pp": 100.0 * (m2_m_mu - b1b_m_mu),
+            "delta_tok_savings_pct": tok_sav,
+        }
+        if all("sampled_m2_adapt_macro" in x for x in grp_sorted):
+            ad_m_mu, ad_m_sd = _mean_std([float(x["sampled_m2_adapt_macro"]) for x in grp_sorted])
+            ad_t_mu, ad_t_sd = _mean_std([float(x.get("sampled_m2_adapt_tok", 0.0)) for x in grp_sorted])
+            entry_s["m2_adapt_macro_mean"] = ad_m_mu
+            entry_s["m2_adapt_macro_std"] = ad_m_sd
+            entry_s["m2_adapt_tok_mean"] = ad_t_mu
+            entry_s["m2_adapt_tok_std"] = ad_t_sd
+            entry_s["delta_m2_adapt_minus_b1b_pp"] = 100.0 * (ad_m_mu - b1b_m_mu)
+        summary.append(entry_s)
     return summary
 
 
@@ -2444,12 +2451,19 @@ def generate_paper_writing_digest(
     r6_sum = stats_out.get("r6_sampled_summary") or []
     if r6_sum:
         for rs in r6_sum:
+            ad_part = (
+                f" | **M2_Adapt={100*rs['m2_adapt_macro_mean']:.1f}+/-{100*rs['m2_adapt_macro_std']:.1f}%** "
+                f"(Tok={rs['m2_adapt_tok_mean']:.0f}+/-{rs['m2_adapt_tok_std']:.0f})"
+                if "m2_adapt_macro_mean" in rs
+                else ""
+            )
             lines.append(
                 f"- **3-Seed Sampled R6 (`{rs['model']}`, seeds `{rs['seeds']}`, `T={rs['temperature']:g}`)**: "
                 f"B0={100*rs['b0_macro_mean']:.1f}+/-{100*rs['b0_macro_std']:.1f}% | "
                 f"B1b={100*rs['b1b_macro_mean']:.1f}+/-{100*rs['b1b_macro_std']:.1f}% | "
                 f"**M2={100*rs['m2_macro_mean']:.1f}+/-{100*rs['m2_macro_std']:.1f}%** "
                 f"(OAA_250={100*rs['m2_oaa250_mean']:.1f}+/-{100*rs['m2_oaa250_std']:.1f}%, Tok={rs['m2_tok_mean']:.0f}+/-{rs['m2_tok_std']:.0f}, TokSav={rs['delta_tok_savings_pct']:.1f}%)"
+                f"{ad_part}"
             )
     else:
         lines.append("- **3-Seed Sampled R6**: *Pending execution (`--part r6`).*")
@@ -2729,25 +2743,29 @@ def main() -> None:
         m2_s = sys_d.get("M2", {})
         b1b_s = sys_d.get("B1b", {})
         b0_s = sys_d.get("B0", {})
-        r6_sampled_rows.append(
-            {
-                "model": m_key,
-                "dir": sb["dir"].name,
-                "temperature": float(tp.get("temperature", 0.0)),
-                "top_p": float(tp.get("top_p", 1.0)),
-                "presence_penalty": float(tp.get("presence_penalty", 0.0)),
-                "seed": int(tp.get("seed", 42)),
-                "n_eval": len(sb.get("items") or []) or 450,
-                "sampled_b0_macro": float(b0_s.get("macro_acc", 0.0)),
-                "sampled_b1b_macro": float(b1b_s.get("macro_acc", 0.0)),
-                "sampled_b1b_tok": float(b1b_s.get("mean_t_tot", 0.0)),
-                "sampled_m2_macro": float(m2_s.get("macro_acc", 0.0)),
-                "sampled_m2_oaa250": float(m2_s.get("oaa_250", 0.0)),
-                "sampled_m2_u005": float(m2_s.get("u_005", 0.0)),
-                "sampled_m2_tok": float(m2_s.get("mean_t_tot", 0.0)),
-                "sampled_m2_loop_rate": float(m2_s.get("loop_rate", 0.0)),
-            }
-        )
+        r6_row: dict[str, Any] = {
+            "model": m_key,
+            "dir": sb["dir"].name,
+            "temperature": float(tp.get("temperature", 0.0)),
+            "top_p": float(tp.get("top_p", 1.0)),
+            "presence_penalty": float(tp.get("presence_penalty", 0.0)),
+            "seed": int(tp.get("seed", 42)),
+            "n_eval": len(sb.get("items") or []) or 450,
+            "sampled_b0_macro": float(b0_s.get("macro_acc", 0.0)),
+            "sampled_b1b_macro": float(b1b_s.get("macro_acc", 0.0)),
+            "sampled_b1b_tok": float(b1b_s.get("mean_t_tot", 0.0)),
+            "sampled_m2_macro": float(m2_s.get("macro_acc", 0.0)),
+            "sampled_m2_oaa250": float(m2_s.get("oaa_250", 0.0)),
+            "sampled_m2_u005": float(m2_s.get("u_005", 0.0)),
+            "sampled_m2_tok": float(m2_s.get("mean_t_tot", 0.0)),
+            "sampled_m2_loop_rate": float(m2_s.get("loop_rate", 0.0)),
+        }
+        sa_r6 = sb.get("ext_m2_state_adaptive")
+        if isinstance(sa_r6, dict) and isinstance((sa_r6.get("systems") or {}).get("M2_Adapt"), dict):
+            ad_s = sa_r6["systems"]["M2_Adapt"]
+            r6_row["sampled_m2_adapt_macro"] = float(ad_s.get("macro_acc", 0.0))
+            r6_row["sampled_m2_adapt_tok"] = float(ad_s.get("mean_t_tot", 0.0))
+        r6_sampled_rows.append(r6_row)
     if r6_sampled_rows:
         stats_out["r6_sampled_validation"] = r6_sampled_rows
     r6_sampled_summary = _aggregate_r6_sampled_summary(r6_sampled_rows)

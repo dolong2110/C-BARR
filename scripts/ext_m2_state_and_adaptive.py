@@ -103,6 +103,7 @@ def _run_item_extensions(
     *,
     model_id: str,
     mock: bool = False,
+    skip_state_surgery: bool = False,
 ) -> dict[str, Any]:
     """Computes missing `m2_b512` and Stage-2 zero-token state surgery (`state_zero_tok`) for one eval_450 row."""
     item = row["item"]
@@ -123,7 +124,7 @@ def _run_item_extensions(
 
     # 2. End-to-end zero-token state surgery on IFEval items (phi_plan==1 or phi_prec==1)
     state_zero_tok: dict[str, Any] | None = None
-    if g1.phi_plan == 1 or g1.phi_prec == 1:
+    if not skip_state_surgery and (g1.phi_plan == 1 or g1.phi_prec == 1):
         src_slow = _select_ifeval_source_slow(row, params)
         t_think = str(src_slow.get("t_think", ""))
         t_think_toks = int(src_slow.get("T_think", 0))
@@ -403,9 +404,28 @@ def summarize_state_and_adaptive(
     }
 
 
-def _needs_gpu_work(row: dict[str, Any], cached_ext: dict[str, Any] | None) -> bool:
+def _read_dir_sampling_cfg(model_dir: pathlib.Path, default_seed: int = 42) -> dict[str, Any]:
+    for fn in ("matrix_summary_strict341.json", "matrix_summary.json"):
+        fp = model_dir / fn
+        if fp.is_file():
+            try:
+                tp = json.loads(fp.read_text(encoding="utf-8")).get("training_params") or {}
+                return {
+                    "temperature": float(tp.get("temperature", 0.0)),
+                    "top_p": float(tp.get("top_p", 1.0)),
+                    "presence_penalty": float(tp.get("presence_penalty", 0.0)),
+                    "seed": int(tp.get("seed", default_seed)),
+                }
+            except Exception:
+                pass
+    return {"temperature": 0.0, "top_p": 1.0, "presence_penalty": 0.0, "seed": int(default_seed)}
+
+
+def _needs_gpu_work(
+    row: dict[str, Any], cached_ext: dict[str, Any] | None, *, skip_state_surgery: bool = False
+) -> bool:
     g1 = run_gate1_lexical(row["item"]["prompt"])
-    need_st = g1.phi_plan == 1 or g1.phi_prec == 1
+    need_st = (not skip_state_surgery) and (g1.phi_plan == 1 or g1.phi_prec == 1)
     if cached_ext is not None:
         has_512 = isinstance(cached_ext.get("m2_b512"), dict) and "a_final" in cached_ext["m2_b512"]
         has_st = (not need_st) or isinstance(cached_ext.get("state_zero_tok"), dict)
@@ -422,7 +442,10 @@ def _run_worker(
     eval_rows: list[dict[str, Any]],
     model_dir: pathlib.Path,
 ) -> None:
-    calibrator = CBARRCalibrator(seed=args.seed)
+    scfg = _read_dir_sampling_cfg(model_dir, default_seed=int(args.seed))
+    eff_seed = int(scfg["seed"])
+    skip_st = bool(args.skip_state_surgery) or float(scfg["temperature"]) > 0.0
+    calibrator = CBARRCalibrator(seed=eff_seed)
     for rows in (seed_rows, dev_rows):
         for r in rows:
             _regrade_cached_gsm8k_row(r)
@@ -442,11 +465,15 @@ def _run_worker(
             existing[str(r["uid"])] = r
 
     my_rows = _contiguous_slice(eval_rows, int(args.shard_id), int(args.num_shards))
-    todo_gpu = [r for r in my_rows if _needs_gpu_work(r, existing.get(str(r["item"]["uid"])))]
+    todo_gpu = [
+        r
+        for r in my_rows
+        if _needs_gpu_work(r, existing.get(str(r["item"]["uid"])), skip_state_surgery=skip_st)
+    ]
     todo_fast = [
         r
         for r in my_rows
-        if str(r["item"]["uid"]) not in existing and not _needs_gpu_work(r, None)
+        if str(r["item"]["uid"]) not in existing and not _needs_gpu_work(r, None, skip_state_surgery=skip_st)
     ]
 
     with cache_path.open("a", encoding="utf-8") as f_out:
@@ -468,12 +495,21 @@ def _run_worker(
                 args.device,
                 use_mock=bool(args.mock),
                 dtype_arg=args.dtype,
+                temperature=float(scfg["temperature"]),
+                top_p=float(scfg["top_p"]),
+                presence_penalty=float(scfg["presence_penalty"]),
+                sampling_seed=eff_seed,
                 local_files_only=bool(args.offline),
             )
             try:
                 for idx, r in enumerate(todo_gpu, start=1):
                     rec = _run_item_extensions(
-                        engine, r, params, model_id=args.model, mock=bool(args.mock)
+                        engine,
+                        r,
+                        params,
+                        model_id=args.model,
+                        mock=bool(args.mock),
+                        skip_state_surgery=skip_st,
                     )
                     f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     f_out.flush()
@@ -497,7 +533,7 @@ def _run_worker(
             encoding="utf-8",
         )
         summary = summarize_state_and_adaptive(
-            args.model, seed_rows, dev_rows, eval_rows, existing, seed=args.seed
+            args.model, seed_rows, dev_rows, eval_rows, existing, seed=eff_seed
         )
         out_json = model_dir / "ext_m2_state_adaptive.json"
         out_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -517,6 +553,7 @@ def main() -> None:
         description="End-to-end M2-ZeroTok state surgery and zero-leakage M2-Adapt multi-horizon evaluation."
     )
     parser.add_argument("--model", type=str, default="Qwen/Qwen3.5-4B")
+    parser.add_argument("--model-slug", type=str, default="")
     parser.add_argument("--out-dir", type=str, default="outputs")
     parser.add_argument("--device", type=str, default="auto")
     parser.add_argument("--dtype", type=str, default="auto")
@@ -532,10 +569,14 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--skip-state-surgery", action="store_true")
     parser.add_argument("--keep-shards", action="store_true")
     args = parser.parse_args()
 
-    model_dir = pathlib.Path(args.out_dir) / model_slug(args.model)
+    slug_eff = args.model_slug.strip() or model_slug(args.model)
+    model_dir = pathlib.Path(args.out_dir) / slug_eff
+    scfg_main = _read_dir_sampling_cfg(model_dir, default_seed=int(args.seed))
+    skip_st_main = bool(args.skip_state_surgery) or float(scfg_main["temperature"]) > 0.0
     seed_rows = _load_jsonl(_ensure_unpacked_jsonl(model_dir, "seed_60_cache"))
     dev_rows = _load_jsonl(_ensure_unpacked_jsonl(model_dir, "dev_60_cache"))
     eval_rows = _load_jsonl(_ensure_unpacked_jsonl(model_dir, "eval_450_cache"))
@@ -553,7 +594,11 @@ def main() -> None:
         for r in _load_jsonl(main_cache):
             existing[str(r["uid"])] = r
 
-    remaining_gpu = [r for r in eval_rows if _needs_gpu_work(r, existing.get(str(r["item"]["uid"])))]
+    remaining_gpu = [
+        r
+        for r in eval_rows
+        if _needs_gpu_work(r, existing.get(str(r["item"]["uid"])), skip_state_surgery=skip_st_main)
+    ]
     if not remaining_gpu or args.mock or str(args.shards).strip() == "1":
         args.num_shards = 1
         args.shard_id = 0
@@ -617,15 +662,18 @@ def main() -> None:
                 sys.executable,
                 str(pathlib.Path(__file__).resolve()),
                 "--model", args.model,
+                "--model-slug", slug_eff,
                 "--out-dir", str(args.out_dir),
                 "--device", "cuda:0",
                 "--dtype", args.dtype,
                 "--shard-id", str(sid),
                 "--num-shards", str(num_shards),
-                "--seed", str(args.seed),
+                "--seed", str(scfg_main["seed"]),
                 "--limit", str(args.limit),
                 "--shard-cache-override", str(s_cache),
             ]
+            if skip_st_main:
+                cmd.append("--skip-state-surgery")
             if args.offline or prewarmed:
                 cmd.append("--offline")
             env = dict(os.environ)
@@ -715,7 +763,7 @@ def main() -> None:
         shutil.rmtree(shard_dir, ignore_errors=True)
 
     summary = summarize_state_and_adaptive(
-        args.model, seed_rows, dev_rows, eval_rows, existing, seed=args.seed
+        args.model, seed_rows, dev_rows, eval_rows, existing, seed=int(scfg_main["seed"])
     )
     out_json = model_dir / "ext_m2_state_adaptive.json"
     out_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

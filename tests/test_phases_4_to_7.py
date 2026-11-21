@@ -5016,6 +5016,36 @@ class TestPhases4To7(unittest.TestCase):
             self.assertIn("M2_ZeroTok", sa_json["systems"])
             self.assertIn("M2_Adapt", sa_json["systems"])
 
+            # Verify --model-slug + --skip-state-surgery on a sampled R6 directory
+            r6_dir = out_dir / "Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s43"
+            r6_dir.mkdir(parents=True)
+            for fname in ("seed_60_cache.jsonl", "dev_60_cache.jsonl", "eval_450_cache.jsonl"):
+                (r6_dir / fname).write_text((m_dir / fname).read_text(encoding="utf-8"), encoding="utf-8")
+            (r6_dir / "matrix_summary_strict341.json").write_text(
+                json.dumps({"model": "Qwen/Qwen3.5-4B", "training_params": {"temperature": 0.6, "top_p": 0.95, "presence_penalty": 1.5, "seed": 43}}),
+                encoding="utf-8",
+            )
+            rc_r6 = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "ext_m2_state_and_adaptive.py"),
+                    "--model",
+                    "Qwen/Qwen3.5-4B",
+                    "--model-slug",
+                    "Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s43",
+                    "--skip-state-surgery",
+                    "--out-dir",
+                    str(out_dir),
+                    "--mock",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rc_r6.returncode, 0, msg=rc_r6.stderr + "\n" + rc_r6.stdout)
+            sa_r6_json = json.loads((r6_dir / "ext_m2_state_adaptive.json").read_text(encoding="utf-8"))
+            self.assertIn("M2_Adapt", sa_r6_json["systems"])
+
 
 if __name__ == "__main__":
     unittest.main()
