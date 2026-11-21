@@ -1,14 +1,14 @@
 {
-  "results_seq": 37,
-  "results_version": "v0.6.1-res.37",
-  "code_version": "0.6.1",
-  "git_rev": "c537bb1-dirty",
-  "sync_label": "checkpoint-HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s44:20261120T200335Z_pr6",
-  "updated_utc": "2026-11-21T07:39:16Z",
+  "results_seq": 38,
+  "results_version": "v0.6.3-res.38",
+  "code_version": "0.6.3",
+  "git_rev": "ce6547d-dirty",
+  "sync_label": "checkpoint-Qwen3.5-4B:20261121T164216Z",
+  "updated_utc": "2026-11-21T16:47:49Z",
   "consistent_code_versions": false,
   "version_warnings": [
-    "Multiple code versions across model results: 0.5.31, 0.6.0, 0.6.1",
-    "Repo VERSION is v0.6.1, while models have versions: ['0.5.31', '0.6.0', '0.6.1']"
+    "Multiple code versions across model results: 0.5.31, 0.6.0, 0.6.1, 0.6.3",
+    "Repo VERSION is v0.6.3, while models have versions: ['0.5.31', '0.6.0', '0.6.1', '0.6.3']"
   ],
   "models": {
     "HuggingFaceTB__SmolLM3-3B": {
@@ -255,46 +255,47 @@
     },
     "Qwen__Qwen3.5-4B": {
       "model": "Qwen/Qwen3.5-4B",
-      "code_version": "0.5.31",
-      "git_rev": "f7a0ebf-dirty",
-      "run_id": "20261120T123558Z",
-      "sync_seq": 7,
-      "result_version": "v0.5.31+m7",
+      "code_version": "0.6.3",
+      "git_rev": "ce6547d-dirty",
+      "run_id": "20261121T164216Z",
+      "sync_seq": 8,
+      "result_version": "v0.6.3+m8",
       "diag_pools": {
         "default": {
-          "code_version": "0.5.31",
-          "git_rev": "f7a0ebf-dirty",
-          "run_id": "20261120T123558Z",
+          "code_version": "0.6.3",
+          "git_rev": "ce6547d-dirty",
+          "run_id": "20261121T164216Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "strict341": {
-          "code_version": "0.5.31",
-          "git_rev": "f7a0ebf-dirty",
-          "run_id": "20261120T123558Z",
+          "code_version": "0.6.3",
+          "git_rev": "ce6547d-dirty",
+          "run_id": "20261121T164216Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "diag491": {
-          "code_version": "0.5.31",
-          "git_rev": "f7a0ebf-dirty",
-          "run_id": "20261120T123558Z",
+          "code_version": "0.6.3",
+          "git_rev": "ce6547d-dirty",
+          "run_id": "20261121T164216Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         }
       },
       "artifact_sha256": {
-        "calibration_summary.json": "4db74793a9ecd72c00d40a53df5566ffa6d5922b7d9c79e80377a15cf66779df",
+        "calibration_summary.json": "cd5d0a61a6c0bfe234340e40001b06eb864705008583a6f612f45481430e4366",
         "eval_450_m2v2_comparison.json": "3978f8972bcd132071a529794379f67fbb90fb3080b07036be2fc139bd2ef3cf",
         "ext_deltanet_blend.json": "860a52427057dd258bbb0b2392b2656d9504ab5b571fcef83faed083f7f78d2e",
         "ext_deltanet_blend_conv_kv.json": "d30d016b5b92c866a41dbd512715b73600eaee9e37f46201cf66348c5ccfe749",
         "ext_ifbench_ood.json": "f45536655acd29c05ad6c03659d52bf9e630312d82966b335bdf7c8f0e65c8b2",
-        "matrix_summary.json": "114e53e8ce841a4a39d4515609002ebf8ec49d7634026b10777bbe35941affc9",
-        "matrix_summary_diag491.json": "114e53e8ce841a4a39d4515609002ebf8ec49d7634026b10777bbe35941affc9",
-        "matrix_summary_strict341.json": "e4713e1cb4f8dc77ed251581cacfcdd4523c00de373a967579ed23accf1b42b3",
+        "ext_m2_state_adaptive.json": "cceb74925d35a022939d80bddc94dfb46567a615780ee28ff555ec8ba899c30a",
+        "matrix_summary.json": "f83ec3446ec293dc87c98e47e87b0fbeb91d5fe510ab17be51b72d1810700369",
+        "matrix_summary_diag491.json": "f83ec3446ec293dc87c98e47e87b0fbeb91d5fe510ab17be51b72d1810700369",
+        "matrix_summary_strict341.json": "51b3b63f73c102786c3db734f5f867e8a13b8cae7cb0a3d8cfc59e0b4d8edb87",
         "prefill_mlp_summary.json": "d46676e666bc770e14313482724660a7e49772217900bc15c5b87b632454bd04",
         "tables_rows.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
         "tables_rows_diag491.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
@@ -305,7 +306,8 @@
         "diag_ehurt_cache.jsonl.gz": "e37361fefe93a74588032893386c9c68279341dd13016cd3f0d14edcdb082ec7",
         "diag_controls_cache.jsonl.gz": "a6b07e825b755a0b7df8dff3c2316735399a219d08d461381bc9a48c49dbb0ac",
         "ext_deltanet_blend_cache.jsonl.gz": "aa02f600a2e4fed47d5ad140085dd9ab83c5f1547e6b6fa267e20050d1494c86",
-        "ext_ifbench_ood_cache.jsonl.gz": "8d1c9ddb14fdbabb88f44a0855b7cad7cffe57819dd507cd03e531f82605622f"
+        "ext_ifbench_ood_cache.jsonl.gz": "8d1c9ddb14fdbabb88f44a0855b7cad7cffe57819dd507cd03e531f82605622f",
+        "ext_m2_state_adaptive_cache.jsonl.gz": "c79248a32784e3d4e176796a6bea05ba895fff8ded7674679f9a49e65b67a155"
       }
     },
     "Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s42": {
