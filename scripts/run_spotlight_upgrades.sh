@@ -90,15 +90,16 @@ checkpoint_model() {
   if [ "$IS_MOCK" -ne 0 ]; then
     return 0
   fi
-  local push_flags=(--commit)
+  local push_flags=(--no-git-push)
   if [ "$DO_PUSH" -eq 1 ]; then
-    push_flags+=(--push)
+    push_flags=(--git-push)
   fi
   "$PY_BIN" scripts/sync_results.py \
-    --mode pack \
+    --mode push \
     --repo-dir . \
     --out-dir "$OUT_DIR" \
-    --only-models "$m_id" \
+    --models "$m_id" \
+    --no-phase7 \
     --no-ledger \
     --label "$label" \
     "${push_flags[@]}" || echo "[WARN] Non-fatal checkpoint sync warning for ${m_id}"
@@ -188,8 +189,12 @@ echo "=== [Spotlight U4: Unified Phase 7 Analysis & Sync] ==="
 "$PY_BIN" scripts/analyze_and_plot.py --out-dir "$OUT_DIR"
 if [ "$IS_MOCK" -eq 0 ]; then
   bash scripts/check_anonymity.sh
-  FINAL_FLAGS=(--mode pack --repo-dir . --out-dir "$OUT_DIR" --label "spotlight-complete" --commit)
-  [ "$DO_PUSH" -eq 1 ] && FINAL_FLAGS+=(--push)
+  FINAL_FLAGS=(--mode push --repo-dir . --out-dir "$OUT_DIR" --label "spotlight-complete")
+  if [ "$DO_PUSH" -eq 1 ]; then
+    FINAL_FLAGS+=(--git-push --strict)
+  else
+    FINAL_FLAGS+=(--no-git-push)
+  fi
   "$PY_BIN" scripts/sync_results.py "${FINAL_FLAGS[@]}"
 fi
 
