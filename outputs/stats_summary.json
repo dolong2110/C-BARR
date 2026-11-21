@@ -535,7 +535,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.375,
           "tau_h_high": 3.143613815307617,
-          "coef_l2_norm": 1.0523685344140135,
+          "coef_l2_norm": 1.052368534414013,
           "dev_esc_rate": 0.5,
           "eval_m2_macro": 0.685,
           "eval_m2_oaa250": 0.72,
@@ -559,7 +559,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.39999999999999997,
           "tau_h_high": 3.143613815307617,
-          "coef_l2_norm": 2.214071549744232,
+          "coef_l2_norm": 2.2140715497442325,
           "dev_esc_rate": 0.4666666666666667,
           "eval_m2_macro": 0.6872222222222223,
           "eval_m2_oaa250": 0.7222222222222222,
@@ -1386,8 +1386,8 @@
             "M2_strict_pct": 7.06
           }
         },
-        "code_version": "0.6.0",
-        "git_rev": "6ea0a74-dirty"
+        "code_version": "0.6.5",
+        "git_rev": "d57ae6a"
       }
     },
     "Qwen/Qwen3.5-0.8B": {
@@ -1925,7 +1925,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.85,
           "tau_h_high": 3.71868634223938,
-          "coef_l2_norm": 0.4994017798022664,
+          "coef_l2_norm": 0.49940177980226647,
           "dev_esc_rate": 0.16666666666666666,
           "eval_m2_macro": 0.5427777777777777,
           "eval_m2_oaa250": 0.5688888888888889,
@@ -1937,7 +1937,7 @@
           "is_prod_effective_c": true,
           "tau_prob": 0.5249999999999999,
           "tau_h_high": 3.71868634223938,
-          "coef_l2_norm": 0.7595148823758696,
+          "coef_l2_norm": 0.7595148823758698,
           "dev_esc_rate": 0.31666666666666665,
           "eval_m2_macro": 0.5361111111111111,
           "eval_m2_oaa250": 0.5622222222222222,
@@ -1949,7 +1949,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.5499999999999999,
           "tau_h_high": 3.71868634223938,
-          "coef_l2_norm": 0.9241965089674451,
+          "coef_l2_norm": 0.9241965089674452,
           "dev_esc_rate": 0.25,
           "eval_m2_macro": 0.5361111111111111,
           "eval_m2_oaa250": 0.5622222222222222,
@@ -1961,7 +1961,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.5499999999999999,
           "tau_h_high": 3.71868634223938,
-          "coef_l2_norm": 1.0430373248697333,
+          "coef_l2_norm": 1.043037324869733,
           "dev_esc_rate": 0.2833333333333333,
           "eval_m2_macro": 0.5361111111111111,
           "eval_m2_oaa250": 0.5622222222222222,
@@ -2737,7 +2737,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.6,
           "tau_h_high": 3.156507134437561,
-          "coef_l2_norm": 1.3746567832626628,
+          "coef_l2_norm": 1.3746567832626626,
           "dev_esc_rate": 0.2833333333333333,
           "eval_m2_macro": 0.7050000000000001,
           "eval_m2_oaa250": 0.7222222222222222,
@@ -2749,7 +2749,7 @@
           "is_prod_effective_c": true,
           "tau_prob": 0.85,
           "tau_h_high": 3.156507134437561,
-          "coef_l2_norm": 2.2884774717246743,
+          "coef_l2_norm": 2.2884774717246756,
           "dev_esc_rate": 0.16666666666666666,
           "eval_m2_macro": 0.6961111111111111,
           "eval_m2_oaa250": 0.7133333333333334,
@@ -2761,7 +2761,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.6,
           "tau_h_high": 3.156507134437561,
-          "coef_l2_norm": 3.243859078275493,
+          "coef_l2_norm": 3.2438590782754932,
           "dev_esc_rate": 0.31666666666666665,
           "eval_m2_macro": 0.7094444444444444,
           "eval_m2_oaa250": 0.7333333333333333,
@@ -2773,7 +2773,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.5499999999999999,
           "tau_h_high": 3.156507134437561,
-          "coef_l2_norm": 4.455030000196505,
+          "coef_l2_norm": 4.455030000196504,
           "dev_esc_rate": 0.43333333333333335,
           "eval_m2_macro": 0.7127777777777777,
           "eval_m2_oaa250": 0.7377777777777778,
@@ -3549,7 +3549,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.575,
           "tau_h_high": 2.536835789680481,
-          "coef_l2_norm": 0.7425137310063827,
+          "coef_l2_norm": 0.7425137310063825,
           "dev_esc_rate": 0.2,
           "eval_m2_macro": 0.8477777777777779,
           "eval_m2_oaa250": 0.8533333333333334,
@@ -3573,7 +3573,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.725,
           "tau_h_high": 2.536835789680481,
-          "coef_l2_norm": 2.078557785009555,
+          "coef_l2_norm": 2.0785577850095547,
           "dev_esc_rate": 0.2,
           "eval_m2_macro": 0.8455555555555555,
           "eval_m2_oaa250": 0.8488888888888889,
@@ -3585,7 +3585,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.775,
           "tau_h_high": 2.536835789680481,
-          "coef_l2_norm": 2.8916418962537165,
+          "coef_l2_norm": 2.891641896253717,
           "dev_esc_rate": 0.2,
           "eval_m2_macro": 0.8455555555555555,
           "eval_m2_oaa250": 0.8488888888888889,
@@ -4935,7 +4935,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.44999999999999996,
           "tau_h_high": 2.66174852848053,
-          "coef_l2_norm": 1.074910805467458,
+          "coef_l2_norm": 1.0749108054674579,
           "dev_esc_rate": 0.5,
           "eval_m2_macro": 0.8588888888888889,
           "eval_m2_oaa250": 0.8577777777777778,
@@ -4947,7 +4947,7 @@
           "is_prod_effective_c": true,
           "tau_prob": 0.475,
           "tau_h_high": 2.66174852848053,
-          "coef_l2_norm": 1.701621504004401,
+          "coef_l2_norm": 1.7016215040044018,
           "dev_esc_rate": 0.43333333333333335,
           "eval_m2_macro": 0.86,
           "eval_m2_oaa250": 0.86,
@@ -4959,7 +4959,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.5,
           "tau_h_high": 2.66174852848053,
-          "coef_l2_norm": 2.2674642582420783,
+          "coef_l2_norm": 2.2674642582420774,
           "dev_esc_rate": 0.4166666666666667,
           "eval_m2_macro": 0.8588888888888889,
           "eval_m2_oaa250": 0.8577777777777778,
@@ -4971,7 +4971,7 @@
           "is_prod_effective_c": false,
           "tau_prob": 0.5499999999999999,
           "tau_h_high": 2.66174852848053,
-          "coef_l2_norm": 2.877997289268369,
+          "coef_l2_norm": 2.877997289268368,
           "dev_esc_rate": 0.3333333333333333,
           "eval_m2_macro": 0.86,
           "eval_m2_oaa250": 0.86,
@@ -5214,8 +5214,8 @@
     }
   },
   "version_audit": {
-    "analyzer_code_version": "0.6.4",
-    "analyzer_git_rev": "075cd88-dirty",
+    "analyzer_code_version": "0.6.5",
+    "analyzer_git_rev": "99280c4",
     "consistent_across_models": true,
     "matches_analyzer_version": false,
     "versions_seen": [
@@ -5233,40 +5233,40 @@
         "code_version": "0.6.3",
         "git_rev": "8e1cb11-dirty",
         "run_id": "20261121T164216Z",
-        "sync_seq": 6,
-        "result_version": "v0.6.3+m6",
+        "sync_seq": 8,
+        "result_version": "v0.6.3+m8",
         "matches_analyzer_version": false
       },
       "Qwen/Qwen3.5-0.8B": {
         "code_version": "0.6.3",
         "git_rev": "b3c156f-dirty",
         "run_id": "20261121T164216Z",
-        "sync_seq": 6,
-        "result_version": "v0.6.3+m6",
+        "sync_seq": 7,
+        "result_version": "v0.6.3+m7",
         "matches_analyzer_version": false
       },
       "Qwen/Qwen3.5-2B": {
         "code_version": "0.6.3",
         "git_rev": "96934c5-dirty",
         "run_id": "20261121T164216Z",
-        "sync_seq": 6,
-        "result_version": "v0.6.3+m6",
+        "sync_seq": 7,
+        "result_version": "v0.6.3+m7",
         "matches_analyzer_version": false
       },
       "Qwen/Qwen3.5-4B": {
         "code_version": "0.6.3",
         "git_rev": "ce6547d-dirty",
         "run_id": "20261121T164216Z",
-        "sync_seq": 8,
-        "result_version": "v0.6.3+m8",
+        "sync_seq": 9,
+        "result_version": "v0.6.3+m9",
         "matches_analyzer_version": false
       },
       "Qwen/Qwen3.5-9B": {
         "code_version": "0.6.3",
         "git_rev": "f1c829c-dirty",
         "run_id": "20261121T164216Z",
-        "sync_seq": 5,
-        "result_version": "v0.6.3+m5",
+        "sync_seq": 6,
+        "result_version": "v0.6.3+m6",
         "matches_analyzer_version": false
       }
     }
@@ -6298,8 +6298,8 @@
           "M2_strict_pct": 7.06
         }
       },
-      "code_version": "0.6.0",
-      "git_rev": "6ea0a74-dirty"
+      "code_version": "0.6.5",
+      "git_rev": "d57ae6a"
     },
     "Qwen/Qwen3.5-4B": {
       "extension": "E5_ifbench_ood",
@@ -7067,8 +7067,8 @@
       },
       "ext_m2_state_adaptive": {
         "model": "HuggingFaceTB/SmolLM3-3B",
-        "code_version": "0.6.0",
-        "git_rev": "6ea0a74-dirty",
+        "code_version": "0.6.5",
+        "git_rev": "264f47f",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.058333333333333334,
@@ -7408,8 +7408,8 @@
     "Qwen/Qwen3.5-0.8B": {
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-0.8B",
-        "code_version": "0.6.0",
-        "git_rev": "6ea0a74-dirty",
+        "code_version": "0.6.5",
+        "git_rev": "d9397e0",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.9583333333333334,
@@ -7749,8 +7749,8 @@
     "Qwen/Qwen3.5-2B": {
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-2B",
-        "code_version": "0.6.0",
-        "git_rev": "6ea0a74-dirty",
+        "code_version": "0.6.5",
+        "git_rev": "f01675a",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.8583333333333333,
@@ -8591,8 +8591,8 @@
       },
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-4B",
-        "code_version": "0.6.0",
-        "git_rev": "6ea0a74-dirty",
+        "code_version": "0.6.5",
+        "git_rev": "96326cf",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.625,
@@ -8932,8 +8932,8 @@
     "Qwen/Qwen3.5-9B": {
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-9B",
-        "code_version": "0.6.0",
-        "git_rev": "6ea0a74-dirty",
+        "code_version": "0.6.5",
+        "git_rev": "4586b71",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.575,
