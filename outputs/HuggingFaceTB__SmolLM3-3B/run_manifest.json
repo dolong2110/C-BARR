@@ -1,52 +1,54 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
   "slug": "HuggingFaceTB__SmolLM3-3B",
-  "code_version": "0.5.31",
-  "git_rev": "f8d621b-dirty",
-  "run_id": "20261120T123558Z",
-  "sync_seq": 5,
-  "result_version": "v0.5.31+m5",
-  "sync_label": "checkpoint-SmolLM3-3B:20261120T123558Z",
-  "updated_utc": "2026-11-20T12:46:24Z",
+  "code_version": "0.6.3",
+  "git_rev": "8e1cb11-dirty",
+  "run_id": "20261121T164216Z",
+  "sync_seq": 6,
+  "result_version": "v0.6.3+m6",
+  "sync_label": "checkpoint-SmolLM3-3B:20261121T164216Z",
+  "updated_utc": "2026-11-21T16:51:29Z",
   "calibration": {
-    "code_version": "0.5.31",
-    "git_rev": "f8d621b-dirty",
-    "run_id": "20261120T123558Z",
+    "code_version": "0.6.3",
+    "git_rev": "8e1cb11-dirty",
+    "run_id": "20261121T164216Z",
     "tau_prob": 0.39999999999999997
   },
   "diag_pools": {
     "default": {
-      "code_version": "0.5.31",
-      "git_rev": "f8d621b-dirty",
-      "run_id": "20261120T123558Z",
+      "code_version": "0.6.3",
+      "git_rev": "8e1cb11-dirty",
+      "run_id": "20261121T164216Z",
       "seed": 42,
       "lam_utility": 0.05,
       "dtype": "torch.bfloat16"
     },
     "strict341": {
-      "code_version": "0.5.31",
-      "git_rev": "f8d621b-dirty",
-      "run_id": "20261120T123558Z",
+      "code_version": "0.6.3",
+      "git_rev": "8e1cb11-dirty",
+      "run_id": "20261121T164216Z",
       "seed": 42,
       "lam_utility": 0.05,
       "dtype": "torch.bfloat16"
     },
     "diag491": {
-      "code_version": "0.5.31",
-      "git_rev": "f8d621b-dirty",
-      "run_id": "20261120T123558Z",
+      "code_version": "0.6.3",
+      "git_rev": "8e1cb11-dirty",
+      "run_id": "20261121T164216Z",
       "seed": 42,
       "lam_utility": 0.05,
       "dtype": "torch.bfloat16"
     }
   },
   "artifact_sha256": {
-    "calibration_summary.json": "9d5f4bede339c71469c0cac101a329c87452055fa518670e84d2db0ef1e30cde",
+    "calibration_summary.json": "6983f48cd7f545828d46e18597f4824064ca73fd11b80c87ec1d14f9be316dc6",
     "eval_450_m2v2_comparison.json": "7db0523f01b4fd950c8ef12cb9fa3d03c8bca186880eb2e3c453ca8498c8c78f",
     "ext_deltanet_blend_evict_kv.json": "1ed0eb3177b9bb93576b4e5364dc82246fe2c5c549aa874ecc1617feb036fb58",
-    "matrix_summary.json": "f1b84c08131b61a24a7f95331eddc35eb506d5b6fddc095d28847209d5593bb4",
-    "matrix_summary_diag491.json": "f1b84c08131b61a24a7f95331eddc35eb506d5b6fddc095d28847209d5593bb4",
-    "matrix_summary_strict341.json": "70d0e9a62b56117cb248375c29f079cbef8a61e25f93f76039e8d799f5620a4f",
+    "ext_ifbench_ood.json": "8f0387405027db3a354ce074228add048122205ec824823836c08fdbb0842187",
+    "ext_m2_state_adaptive.json": "7c6e349a1b6810d3409efe5aef253a9d6180dfcf17d3f93d11bc880808e4b110",
+    "matrix_summary.json": "6f4a2f87a33b65732e2729122ab8488a85ad7e6575ae7055d0b52518bf31c349",
+    "matrix_summary_diag491.json": "6f4a2f87a33b65732e2729122ab8488a85ad7e6575ae7055d0b52518bf31c349",
+    "matrix_summary_strict341.json": "a1c97f70aefdbfb96be99752c2c1adb31d744ec7a8671d54252635e000195cd2",
     "prefill_mlp_summary.json": "9391797180b65292fa62960192825073e560127fde09244622b15e0e4de84c78",
     "tables_rows.tex": "3be385eaaf025325871e792f1b32ef7ea4bea36a0291f8492e90c5ea09510d99",
     "tables_rows_diag491.tex": "3be385eaaf025325871e792f1b32ef7ea4bea36a0291f8492e90c5ea09510d99",
@@ -56,6 +58,8 @@
     "eval_450_cache.jsonl.gz": "68cfdb3a5cfd9d20580bccb2bd8bd3befcf508724fecae96faf9f61d8636e10d",
     "diag_ehurt_cache.jsonl.gz": "270dece315bfc6c325f635b36c2495a42caa35a103f60ff8c21787606ed2ce68",
     "diag_controls_cache.jsonl.gz": "16c1d6fd45c692ef810a3759054e5463809002c963b2be1dfb33a48e2c786019",
-    "ext_deltanet_blend_cache.jsonl.gz": "79de8f0cbbfcba08f5bfbe9a185df1d2b6205d72fbf40ae804442e351037700d"
+    "ext_deltanet_blend_cache.jsonl.gz": "79de8f0cbbfcba08f5bfbe9a185df1d2b6205d72fbf40ae804442e351037700d",
+    "ext_ifbench_ood_cache.jsonl.gz": "1de387f2769d8623edb62fe0492511d82ec2a99a2efec40ea09ca9310ef3f291",
+    "ext_m2_state_adaptive_cache.jsonl.gz": "9ad6e1a766677216c4c7116561d1e57337e8e6adecce1985839ce8691f111191"
   }
 }
