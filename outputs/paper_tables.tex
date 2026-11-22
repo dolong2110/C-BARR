@@ -158,7 +158,9 @@ A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B1b} & 2.0\% (6/300) & 2.0\% / 0.
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{M2} & 31.3\% (94/300) & 35.2\% / 31.3\% & 22.5\% / 443 & $p_{\text{exact}}=1.73e-24$ (vs B1b) \\
 \midrule
 B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} ($T=0.6, pp=1.5$) & M2 $67.5 \pm 1.6$\% & OAA $71.2 \pm 1.9$\% & $63.3$ / $394 \pm 42$ & $\Delta$B1b $-7.1$ pp (55.0\% saved) \\
+B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} (M2-Adapt, $T=0.6$) & M2-Adapt $70.2 \pm 1.4$\% & B0 $65.9$\% / B1b $74.6$\% & Tok $484 \pm 11$ & $\Delta$B1b $-4.4$ pp \\
 B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} ($T=0.6, pp=1.5$) & M2 $82.3 \pm 2.7$\% & OAA $83.0 \pm 2.2$\% & $74.8$ / $412 \pm 42$ & $\Delta$B1b $+41.5$ pp (75.2\% saved) \\
+B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} (M2-Adapt, $T=0.6$) & M2-Adapt $84.4 \pm 2.3$\% & B0 $82.8$\% / B1b $40.8$\% & Tok $605 \pm 6$ & $\Delta$B1b $+43.6$ pp \\
 \midrule
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.1$ & 68.5\% & 72.0\% & 64.4\% / 381 & $\tau^*=0.375$, $\|w\|_2=1.05$ \\
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.25$ (prod) & 68.5\% & 72.0\% & 64.6\% / 371 & $\tau^*=0.400$, $\|w\|_2=1.63$ \\

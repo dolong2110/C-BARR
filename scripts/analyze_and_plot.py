@@ -1372,6 +1372,14 @@ def generate_latex_table_parts(
                 f"${100*rs['m2_u005_mean']:.1f}$ / ${rs['m2_tok_mean']:.0f} \\pm {rs['m2_tok_std']:.0f}$ & "
                 f"$\\Delta$B1b ${rs['delta_m2_minus_b1b_pp']:+.1f}$ pp ({rs['delta_tok_savings_pct']:.1f}\\% saved) \\\\"
             )
+            if "m2_adapt_macro_mean" in rs:
+                t5_lines.append(
+                    f"B: Sampled ($k={rs['n_seeds']}$: {seeds_str}) & \\texttt{{{m_short}}} (M2-Adapt, $T={rs['temperature']:g}$) & "
+                    f"M2-Adapt ${100*rs['m2_adapt_macro_mean']:.1f} \\pm {100*rs['m2_adapt_macro_std']:.1f}$\\% & "
+                    f"B0 ${100*rs['b0_macro_mean']:.1f}$\\% / B1b ${100*rs['b1b_macro_mean']:.1f}$\\% & "
+                    f"Tok ${rs['m2_adapt_tok_mean']:.0f} \\pm {rs['m2_adapt_tok_std']:.0f}$ & "
+                    f"$\\Delta$B1b ${rs['delta_m2_adapt_minus_b1b_pp']:+.1f}$ pp \\\\"
+                )
     elif r6_sampled:
         t5_lines.append(r"\midrule")
         for r6 in r6_sampled:

@@ -5,7 +5,7 @@
 \item {\bf Claims}
     \item[] Question: Do the main claims made in the abstract and introduction accurately reflect the paper's contributions and scope?
     \item[] Answer: \answerYes{}
-    \item[] Justification: The abstract and Section~\ref{sec:intro} match our theoretical guarantee (Proposition~\ref{prop:conformal} in Section~\ref{sec:method}) and empirical findings across five frozen backbones (0.8B--9B, Sections~\ref{sec:main_results}--\ref{sec:mechanistic}) and out-of-distribution constraints (\texttt{IFBench}, Appendix~\ref{app:robustness}), while explicitly bounding our scope to interactive reasoning budgets ($B \le 250$--$512$) and verifiable evaluation suites (Section~\ref{sec:limitations}).
+    \item[] Justification: The abstract and Section~\ref{sec:intro} match our theoretical guarantee (Proposition~\ref{prop:conformal} in Section~\ref{sec:method}) and empirical findings across five frozen backbones (0.8B--9B, Sections~\ref{sec:main_results}--\ref{sec:mechanistic}) and out-of-distribution suites (\texttt{IFBench} and \texttt{MATH-500}, Section~\ref{sec:mechanistic} and Appendix~\ref{app:robustness}), while explicitly bounding our scope to bounded deliberation horizons ($B \le 250$--$1024$) and verifiable evaluation suites (Section~\ref{sec:limitations}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the abstract and introduction do not include the claims made in the paper.
@@ -17,7 +17,7 @@
 \item {\bf Limitations}
     \item[] Question: Does the paper discuss the limitations of the work performed by the authors?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Section~\ref{sec:limitations} explicitly analyzes three core limitations: (i) multi-hundred-token deliberation ceilings on dense models and competition-level reasoning under tight $B \le 250$ SLAs, (ii) lexical Gate-1 sensitivity under surface-form paraphrasing (quantified via \texttt{IFEval++} and \texttt{IFBench} in Section~\ref{sec:mechanistic}), and (iii) residual semantic interference in deeply entangled traces.
+    \item[] Justification: Section~\ref{sec:limitations} explicitly analyzes three core limitations: (i) multi-hundred-token deliberation ceilings under strict $B \le 250$ SLAs (resolved up to $B \le 512$--$1024$ via \textbf{M2-Adapt}, leaving ultra-long $B \ge 8192$ horizons open), (ii) lexical Gate-1 sensitivity under surface-form paraphrasing (quantified via \texttt{IFEval++} and \texttt{IFBench} in Section~\ref{sec:mechanistic}), and (iii) residual semantic interference in deeply entangled traces.
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper has no limitation while the answer \answerNo{} means that the paper has limitations, but those are not discussed in the paper. 
@@ -84,7 +84,7 @@
 \item {\bf Experimental setting/details}
     \item[] Question: Does the paper specify all the training and test details (e.g., data splits, hyperparameters, how they were chosen, type of optimizer) necessary to understand the results?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Section~\ref{sec:setup} and Appendix~\ref{app:repro} detail all frozen split sizes ($\texttt{seed\_60}$, $\texttt{dev\_60}$, $\texttt{eval\_450}$, $\texttt{diag\_341\_strict}$, $\texttt{diag\_491}$, and \texttt{IFBench} $N=300$), standardized L2 logistic calibration ($C=0.25$ plus sensitivity over $C \in \{0.1, 0.25, 0.5, 1.0\}$ in Table~\ref{tab:appendix_b_robustness}), threshold grid ($M=29$ over $[0.20, 0.90]$), utility penalty $\lambda=0.05$, and answer token cap ($1024$).
+    \item[] Justification: Section~\ref{sec:setup} and Appendix~\ref{app:repro} detail all frozen split sizes ($\texttt{seed\_60}$, $\texttt{dev\_60}$, $\texttt{eval\_450}$, $\texttt{diag\_341\_strict}$, $\texttt{diag\_491}$, \texttt{IFBench} $N=300$, and stratified \texttt{MATH-500} $N=200$), standardized L2 logistic calibration ($C=0.25$ plus sensitivity over $C \in \{0.1, 0.25, 0.5, 1.0\}$ in Table~\ref{tab:appendix_b_robustness}), threshold grid ($M=29$ over $[0.20, 0.90]$), utility penalty $\lambda=0.05$, and answer token cap ($1024$).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not include experiments.
@@ -162,7 +162,7 @@
 \item {\bf Licenses for existing assets}
     \item[] Question: Are the creators or original owners of assets (e.g., code, data, models), used in the paper, properly credited and are the license and terms of use explicitly mentioned and properly respected?
     \item[] Answer: \answerYes{}
-    \item[] Justification: All datasets (\texttt{GSM8K}, \texttt{CommonsenseQA}, \texttt{IFEval}, \texttt{IFBench}) and model checkpoints (\texttt{Qwen3.5-0.8B/2B/4B/9B}, \texttt{SmolLM3-3B}) are cited in Section~\ref{sec:setup} and listed with exact versions, repositories, and permissive open-source licenses (MIT and Apache-2.0) in Appendix~\ref{app:repro} (Table~\ref{tab:asset_licenses}).
+    \item[] Justification: All datasets (\texttt{GSM8K}, \texttt{CommonsenseQA}, \texttt{IFEval}, \texttt{IFBench}, \texttt{MATH-500}) and model checkpoints (\texttt{Qwen3.5-0.8B/2B/4B/9B}, \texttt{SmolLM3-3B}) are cited in Section~\ref{sec:setup} and listed with exact versions, repositories, and permissive open-source licenses (MIT, Apache-2.0, and ODC-BY) in Appendix~\ref{app:repro} (Table~\ref{tab:asset_licenses}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not use existing assets.
