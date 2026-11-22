@@ -3,7 +3,7 @@
 % Table 1: Main C-BARR Comparison (Qwen/Qwen3.5-4B)
 \begin{table}[t]
 \centering
-\caption{Main results across the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Headline evaluation leads with MacroAcc, $U_{0.05}$, $\text{AUC}_{\text{OAA}}$, and Token Savings; $\text{OAA}_{250}$ equals MicroAcc on \textbf{M2} by D13 cap design ($\le 250$ SLA). $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b} (exploratory 12-way exact McNemar); $^\ddagger p_{\text{Holm},4} < 0.05$ (pre-registered 4-pair confirmatory family).}
+\caption{Main results across the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Headline evaluation leads with MacroAcc, $U_{0.05}$, $\text{AUC}_{\text{OAA}}$, and Token Savings; $\text{OAA}_{250}$ equals MicroAcc on \textbf{M2} by tiered cap design ($\le 250$ SLA). $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b} (exploratory 12-way exact McNemar); $^\ddagger p_{\text{Holm},4} < 0.05$ (pre-registered 4-pair confirmatory family).}
 \label{tab:main_results}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccccccc}
@@ -26,7 +26,7 @@ M2-250: C-BARR Fixed Cap ($B=250$ + Post-Anc.) & 92.0 & 90.7 & 81.3 & 85.0 & 81.
 M2-Pre: Tiered $\{64,128,250\}$ + Pre-Anc. & 92.0 & 89.3 & 81.3 & 83.3 & 81.7 & 70.0 & 82.9$^\dagger$ & 84.0 & 82.6 & 76.7 & 364 / 1.04 \\
 \textbf{M2: Full C-BARR ($\{64,128,250\}$ + Post-Anc.)} & 92.0 & 90.7 & 81.3 & 83.3 & 83.3 & 76.7 & 84.6$^{\dagger\ddagger}$ & 84.9 & 83.4 & 77.7 & 360 / 1.04 \\
 M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 92.0 & 90.7 & 81.3 & 83.3 & 91.7 & 73.3 & 85.4 & 85.8 & 83.6 & 78.1 & 384 / 1.04 \\
-M2-512: C-BARR Aux.\ Cap ($B=512$, R3) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 86.1 & 65.6 & 80.7 & 76.9 & 445 / 1.04 \\
+M2-512: C-BARR Aux.\ Cap ($B=512$) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 86.1 & 65.6 & 80.7 & 76.9 & 445 / 1.04 \\
 \midrule
 \textit{Instance-Level Oracle\_UB} & 97.3 & 98.7 & 92.7 & 93.3 & 93.3 & 90.0 & 94.2 & 92.2 & 92.3 & 88.4 & 300 / 1.00 \\
 \bottomrule
@@ -56,7 +56,7 @@ M2-512: C-BARR Aux.\ Cap ($B=512$, R3) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3
 % Table 3: Section 6 Causal Diagnostic Control on E_hurt
 \begin{table}[t]
 \centering
-\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring. Pooled (\texttt{diag\_491}): A1=100.0\% (416/416), B2a=89.7\% (373/416), $p_{\text{mid},\text{B2a vs B1b}}=5.2e-113$.}
+\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring. Pooled (\texttt{diag\_491}): A1=100.0\% (416/416), B2a=89.7\% (373/416), $p_{\text{mid},\text{B2a vs B1b}}=5.20 \times 10^{-113}$.}
 \label{tab:diagnostic_control}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccccc}
@@ -83,7 +83,7 @@ Control B3: Intra-Trace Cut (No Re-Anchor) & Halves distance; keeps early primin
 % Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions (Qwen/Qwen3.5-4B)
 \begin{table}[t]
 \centering
-\caption{Gate-2 probe-horizon ablation ($K \in \{1,4,8,16,32\}$) and optional mechanistic extensions (\texttt{Qwen3.5-4B}): DeltaNet recurrent-state blending on \texttt{E\_hurt} and multi-head prefill probing under \texttt{IFEval++} paraphrase shift.}
+\caption{Gate-2 probe-horizon ablation ($K \in \{1,4,8,16,32\}$ on \texttt{Qwen3.5-4B}) and extended mechanistic/robustness ablations across backbones: DeltaNet recurrent+conv state blending, dense \texttt{<think>} KV eviction, prefill MLP probing under \texttt{IFEval++} paraphrase shift, Stage-2 completion bridge replays, $T=0.6$ stochastic runs, \textbf{M2-ZeroTok}, \textbf{M2-Adapt}, and \texttt{MATH-500}.}
 \label{tab:extensions_w7}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
@@ -116,25 +116,25 @@ Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.1 
 Gate-1 Regex Screen (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\to$ 78.9 & 86.7 $\to$ 76.1 & Lexical Rules & 450 \\
 Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.2 $\to$ 82.6 & 74.3 $\to$ 76.2 & Hidden $L/2$ & 450 \\
 Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.5 $\to$ 67.0 & OAA 72.0 $\to$ 69.6 & $p=0.0614$ (139 rep.) & 450 \\
-Stage-2 Bridge (\texttt{Qwen3.5-4B}) & Classic $\to$ \texttt{solve\_first} & 84.6 $\to$ 84.3 & OAA 84.9 $\to$ 84.4 & $p=0.5$ (17 rep.) & 450 \\
-R6 Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=42$ & Macro 66.8 & OAA 70.2 & Tok 368 (vs B1b 73.3) & 450 \\
-R6 Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=43$ & Macro 69.3 & OAA 73.3 & Tok 442 (vs B1b 76.1) & 450 \\
-R6 Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 66.4 & OAA 70.0 & Tok 373 (vs B1b 74.6) & 450 \\
-R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=42$ & Macro 82.9 & OAA 84.4 & Tok 371 (vs B1b 38.5) & 450 \\
-R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=43$ & Macro 79.4 & OAA 80.4 & Tok 454 (vs B1b 42.9) & 450 \\
-R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 84.7 & OAA 84.2 & Tok 412 (vs B1b 41.0) & 450 \\
+Stage-2 Bridge (\texttt{Qwen3.5-4B}) & Classic $\to$ \texttt{solve\_first} & 84.6 $\to$ 84.3 & OAA 84.9 $\to$ 84.4 & $p=0.50$ (17 rep.) & 450 \\
+Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=42$ & Macro 66.8 & OAA 70.2 & Tok 368 (vs B1b 73.3) & 450 \\
+Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=43$ & Macro 69.3 & OAA 73.3 & Tok 442 (vs B1b 76.1) & 450 \\
+Sampled M2 (\texttt{SmolLM3-3B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 66.4 & OAA 70.0 & Tok 373 (vs B1b 74.6) & 450 \\
+Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=42$ & Macro 82.9 & OAA 84.4 & Tok 371 (vs B1b 38.5) & 450 \\
+Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=43$ & Macro 79.4 & OAA 80.4 & Tok 454 (vs B1b 42.9) & 450 \\
+Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 84.7 & OAA 84.2 & Tok 412 (vs B1b 41.0) & 450 \\
 M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 & OAA 72.2 & Tok 360 & 450 \\
-M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B \in \{0..512\}$ (dev-cal) & Macro 77.2 & OAA$_{512}$ 59.8 & Tok 531 ($p=0.00337$) & 450 \\
+M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B \in \{0..512\}$ (dev-cal) & Macro 77.2 & OAA$_{512}$ 59.8 & Tok 531 ($p=0.0034$) & 450 \\
 MATH-500 L1--L5 (\texttt{SmolLM3-3B}) & B0 / B1b $\to$ M2-Adapt & 74.5 / 61.5 $\to$ 76.0 & L4--5: 58.8 & Tok 1377 (vs 1657) & 200 \\
 M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 & OAA 57.6 & Tok 447 & 450 \\
-M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B \in \{0..512\}$ (dev-cal) & Macro 58.5 & OAA$_{512}$ 43.3 & Tok 639 ($p=8.84e-75$) & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B \in \{0..512\}$ (dev-cal) & Macro 58.5 & OAA$_{512}$ 43.3 & Tok 639 ($p=8.84 \times 10^{-75}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 & OAA 70.4 & Tok 393 & 450 \\
-M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B \in \{0..512\}$ (dev-cal) & Macro 75.2 & OAA$_{512}$ 52.0 & Tok 613 ($p=5.61e-76$) & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B \in \{0..512\}$ (dev-cal) & Macro 75.2 & OAA$_{512}$ 52.0 & Tok 613 ($p=5.61 \times 10^{-76}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 & OAA 84.4 & Tok 361 & 450 \\
-M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 86.9 & OAA$_{512}$ 61.6 & Tok 621 ($p=1.29e-67$) & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 86.9 & OAA$_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-4B}) & B0 / B1b $\to$ M2-Adapt & 70.0 / 24.5 $\to$ 75.5 & L4--5: 58.8 & Tok 1606 (vs 1930) & 200 \\
 M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 & OAA 86.4 & Tok 385 & 450 \\
-M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B \in \{0..512\}$ (dev-cal) & Macro 88.5 & OAA$_{512}$ 61.8 & Tok 637 ($p=2.5e-58$) & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B \in \{0..512\}$ (dev-cal) & Macro 88.5 & OAA$_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-9B}) & B0 / B1b $\to$ M2-Adapt & 70.5 / 26.5 $\to$ 74.5 & L4--5: 58.8 & Tok 1579 (vs 1872) & 200 \\
 \bottomrule
 \end{tabular}}
@@ -151,15 +151,15 @@ MATH-500 L1--L5 (\texttt{Qwen3.5-9B}) & B0 / B1b $\to$ M2-Adapt & 70.5 / 26.5 $\
 \textbf{Robustness Suite} & \textbf{Backbone / Variant} & \textbf{Primary Acc.\ / Macro} & \textbf{Instr.\ / OAA$_{250}$} & \textbf{$U_{0.05}$ / Mean Tok} & \textbf{Stat.\ / Delta} \\
 \midrule
 A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B0} & 17.7\% (53/300) & 18.9\% / 17.7\% & 8.7\% / 449 & $N=300$ \\
-A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B1b} & 13.0\% (39/300) & 15.1\% / 0.0\% & -16.7\% / 1484 & $N=300$ \\
+A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B1b} & 13.0\% (39/300) & 15.1\% / 0.0\% & $-16.7\%$ / 1484 & $N=300$ \\
 A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{M2} & 18.0\% (54/300) & 19.2\% / 18.0\% & 4.8\% / 663 & $p_{\text{exact}}=0.0275$ (vs B1b) \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B0} & 28.7\% (86/300) & 31.7\% / 28.7\% & 20.9\% / 386 & $N=300$ \\
-A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B1b} & 2.0\% (6/300) & 2.0\% / 0.0\% & -38.7\% / 2034 & $N=300$ \\
-A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{M2} & 31.3\% (94/300) & 35.2\% / 31.3\% & 22.5\% / 443 & $p_{\text{exact}}=1.73e-24$ (vs B1b) \\
+A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B1b} & 2.0\% (6/300) & 2.0\% / 0.0\% & $-38.7\%$ / 2034 & $N=300$ \\
+A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{M2} & 31.3\% (94/300) & 35.2\% / 31.3\% & 22.5\% / 443 & $p_{\text{exact}}=1.73 \times 10^{-24}$ (vs B1b) \\
 \midrule
-B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} ($T=0.6, pp=1.5$) & M2 $67.5 \pm 1.6$\% & OAA $71.2 \pm 1.9$\% & $63.3$ / $394 \pm 42$ & $\Delta$B1b $-7.1$ pp (55.0\% saved) \\
+B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} ($T=0.6, \text{pp}=1.5$) & M2 $67.5 \pm 1.6$\% & OAA $71.2 \pm 1.9$\% & $63.3$ / $394 \pm 42$ & $\Delta$B1b $-7.1$ pp (55.0\% saved) \\
 B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} (M2-Adapt, $T=0.6$) & M2-Adapt $70.2 \pm 1.4$\% & B0 $65.9$\% / B1b $74.6$\% & Tok $484 \pm 11$ & $\Delta$B1b $-4.4$ pp \\
-B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} ($T=0.6, pp=1.5$) & M2 $82.3 \pm 2.7$\% & OAA $83.0 \pm 2.2$\% & $74.8$ / $412 \pm 42$ & $\Delta$B1b $+41.5$ pp (75.2\% saved) \\
+B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} ($T=0.6, \text{pp}=1.5$) & M2 $82.3 \pm 2.7$\% & OAA $83.0 \pm 2.2$\% & $74.8$ / $412 \pm 42$ & $\Delta$B1b $+41.5$ pp (75.2\% saved) \\
 B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} (M2-Adapt, $T=0.6$) & M2-Adapt $84.4 \pm 2.3$\% & B0 $82.8$\% / B1b $40.8$\% & Tok $605 \pm 6$ & $\Delta$B1b $+43.6$ pp \\
 \midrule
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.1$ & 68.5\% & 72.0\% & 64.4\% / 381 & $\tau^*=0.375$, $\|w\|_2=1.05$ \\

@@ -2,7 +2,7 @@
 % Table 1: Main C-BARR Comparison (Qwen/Qwen3.5-4B)
 \begin{table}[t]
 \centering
-\caption{Main results across the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Headline evaluation leads with MacroAcc, $U_{0.05}$, $\text{AUC}_{\text{OAA}}$, and Token Savings; $\text{OAA}_{250}$ equals MicroAcc on \textbf{M2} by D13 cap design ($\le 250$ SLA). $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b} (exploratory 12-way exact McNemar); $^\ddagger p_{\text{Holm},4} < 0.05$ (pre-registered 4-pair confirmatory family).}
+\caption{Main results across the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Headline evaluation leads with MacroAcc, $U_{0.05}$, $\text{AUC}_{\text{OAA}}$, and Token Savings; $\text{OAA}_{250}$ equals MicroAcc on \textbf{M2} by tiered cap design ($\le 250$ SLA). $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b} (exploratory 12-way exact McNemar); $^\ddagger p_{\text{Holm},4} < 0.05$ (pre-registered 4-pair confirmatory family).}
 \label{tab:main_results}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccccccc}
@@ -25,7 +25,7 @@ M2-250: C-BARR Fixed Cap ($B=250$ + Post-Anc.) & 92.0 & 90.7 & 81.3 & 85.0 & 81.
 M2-Pre: Tiered $\{64,128,250\}$ + Pre-Anc. & 92.0 & 89.3 & 81.3 & 83.3 & 81.7 & 70.0 & 82.9$^\dagger$ & 84.0 & 82.6 & 76.7 & 364 / 1.04 \\
 \textbf{M2: Full C-BARR ($\{64,128,250\}$ + Post-Anc.)} & 92.0 & 90.7 & 81.3 & 83.3 & 83.3 & 76.7 & 84.6$^{\dagger\ddagger}$ & 84.9 & 83.4 & 77.7 & 360 / 1.04 \\
 M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 92.0 & 90.7 & 81.3 & 83.3 & 91.7 & 73.3 & 85.4 & 85.8 & 83.6 & 78.1 & 384 / 1.04 \\
-M2-512: C-BARR Aux.\ Cap ($B=512$, R3) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 86.1 & 65.6 & 80.7 & 76.9 & 445 / 1.04 \\
+M2-512: C-BARR Aux.\ Cap ($B=512$) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 86.1 & 65.6 & 80.7 & 76.9 & 445 / 1.04 \\
 \midrule
 \textit{Instance-Level Oracle\_UB} & 97.3 & 98.7 & 92.7 & 93.3 & 93.3 & 90.0 & 94.2 & 92.2 & 92.3 & 88.4 & 300 / 1.00 \\
 \bottomrule

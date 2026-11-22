@@ -946,6 +946,28 @@ def _fmt_pct(val: float) -> str:
     return f"{100.0 * float(val):.1f}"
 
 
+def _fmt_p_tex(val: float) -> str:
+    """Formats p-values cleanly for LaTeX math mode (e.g., 8.84 \\times 10^{-75} or 0.0034)."""
+    v = float(val)
+    if v == 0.0:
+        return "0"
+    if v < 1e-3:
+        mant, exp = f"{v:.2e}".split("e")
+        return rf"{mant} \times 10^{{{int(exp)}}}"
+    if v < 0.01:
+        return f"{v:.4f}"
+    if v < 0.1:
+        return f"{v:.4f}".rstrip("0").rstrip(".")
+    return f"{v:.2f}"
+
+
+def _fmt_signed_pct_tex(val_pct: float) -> str:
+    v = float(val_pct)
+    if v < 0.0:
+        return f"$-{abs(v):.1f}\\%$"
+    return f"{v:.1f}\\%"
+
+
 def _tex_escape_tt(val: str) -> str:
     return str(val).replace("_", r"\_")
 
@@ -975,7 +997,7 @@ def generate_latex_table_parts(
         rf"% Table 1: Main C-BARR Comparison ({t1_key})",
         r"\begin{table}[t]",
         r"\centering",
-        rf"\caption{{Main results across the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Headline evaluation leads with MacroAcc, $U_{{0.05}}$, $\text{{AUC}}_{{\text{{OAA}}}}$, and Token Savings; $\text{{OAA}}_{{250}}$ equals MicroAcc on \textbf{{M2}} by D13 cap design ($\le 250$ SLA). $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}} (exploratory 12-way exact McNemar); $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (pre-registered 4-pair confirmatory family).}}",
+        rf"\caption{{Main results across the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Headline evaluation leads with MacroAcc, $U_{{0.05}}$, $\text{{AUC}}_{{\text{{OAA}}}}$, and Token Savings; $\text{{OAA}}_{{250}}$ equals MicroAcc on \textbf{{M2}} by tiered cap design ($\le 250$ SLA). $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}} (exploratory 12-way exact McNemar); $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (pre-registered 4-pair confirmatory family).}}",
         r"\label{tab:main_results}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{lccccccccccc}",
@@ -1006,7 +1028,7 @@ def generate_latex_table_parts(
     if "M2_Prec" in t1_rep.get("auxiliary_systems", {}):
         t1_lines.append(_row_tex(r"M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$)", t1_rep["auxiliary_systems"]["M2_Prec"]))
     if "M2_B512" in t1_rep.get("auxiliary_systems", {}):
-        t1_lines.append(_row_tex(r"M2-512: C-BARR Aux.\ Cap ($B=512$, R3)", t1_rep["auxiliary_systems"]["M2_B512"]))
+        t1_lines.append(_row_tex(r"M2-512: C-BARR Aux.\ Cap ($B=512$)", t1_rep["auxiliary_systems"]["M2_B512"]))
     t1_lines.append(r"\midrule")
     t1_lines.append(_row_tex(r"\textit{Instance-Level Oracle\_UB}", t1_orc))
     t1_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
@@ -1097,8 +1119,8 @@ def generate_latex_table_parts(
             f" Pooled (\\texttt{{{_tex_escape_tt(str(pooled_all_341.get('pool_label', 'diag')))}}}): "
             f"A1={pa1.get('pct', 0.0):.1f}\\% ({pa1.get('k', 0)}/{pa1.get('n', 0)}), "
             f"B2a={pb2a.get('pct', 0.0):.1f}\\% ({pb2a.get('k', 0)}/{pb2a.get('n', 0)}), "
-            + (f"$p_{{\\text{{mid}},\\text{{B2a vs A1}}}}={mc_p:.3g}$, " if mc_p is not None else "")
-            + (f"$p_{{\\text{{mid}},\\text{{B2a vs B1b}}}}={mc_b:.3g}$." if mc_b is not None else "")
+            + (f"$p_{{\\text{{mid}},\\text{{B2a vs A1}}}}={_fmt_p_tex(mc_p)}$, " if mc_p is not None else "")
+            + (f"$p_{{\\text{{mid}},\\text{{B2a vs B1b}}}}={_fmt_p_tex(mc_b)}$." if mc_b is not None else "")
         )
 
     t3_lines = [
@@ -1138,7 +1160,7 @@ def generate_latex_table_parts(
         rf"% Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions ({t1_key})",
         r"\begin{table}[t]",
         r"\centering",
-        rf"\caption{{Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$) and optional mechanistic extensions (\texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}): DeltaNet recurrent-state blending on \texttt{{E\_hurt}} and multi-head prefill probing under \texttt{{IFEval++}} paraphrase shift.}}",
+        rf"\caption{{Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and extended mechanistic/robustness ablations across backbones: DeltaNet recurrent+conv state blending, dense \texttt{{<think>}} KV eviction, prefill MLP probing under \texttt{{IFEval++}} paraphrase shift, Stage-2 completion bridge replays, $T=0.6$ stochastic runs, \textbf{{M2-ZeroTok}}, \textbf{{M2-Adapt}}, and \texttt{{MATH-500}}.}}",
         r"\label{tab:extensions_w7}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{llcccc}",
@@ -1269,7 +1291,7 @@ def generate_latex_table_parts(
                 f"Stage-2 Bridge (\\texttt{{{m_short}}}) & Classic $\\to$ \\texttt{{solve\\_first}} & "
                 f"{_fmt_pct(c_s.get('macro_acc', 0.0))} $\\to$ {_fmt_pct(s_s.get('macro_acc', 0.0))} & "
                 f"OAA {_fmt_pct(c_s.get('oaa_250', 0.0))} $\\to$ {_fmt_pct(s_s.get('oaa_250', 0.0))} & "
-                f"$p={float(p_mcn):.3g}$ ({int(comp.get('stage2_items_replayed', 0))} rep.) & "
+                f"$p={_fmt_p_tex(float(p_mcn))}$ ({int(comp.get('stage2_items_replayed', 0))} rep.) & "
                 f"{int(comp.get('n_eval', 450))} \\\\"
             )
         for r6 in r6_sampled or []:
@@ -1277,7 +1299,7 @@ def generate_latex_table_parts(
             n_eval_r6 = int(r6.get("n_eval") or 450)
             seed_r6 = int(r6.get("seed", 42))
             t4_lines.append(
-                f"R6 Sampled M2 (\\texttt{{{m_short}}}) & $T={float(r6['temperature']):g}, p={float(r6['top_p']):g}, \\text{{pp}}={float(r6['presence_penalty']):g}, s={seed_r6}$ & "
+                f"Sampled M2 (\\texttt{{{m_short}}}) & $T={float(r6['temperature']):g}, p={float(r6['top_p']):g}, \\text{{pp}}={float(r6['presence_penalty']):g}, s={seed_r6}$ & "
                 f"Macro {_fmt_pct(r6['sampled_m2_macro'])} & OAA {_fmt_pct(r6['sampled_m2_oaa250'])} & "
                 f"Tok {float(r6['sampled_m2_tok']):.0f} (vs B1b {_fmt_pct(r6['sampled_b1b_macro'])}) & {n_eval_r6} \\\\"
             )
@@ -1296,7 +1318,7 @@ def generate_latex_table_parts(
                 t4_lines.append(
                     f"M2-Adapt Multi-Cap (\\texttt{{{m_short}}}) & $B \\in \\{{0..512\\}}$ (dev-cal) & "
                     f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))} & OAA$_{{512}}$ {_fmt_pct(ad.get('oaa_512', 0.0))} & "
-                    f"Tok {float(ad.get('mean_t_tot', 0.0)):.0f} ($p={float(mc_ad.get('p_exact', 1.0)):.3g}$) & {int(sa.get('n_eval', 450))} \\\\"
+                    f"Tok {float(ad.get('mean_t_tot', 0.0)):.0f} ($p={_fmt_p_tex(float(mc_ad.get('p_exact', 1.0)))}$) & {int(sa.get('n_eval', 450))} \\\\"
                 )
             m5 = bnd.get("ext_math500_eval")
             if isinstance(m5, dict) and isinstance(m5.get("systems"), dict):
@@ -1349,7 +1371,7 @@ def generate_latex_table_parts(
                 if not isinstance(vs, dict) or not vs.get("n"):
                     continue
                 stat_col = (
-                    f"$p_{{\\text{{exact}}}}={float(mc_b1b.get('p_exact', 1.0)):.3g}$ (vs B1b)"
+                    f"$p_{{\\text{{exact}}}}={_fmt_p_tex(float(mc_b1b.get('p_exact', 1.0)))}$ (vs B1b)"
                     if v_k == "M2" and mc_b1b
                     else f"$N={int(vs.get('n', 0))}$"
                 )
@@ -1357,7 +1379,7 @@ def generate_latex_table_parts(
                     f"A: IFBench OOD (\\texttt{{{m_short}}}) & \\textbf{{{v_k}}} & "
                     f"{float(vs.get('prompt_strict_pct', 0.0)):.1f}\\% ({int(vs.get('prompt_pass', 0))}/{int(vs.get('n', 0))}) & "
                     f"{float(vs.get('inst_strict_pct', 0.0)):.1f}\\% / {float(vs.get('oaa_250_pct', 0.0)):.1f}\\% & "
-                    f"{float(vs.get('u_005_pct', 0.0)):.1f}\\% / {float(vs.get('mean_t_tot', 0.0)):.0f} & {stat_col} \\\\"
+                    f"{_fmt_signed_pct_tex(float(vs.get('u_005_pct', 0.0)))} / {float(vs.get('mean_t_tot', 0.0)):.0f} & {stat_col} \\\\"
                 )
 
     if r6_summary:
@@ -1366,7 +1388,7 @@ def generate_latex_table_parts(
             m_short = _tex_escape_tt(str(rs["model"]).split("/")[-1])
             seeds_str = ",".join(str(s) for s in rs["seeds"])
             t5_lines.append(
-                f"B: Sampled ($k={rs['n_seeds']}$: {seeds_str}) & \\texttt{{{m_short}}} ($T={rs['temperature']:g}, pp={rs['presence_penalty']:g}$) & "
+                f"B: Sampled ($k={rs['n_seeds']}$: {seeds_str}) & \\texttt{{{m_short}}} ($T={rs['temperature']:g}, \\text{{pp}}={rs['presence_penalty']:g}$) & "
                 f"M2 ${100*rs['m2_macro_mean']:.1f} \\pm {100*rs['m2_macro_std']:.1f}$\\% & "
                 f"OAA ${100*rs['m2_oaa250_mean']:.1f} \\pm {100*rs['m2_oaa250_std']:.1f}$\\% & "
                 f"${100*rs['m2_u005_mean']:.1f}$ / ${rs['m2_tok_mean']:.0f} \\pm {rs['m2_tok_std']:.0f}$ & "
@@ -1558,15 +1580,15 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     # Branch B (Middle): Planning hit -> straight to Method M2
     _arrow(4.26, 1.51, 8.88, 1.51, "$\\phi_{\\mathrm{plan}}=1$ (planning tier)", OKABE_ITO["purple"], lx=6.62, ly=1.67)
 
-    # Branch C (Bottom): Unmatched -> Gate 2 Fast Probe
-    _arrow(4.26, 1.16, 5.22, 0.68, "Unmatched", OKABE_ITO["sky"], lx=4.72, ly=0.76)
+    # Branch C (Bottom): Remaining -> Gate 2 Fast Probe
+    _arrow(4.26, 1.16, 5.22, 0.68, "Remaining", OKABE_ITO["sky"], lx=4.72, ly=0.76)
     _box(
         5.28,
         0.14,
         2.68,
         1.04,
         "Gate 2: $K\\leq 32$ Fast Probe",
-        "Non-thinking $(H_1, \\bar{H}, H_{\\max}, I_{\\mathrm{inertia}})$\nL2 scorer $p_{\\mathrm{slow}}(x) \\lessgtr \\tau^*$ ($6$ scalars)",
+        "$(H_1, \\bar{H}, H_{\\max}, I_{\\mathrm{inertia}}, \\phi_{\\mathrm{sym}})$\nL2 scorer $p_{\\mathrm{slow}}(x) \\lessgtr \\tau^*$ ($8$ scalars)",
         "#FFF5EB",
         OKABE_ITO["orange"],
     )
@@ -1583,7 +1605,7 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
         2.74,
         0.68,
         "Compliant Answer $a_{\\mathrm{final}}$",
-        "$T_{\\mathrm{delib}} \\leq 250$ (100% $\\mathrm{OAA}_{250}$ SLA)",
+        "$T_{\\mathrm{delib}} \\leq 250$ (100% SLA compliance)",
         "#F0FFF4",
         OKABE_ITO["green"],
     )
@@ -1696,7 +1718,7 @@ def plot_fig1_pareto_frontier(
     aux_d = rep.get("auxiliary_systems") if isinstance(rep.get("auxiliary_systems"), dict) else {}
     for aux_k, aux_lbl, aux_mk, aux_col, aux_off in (
         ("M2_Prec", "M2-Prec", "X", OKABE_ITO["blue"], (-4, 12)),
-        ("M2_B512", "M2-512 (R3)", "P", OKABE_ITO["yellow"], (9, 2)),
+        ("M2_B512", "M2-512", "P", OKABE_ITO["yellow"], (9, 2)),
     ):
         if aux_k in aux_d:
             ax_l.scatter(
@@ -1766,7 +1788,7 @@ def plot_fig2_bsr_sla(
         ("B0", OKABE_ITO["grey"], "--", "o", "B0"),
         ("B1b", OKABE_ITO["blue"], "-.", "s", "B1b (Always Think)"),
         ("M1c", OKABE_ITO["sky"], ":", "^", "M1c (Unbudgeted)"),
-        ("M2_Pre", OKABE_ITO["orange"], "--", "v", "M2_Pre (Pre-Think Anc.)"),
+        ("M2_Pre", OKABE_ITO["orange"], "--", "v", "M2-Pre (Pre-Think Anc.)"),
         ("M2", OKABE_ITO["green"], "-", "D", "M2 (Full C-BARR)"),
     ]
 
@@ -1852,13 +1874,13 @@ def plot_fig3_ehurt_recovery(
         rho_i = 100.0 * rho_i_frac
         ax.set_xticks(x_pos)
         ax.set_xticklabels([lbl for _, lbl in mode_order])
-        ax.set_ylim(0, 112)
+        ax.set_ylim(0, 118)
         ax.set_ylabel("Strict Recovery Rate (%)")
         ax.set_title(
             f"{m_key.split('/')[-1]} ($|E_{{hurt}}|={n_ehurt}$; "
             f"$\\rho_{{rec}}={rho_r:.1f}\\%$, $\\rho_{{int}}={rho_i:.1f}\\%$)"
         )
-        ax.legend(loc="upper right", frameon=True, framealpha=0.9)
+        ax.legend(loc="upper center", ncol=3, frameon=True, framealpha=0.95, fontsize=7.8)
 
     fig.tight_layout()
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")

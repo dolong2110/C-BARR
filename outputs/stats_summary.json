@@ -5214,8 +5214,8 @@
     }
   },
   "version_audit": {
-    "analyzer_code_version": "0.6.6",
-    "analyzer_git_rev": "c31e6b3-dirty",
+    "analyzer_code_version": "0.6.7",
+    "analyzer_git_rev": "0d78b13-dirty",
     "consistent_across_models": true,
     "matches_analyzer_version": false,
     "versions_seen": [
