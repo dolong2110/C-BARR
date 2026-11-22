@@ -44,14 +44,17 @@ R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=43$ & Mac
 R6 Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 84.7 & OAA 84.2 & Tok 412 (vs B1b 41.0) & 450 \\
 M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 & OAA 72.2 & Tok 360 & 450 \\
 M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B \in \{0..512\}$ (dev-cal) & Macro 77.2 & OAA$_{512}$ 59.8 & Tok 531 ($p=0.00337$) & 450 \\
+MATH-500 L1--L5 (\texttt{SmolLM3-3B}) & B0 / B1b $\to$ M2-Adapt & 74.5 / 61.5 $\to$ 76.0 & L4--5: 58.8 & Tok 1377 (vs 1657) & 200 \\
 M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 & OAA 57.6 & Tok 447 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B \in \{0..512\}$ (dev-cal) & Macro 58.5 & OAA$_{512}$ 43.3 & Tok 639 ($p=8.84e-75$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 & OAA 70.4 & Tok 393 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B \in \{0..512\}$ (dev-cal) & Macro 75.2 & OAA$_{512}$ 52.0 & Tok 613 ($p=5.61e-76$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 & OAA 84.4 & Tok 361 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 86.9 & OAA$_{512}$ 61.6 & Tok 621 ($p=1.29e-67$) & 450 \\
+MATH-500 L1--L5 (\texttt{Qwen3.5-4B}) & B0 / B1b $\to$ M2-Adapt & 70.0 / 24.5 $\to$ 75.5 & L4--5: 58.8 & Tok 1606 (vs 1930) & 200 \\
 M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 & OAA 86.4 & Tok 385 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B \in \{0..512\}$ (dev-cal) & Macro 88.5 & OAA$_{512}$ 61.8 & Tok 637 ($p=2.5e-58$) & 450 \\
+MATH-500 L1--L5 (\texttt{Qwen3.5-9B}) & B0 / B1b $\to$ M2-Adapt & 70.5 / 26.5 $\to$ 74.5 & L4--5: 58.8 & Tok 1579 (vs 1872) & 200 \\
 \bottomrule
 \end{tabular}}
 \end{table}

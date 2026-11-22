@@ -2920,8 +2920,8 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 <!-- CBARR_RUN_END:20261121T164216Z -->
 
 <!-- CBARR_RUN_START:20261121T230554Z_pr6 -->
-### Run `20261121T230554Z_pr6` — **PASSED** (Updated 2026-11-21 23:10:37 UTC)
-- **Code Version**: `v0.6.5` | **Git Commit**: `0f1aa54` | **Results Release**: `v0.6.5-res.48` | **Last Loop**: `Submission Audit: Double-Blind Anonymity` | **Wall Time**: `4m 36.0s` (276.0s)
+### Run `20261121T230554Z_pr6` — **RUNNING (after GitHub Sync (script-part-r6))** (Updated 2026-11-21 23:10:57 UTC)
+- **Code Version**: `v0.6.5` | **Git Commit**: `2a8038f` | **Results Release**: `v0.6.5-res.49` | **Last Loop**: `GitHub Sync (script-part-r6)` | **Wall Time**: `4m 56.0s` (296.0s)
 - **Hardware**: 8x NVIDIA L40 (44.4 GB, SM 8.9, CUDA 13.2, BF16=True) | PyTorch `2.15.0+cu132` | Transformers `5.23.0` | Kernels: `fla=True, causal_conv1d=True`
 - **Command**: `scripts/run_gpu_phases_4_to_6.sh --part r6 --no-unpack --skip-preflight --out-dir outputs --shards auto --r6-models HuggingFaceTB/SmolLM3-3B --r6-seeds 42 43 44 --gpu-boost --hf-home <HOME>/maplecg_nfs/.cbarr_hf_cache --commit --push`
 - **Raw Log**: `outputs/logs/cbarr_20261121T230554Z_pr6.log`
@@ -2941,7 +2941,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
   "dtype": "auto",
   "gate2_probe_tokens": 32,
   "git_branch": "",
-  "git_rev": "0f1aa54",
+  "git_rev": "2a8038f",
   "include_b512": true,
   "is_mock": false,
   "lam_utility": 0.05,
@@ -2985,6 +2985,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | Contingency R6 Sampled (T=0.6, seed=44): HuggingFaceTB/SmolLM3-3B (cached) | PASS | 39.0s (39.0s) |
 | Phase 7 / W8: Analysis, Tables & Figures | PASS | 1m 08.0s (68.0s) |
 | Submission Audit: Double-Blind Anonymity | PASS | 0.0s (0.0s) |
+| GitHub Sync (script-part-r6) | PASS | 11.0s (11.0s) |
 
 #### 4. Calibration & Gate-2 Classifier Results (Per Model)
 | Model | Code Ver | tau_prob | tau_h_high | Dev Esc (R1) | G1 Skip | Intercept | Coef (`H1, Hm, Hmax, I, sym`) | Train@0.5 (Acc/Prec/Rec/F1/AUC) | Val-All@tau (Acc/Prec/Rec/F1/AUC) | Val-G2@tau (F1/AUC) | Dev `B1b->M2` Macro (Tok) | Time |

@@ -1,6 +1,6 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.6.5` (`99280c4`)
+- **Analyzer Code Version**: `v0.6.5` (`98b5ff0-dirty`)
 - **Evaluated Backbones (5)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
@@ -82,6 +82,7 @@
 - **Prefill MLP Probe (`layer_-1`, `tau=0.850`)**: Eval Macro=66.8%, OAA_250=69.6%, U_0.05=63.4%, Tok=308 | Canonical Prec F1: Regex=86.0% vs MLP=81.1% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=81.7% (87.4%)**
 - **Stage-2 Completion Bridge Replay (`replayed=139`)**: Classic Macro=68.5% (OAA_250=72.0%) vs SolveFirst Macro=67.0% (OAA_250=69.6%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=69.1% (OAA_250=72.2%, 360t) | **`M2_Adapt` Macro=77.2%** (531t, vs B1b `+7.7pp` `p=0.00337`, vs B0 `+10.0pp` `p=3.8e-06`)
+- **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=74.5% (459t) | B1b=61.5% (1657t, exh=35.5%) | M2_250=76.0% (729t) | **M2_Adapt=76.0%** (L1-2=90.0%, L4-5=58.8%, 1377t)
 
 ### `Qwen/Qwen3.5-0.8B`
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=55.0% (OAA_250=57.6%, 447t) | **`M2_Adapt` Macro=58.5%** (639t, vs B1b `+55.8pp` `p=8.84e-75`, vs B0 `+5.7pp` `p=0.0444`)
@@ -95,17 +96,19 @@
 - **Prefill MLP Probe (`layer_-1`, `tau=0.525`)**: Eval Macro=84.1%, OAA_250=84.9%, U_0.05=77.8%, Tok=357 | Canonical Prec F1: Regex=86.0% vs MLP=81.2% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=82.6% (81.6%)**
 - **Stage-2 Completion Bridge Replay (`replayed=17`)**: Classic Macro=84.6% (OAA_250=84.9%) vs SolveFirst Macro=84.3% (OAA_250=84.4%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=83.7% (OAA_250=84.4%, 361t) | **`M2_Adapt` Macro=86.9%** (621t, vs B1b `+56.7pp` `p=1.29e-67`, vs B0 `+2.8pp` `p=0.111`)
+- **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=70.0% (689t) | B1b=24.5% (1930t, exh=75.5%) | M2_250=70.0% (864t) | **M2_Adapt=75.5%** (L1-2=93.8%, L4-5=58.8%, 1606t)
 
 ### `Qwen/Qwen3.5-9B`
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=86.8% (OAA_250=86.4%, 385t) | **`M2_Adapt` Macro=88.5%** (637t, vs B1b `+50.2pp` `p=2.5e-58`, vs B0 `+1.0pp` `p=0.56`)
+- **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=70.5% (690t) | B1b=26.5% (1872t, exh=73.5%) | M2_250=68.5% (875t) | **M2_Adapt=74.5%** (L1-2=91.2%, L4-5=58.8%, 1579t)
 
 
 ## 7. Appendix B: OOD `IFBench_test`, 3-Seed `R6`, and Cross-Model L2 Sensitivity
 
 - **IFBench_test OOD (`HuggingFaceTB/SmolLM3-3B`, `N=300`)**: B0=17.7% (449t) | B1b=13.0% (1484t) | **M2=18.0%** (OAA_250=18.0%, 663t, `p_exact=0.0275`)
 - **IFBench_test OOD (`Qwen/Qwen3.5-4B`, `N=300`)**: B0=28.7% (386t) | B1b=2.0% (2034t) | **M2=31.3%** (OAA_250=31.3%, 443t, `p_exact=1.73e-24`)
-- **3-Seed Sampled R6 (`HuggingFaceTB/SmolLM3-3B`, seeds `[42, 43, 44]`, `T=0.6`)**: B0=65.9+/-3.0% | B1b=74.6+/-1.4% | **M2=67.5+/-1.6%** (OAA_250=71.2+/-1.9%, Tok=394+/-42, TokSav=55.0%)
-- **3-Seed Sampled R6 (`Qwen/Qwen3.5-4B`, seeds `[42, 43, 44]`, `T=0.6`)**: B0=82.8+/-1.4% | B1b=40.8+/-2.2% | **M2=82.3+/-2.7%** (OAA_250=83.0+/-2.2%, Tok=412+/-42, TokSav=75.2%)
+- **3-Seed Sampled R6 (`HuggingFaceTB/SmolLM3-3B`, seeds `[42, 43, 44]`, `T=0.6`)**: B0=65.9+/-3.0% | B1b=74.6+/-1.4% | **M2=67.5+/-1.6%** (OAA_250=71.2+/-1.9%, Tok=394+/-42, TokSav=55.0%) | **M2_Adapt=70.2+/-1.4%** (Tok=484+/-11)
+- **3-Seed Sampled R6 (`Qwen/Qwen3.5-4B`, seeds `[42, 43, 44]`, `T=0.6`)**: B0=82.8+/-1.4% | B1b=40.8+/-2.2% | **M2=82.3+/-2.7%** (OAA_250=83.0+/-2.2%, Tok=412+/-42, TokSav=75.2%) | **M2_Adapt=84.4+/-2.3%** (Tok=605+/-6)
 
 ### Gate-2 L2 Regularization Sensitivity (`C in {0.1, 0.25 (prod), 0.5, 1.0}`)
 | Model | `C=0.10` Macro (Esc, Tok) | `C=0.25 (prod)` Macro (Esc, Tok) | `C=0.50` Macro (Esc, Tok) | `C=1.00` Macro (Esc, Tok) |
