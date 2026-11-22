@@ -5057,6 +5057,136 @@ class TestPhases4To7(unittest.TestCase):
             sa_r6_json = json.loads((r6_dir / "ext_m2_state_adaptive.json").read_text(encoding="utf-8"))
             self.assertIn("M2_Adapt", sa_r6_json["systems"])
 
+    def test_v0608_reviewer_ablations_qwen3_and_external_baselines(self) -> None:
+        """Verifies Option A (Qwen/Qwen3-4B dense GQA) + Option B (s1 B=250 & PromptRep) end-to-end in mock mode."""
+        # 1. Shell syntax check on run_reviewer_ablations.sh
+        rc_sh = subprocess.run(
+            ["bash", "-n", str(ROOT / "scripts" / "run_reviewer_ablations.sh")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(rc_sh.returncode, 0, msg=rc_sh.stderr)
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_root = pathlib.Path(td)
+            tmp_data = tmp_root / "data"
+            tmp_data.mkdir()
+            _build_mini_frozen_dir(tmp_data)
+            out_dir = tmp_root / "outputs"
+            fig_dir = tmp_root / "figs"
+            tab_dir = tmp_root / "tables"
+
+            # Option A1: dense same-family Qwen/Qwen3-4B matrix (strict341)
+            rc_mat = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "run_matrix.py"),
+                    "--model",
+                    "Qwen/Qwen3-4B",
+                    "--data-dir",
+                    str(tmp_data),
+                    "--out-dir",
+                    str(out_dir),
+                    "--strict-diag",
+                    "--mock",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rc_mat.returncode, 0, msg=rc_mat.stderr + "\n" + rc_mat.stdout)
+
+            # Option A2: dense <think> KV eviction on Qwen/Qwen3-4B
+            q3_dir = out_dir / "Qwen__Qwen3-4B"
+            rc_kv = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "ext_deltanet_blend.py"),
+                    "--model",
+                    "Qwen/Qwen3-4B",
+                    "--out-dir",
+                    str(out_dir),
+                    "--evict-think-kv",
+                    "--alphas",
+                    "0.0",
+                    "--out-json",
+                    str(q3_dir / "ext_deltanet_blend_evict_kv.json"),
+                    "--mock",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rc_kv.returncode, 0, msg=rc_kv.stderr + "\n" + rc_kv.stdout)
+            self.assertTrue((q3_dir / "ext_deltanet_blend_evict_kv.json").is_file())
+
+            # Option A3: live M2_ZeroTok + M2_Adapt on Qwen/Qwen3-4B
+            rc_sa = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "ext_m2_state_and_adaptive.py"),
+                    "--model",
+                    "Qwen/Qwen3-4B",
+                    "--out-dir",
+                    str(out_dir),
+                    "--mock",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rc_sa.returncode, 0, msg=rc_sa.stderr + "\n" + rc_sa.stdout)
+
+            # Option B: published external baselines (S1_B250, PromptRep_B0, PromptRep_B250)
+            rc_eb = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "ext_external_baselines.py"),
+                    "--model",
+                    "Qwen/Qwen3-4B",
+                    "--out-dir",
+                    str(out_dir),
+                    "--mock",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rc_eb.returncode, 0, msg=rc_eb.stderr + "\n" + rc_eb.stdout)
+            eb_json = json.loads((q3_dir / "ext_external_baselines.json").read_text(encoding="utf-8"))
+            for sk in ("S1_B250", "PromptRep_B0", "PromptRep_B250", "M2", "B0", "B1b"):
+                self.assertIn(sk, eb_json["systems"])
+            for ck in ("M2_vs_S1_B250", "M2_vs_PromptRep_B0", "M2_vs_PromptRep_B250"):
+                self.assertIn(ck, eb_json["comparisons"])
+
+            # Phase 7 analysis renders Qwen3-4B Same-Family label & all 3 external baseline rows cleanly
+            rc_p7 = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "analyze_and_plot.py"),
+                    "--out-dir",
+                    str(out_dir),
+                    "--fig-dir",
+                    str(fig_dir),
+                    "--table-dir",
+                    str(tab_dir),
+                    "--primary-model",
+                    "Qwen/Qwen3-4B",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rc_p7.returncode, 0, msg=rc_p7.stderr + "\n" + rc_p7.stdout)
+            t1_tex = (tab_dir / "tab1_main_results.tex").read_text(encoding="utf-8")
+            t2_tex = (tab_dir / "tab2_scale_pathology.tex").read_text(encoding="utf-8")
+            t4_tex = (tab_dir / "tab4_extensions_w7.tex").read_text(encoding="utf-8")
+            self.assertIn("s1 Budget Forcing", t1_tex)
+            self.assertIn("Prompt Repetition", t1_tex)
+            self.assertIn("36 Full GQA (Same-Family)", t2_tex)
+            self.assertIn("Published Baseline", t4_tex)
+
 
 if __name__ == "__main__":
     unittest.main()

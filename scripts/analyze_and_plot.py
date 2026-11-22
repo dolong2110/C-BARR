@@ -240,6 +240,11 @@ def load_model_bundle(model_dir: pathlib.Path) -> dict[str, Any] | None:
         ext_math500_eval = json.loads(
             (model_dir / "ext_math500_eval.json").read_text(encoding="utf-8")
         )
+    ext_external_baselines = None
+    if (model_dir / "ext_external_baselines.json").exists():
+        ext_external_baselines = json.loads(
+            (model_dir / "ext_external_baselines.json").read_text(encoding="utf-8")
+        )
 
     eval_cache_path = model_dir / "eval_450_cache.jsonl"
     items: list[dict[str, Any]] = []
@@ -294,6 +299,7 @@ def load_model_bundle(model_dir: pathlib.Path) -> dict[str, Any] | None:
         "ext_ifbench_ood": ext_ifbench_ood,
         "ext_m2_state_adaptive": ext_m2_state_adaptive,
         "ext_math500_eval": ext_math500_eval,
+        "ext_external_baselines": ext_external_baselines,
         "items": items,
         "per_system_runs": per_system_runs,
     }
@@ -1029,6 +1035,16 @@ def generate_latex_table_parts(
         t1_lines.append(_row_tex(r"M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$)", t1_rep["auxiliary_systems"]["M2_Prec"]))
     if "M2_B512" in t1_rep.get("auxiliary_systems", {}):
         t1_lines.append(_row_tex(r"M2-512: C-BARR Aux.\ Cap ($B=512$)", t1_rep["auxiliary_systems"]["M2_B512"]))
+    t1_ext_b = bundles[t1_key].get("ext_external_baselines")
+    if isinstance(t1_ext_b, dict) and isinstance(t1_ext_b.get("systems"), dict):
+        t1_lines.append(r"\midrule")
+        for bk, blbl in (
+            ("S1_B250", r"Ext: s1 Budget Forcing ($B=250$, no anc.)"),
+            ("PromptRep_B0", r"Ext: Prompt Repetition ($x \| x$, $B=0$)"),
+            ("PromptRep_B250", r"Ext: Prompt Repetition ($x \| x$, $B=250$)"),
+        ):
+            if bk in t1_ext_b["systems"]:
+                t1_lines.append(_row_tex(blbl, t1_ext_b["systems"][bk]))
     t1_lines.append(r"\midrule")
     t1_lines.append(_row_tex(r"\textit{Instance-Level Oracle\_UB}", t1_orc))
     t1_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
@@ -1046,11 +1062,18 @@ def generate_latex_table_parts(
         r"\textbf{Model Backbone} & \textbf{Mixer Architecture} & \textbf{\% Helped} & \textbf{\% Hurt} & \textbf{B1b Loop\%} $\downarrow$ & \textbf{B1b Exh.\%} $\downarrow$ & \textbf{M2 Loop\%} $\downarrow$ & \textbf{B1b Macro} & \textbf{M2 Macro} $\uparrow$ & \textbf{Token Sav.\%} $\uparrow$ \\",
         r"\midrule",
     ]
+    extra_mixer_labels = {
+        "Qwen/Qwen3-4B": (r"\texttt{Qwen3-4B}", "36 Full GQA (Same-Family)"),
+    }
     known_ids = {m for m, _, _ in DEFAULT_SCALE_ORDER}
     scale_rows = list(DEFAULT_SCALE_ORDER)
     for extra_m in bundles:
         if extra_m not in known_ids:
-            scale_rows.append((extra_m, rf"\texttt{{{_tex_escape_tt(extra_m)}}}", "Evaluated Backbone"))
+            if extra_m in extra_mixer_labels:
+                ex_tex, ex_mix = extra_mixer_labels[extra_m]
+                scale_rows.append((extra_m, ex_tex, ex_mix))
+            else:
+                scale_rows.append((extra_m, rf"\texttt{{{_tex_escape_tt(extra_m)}}}", "Evaluated Backbone"))
     for model_id, tex_name, mixer in scale_rows:
         if model_id == dense_model:
             t2_lines.append(r"\midrule")
@@ -1219,12 +1242,18 @@ def generate_latex_table_parts(
         isinstance((bundles[m].get("prefill_mlp") or {}).get("ifevalpp_paraphrase_stress"), dict)
         for m in bundles
     )
+    has_ext_extra = any(
+        isinstance(bundles[m].get(ek), dict)
+        for m in bundles
+        for ek in ("ext_m2_state_adaptive", "ext_math500_eval", "ext_external_baselines")
+    )
     if (
         blend_models
         or blend_conv_kv_models
         or blend_evict_kv_models
         or m2v2_models
         or has_para
+        or has_ext_extra
         or (r6_sampled or [])
     ):
         t4_lines.extend([
@@ -1331,6 +1360,24 @@ def generate_latex_table_parts(
                     f"L4--5: {float(adm.get('hard_l4_l5_pct', 0.0)):.1f} & "
                     f"Tok {float(adm.get('mean_t_tot', 0.0)):.0f} (vs {float(b1m.get('mean_t_tot', 0.0)):.0f}) & {int(m5.get('n_problems', 200))} \\\\"
                 )
+            eb = bnd.get("ext_external_baselines")
+            if isinstance(eb, dict) and isinstance(eb.get("systems"), dict):
+                m_short = _tex_escape_tt(m_id.split("/")[-1])
+                esy = eb["systems"]
+                ecmp = eb.get("comparisons") or {}
+                for bk, blbl in (
+                    ("S1_B250", "s1 Budget Force ($B=250$)"),
+                    ("PromptRep_B0", "Prompt Rep. ($B=0$)"),
+                    ("PromptRep_B250", "Prompt Rep. ($B=250$)"),
+                ):
+                    if bk in esy:
+                        br = esy[bk]
+                        mc_b = ecmp.get(f"M2_vs_{bk}", {})
+                        t4_lines.append(
+                            f"Ext.\\ {blbl} (\\texttt{{{m_short}}}) & Published Baseline & "
+                            f"Macro {_fmt_pct(br.get('macro_acc', 0.0))} & OAA {_fmt_pct(br.get('oaa_250', 0.0))} & "
+                            f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta$M2 {float(mc_b.get('delta_macro_pp', 0.0)):+.1f} pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$) & {int(eb.get('n_eval', 450))} \\\\"
+                        )
 
     t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
 
@@ -2468,6 +2515,20 @@ def generate_paper_writing_digest(
                     f"vs B1b `{mc_b1.get('delta_macro_pp',0):+.1f}pp` `p={mc_b1.get('p_exact',1.0):.3g}`, "
                     f"vs B0 `{mc_b0.get('delta_macro_pp',0):+.1f}pp` `p={mc_b0.get('p_exact',1.0):.3g}`)"
                 )
+            eb_ext = wd.get("ext_external_baselines")
+            if isinstance(eb_ext, dict) and isinstance(eb_ext.get("systems"), dict):
+                esy = eb_ext["systems"]
+                ecmp = eb_ext.get("comparisons") or {}
+                parts = []
+                for bk in ("S1_B250", "PromptRep_B0", "PromptRep_B250"):
+                    if bk in esy:
+                        br = esy[bk]
+                        mc = ecmp.get(f"M2_vs_{bk}", {})
+                        parts.append(
+                            f"`{bk}`={100*br.get('macro_acc',0):.1f}% ({br.get('mean_t_tot',0):.0f}t, M2 Δ=`{mc.get('delta_macro_pp',0):+.1f}pp` `p={mc.get('p_exact',1.0):.3g}`)"
+                        )
+                if parts:
+                    lines.append("- **Published External Baselines (`eval_450`)**: " + " | ".join(parts))
             m5_ext = wd.get("ext_math500_eval")
             if isinstance(m5_ext, dict) and isinstance(m5_ext.get("systems"), dict):
                 msy = m5_ext["systems"]
@@ -2847,6 +2908,7 @@ def main() -> None:
             "m2v2_comparison",
             "ext_m2_state_adaptive",
             "ext_math500_eval",
+            "ext_external_baselines",
         ):
             if bundle.get(wk) is not None:
                 w7_entry[wk] = bundle[wk]

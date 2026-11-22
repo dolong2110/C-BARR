@@ -46,6 +46,7 @@ COMPACT_CACHE_NAMES: tuple[str, ...] = (
     "ext_ifbench_ood_cache.jsonl",
     "ext_m2_state_adaptive_cache.jsonl",
     "ext_math500_cache.jsonl",
+    "ext_external_baselines_cache.jsonl",
 )
 
 MODEL_SUMMARY_FILES: tuple[str, ...] = (
@@ -64,6 +65,7 @@ MODEL_SUMMARY_FILES: tuple[str, ...] = (
     "ext_ifbench_ood.json",
     "ext_m2_state_adaptive.json",
     "ext_math500_eval.json",
+    "ext_external_baselines.json",
     "run_manifest.json",
 )
 

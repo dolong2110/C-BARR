@@ -1417,7 +1417,7 @@ run_w7_stage() {
   fi
 
   case "$w7_model" in
-    *[Ss]mol[Ll][Mm]*)
+    *[Ss]mol[Ll][Mm]*|*Qwen3-[0-9]*)
       if [ "$IS_MOCK" -eq 1 ]; then
         _run_blend_ext "W7: Dense KV Eviction (${w7_model})" "$w7_model" --evict-think-kv --out-json "${OUT_DIR}/${w7_slug}/ext_deltanet_blend_evict_kv.json" "${w7_flags[@]}"
       else
