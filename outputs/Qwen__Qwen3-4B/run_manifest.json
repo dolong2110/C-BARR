@@ -1,0 +1,57 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "slug": "Qwen__Qwen3-4B",
+  "code_version": "0.6.8",
+  "git_rev": "3e0aae8-dirty",
+  "run_id": "20261122T225308Z",
+  "sync_seq": 1,
+  "result_version": "v0.6.8+m1",
+  "sync_label": "option-a1-matrix-Qwen__Qwen3-4B",
+  "updated_utc": "2026-11-23T01:32:04Z",
+  "calibration": {
+    "code_version": "0.6.8",
+    "git_rev": "3e0aae8-dirty",
+    "run_id": "20261122T225308Z",
+    "tau_prob": 0.575
+  },
+  "diag_pools": {
+    "default": {
+      "code_version": "0.6.8",
+      "git_rev": "3e0aae8-dirty",
+      "run_id": "20261122T225308Z",
+      "seed": 42,
+      "lam_utility": 0.05,
+      "dtype": "torch.bfloat16"
+    },
+    "strict341": {
+      "code_version": "0.6.8",
+      "git_rev": "3e0aae8-dirty",
+      "run_id": "20261122T225308Z",
+      "seed": 42,
+      "lam_utility": 0.05,
+      "dtype": "torch.bfloat16"
+    },
+    "diag491": {
+      "code_version": "0.6.8",
+      "git_rev": "3e0aae8-dirty",
+      "run_id": "20261122T225308Z",
+      "seed": 42,
+      "lam_utility": 0.05,
+      "dtype": "torch.bfloat16"
+    }
+  },
+  "artifact_sha256": {
+    "calibration_summary.json": "aafa4ec2f3c949cda86e69cc223a78472e522cfef1edb676f20c0e5e4efaac05",
+    "matrix_summary.json": "546e3fd638a81ad8cf6ea556350b62721a63be6f72f2db97326bbf3cc304add8",
+    "matrix_summary_diag491.json": "546e3fd638a81ad8cf6ea556350b62721a63be6f72f2db97326bbf3cc304add8",
+    "matrix_summary_strict341.json": "a033b27d969230ee0f57b1d7d528a6dd47e92725c82ff1582ba6a9eea326da73",
+    "tables_rows.tex": "a567e7068156d931a9d16cb1fa7b62bd6e306925d38695e251fd661031aab9eb",
+    "tables_rows_diag491.tex": "a567e7068156d931a9d16cb1fa7b62bd6e306925d38695e251fd661031aab9eb",
+    "tables_rows_strict341.tex": "a567e7068156d931a9d16cb1fa7b62bd6e306925d38695e251fd661031aab9eb",
+    "seed_60_cache.jsonl.gz": "26b3df31ff4416e2a3bfb347c02cae200c9a73902a9a33d6938d995be7992c23",
+    "dev_60_cache.jsonl.gz": "7e069f91161938d1885ddef9c98796cc6fb9117bde5a0b74e8ec35189fba1eb0",
+    "eval_450_cache.jsonl.gz": "9257ce531471f57587074f091f54e8773984047cbacd065bb64c07282b8f2842",
+    "diag_ehurt_cache.jsonl.gz": "fe0a1bac9ce1e299c4ac970f025b389e7d8903e0e316b55e149e7b9c721eea54",
+    "diag_controls_cache.jsonl.gz": "4e23ca768e53643fdc363e4656446d6a3a2e2418e3470e29ec4f20a8e184f28b"
+  }
+}
