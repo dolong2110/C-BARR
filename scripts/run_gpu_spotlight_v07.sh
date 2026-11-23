@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# C-BARR v0.7.0 Spotlight Upgrade Suite (Tracks A-F) for 8x NVIDIA L40 GPUs
+# C-BARR v0.7.1 Spotlight Upgrade Suite (Tracks E -> C -> D -> F -> B -> A -> analyze)
+# Hardened for 8x NVIDIA L40 servers (e.g., laozhi with cramped $HOME and roomy ~/maplecg_nfs).
 #
 # Tracks:
-#   C: Symmetric 3-anchor matrix (SmolLM3-3B external baselines; Qwen3-4B IFBench & MATH-500)
-#   D: Empirical C-BARR + PromptRep(B=0) composition (Qwen3.5-4B, Qwen3-4B)
 #   E: Upgraded M2-ZeroTok (strict B=0 prec + hybrid conflict Conv+KV), dev_60-calibrated
 #      M2_Adapt_State, and true single-pass M2-ZeroTok wall-clock latency benchmarking
+#   C: Symmetric 3-anchor matrix (SmolLM3-3B external baselines + composition; Qwen3-4B IFBench & MATH-500)
+#   D: Empirical C-BARR + PromptRep(B=0) composition (Qwen3.5-4B, Qwen3-4B)
 #   F: Verified LLM-paraphrased IFEval stress test (Qwen3.5-9B paraphraser -> Prefill MLP)
 #   B: Fixed pre-warper Shannon entropy + dense KV-evicted 3-seed T=0.6 stochastic sweep
 #   A: 2nd Hybrid SSM family (nvidia/NVIDIA-Nemotron-Nano-9B-v2: Mamba-2 + Attention)
 #      full matrix, Mamba-2 state surgery, M2-ZeroTok/Adapt, external baselines, IFBench, MATH-500
-#   analyze: Full 10k-bootstrap analyze_and_plot.py + sync_results.py pack (+ optional commit/push)
+#   analyze: Full 10k-bootstrap analyze_and_plot.py + anonymity audit + sync_results.py push
 #
-# Example usage on 8x L40:
-#   bash scripts/run_gpu_spotlight_v07.sh --shards auto --commit --push
-#   bash scripts/run_gpu_spotlight_v07.sh --part A --shards auto --commit --push
-#   bash scripts/run_gpu_spotlight_v07.sh --mock --out-dir /tmp/cbarr_v07_mock
+# Example usage on laozhi (8x L40):
+#   CBARR_COLOR=1 bash scripts/run_gpu_spotlight_v07.sh --gpu-boost --hf-home "$HOME/maplecg_nfs/.cbarr_hf_cache" --install-mamba-ssm --push
+#   bash scripts/run_gpu_spotlight_v07.sh --mock --out-dir /tmp/cbarr_v07_mock/out --data-dir data
 
 export PYTHONUNBUFFERED=1
 export TRITON_DEFAULT_FP_FUSION="${TRITON_DEFAULT_FP_FUSION:-1}"
@@ -62,6 +62,12 @@ while [[ $# -gt 0 ]]; do
     --part) PART="$2"; shift 2 ;;
     --shards) SHARDS="$2"; shift 2 ;;
     --workers-per-gpu) WORKERS_PER_GPU="$2"; shift 2 ;;
+    --gpu-boost)
+      WORKERS_PER_GPU="max"
+      export CBARR_GPU_BOOST=1
+      export CBARR_WORKERS_PER_GPU="max"
+      shift
+      ;;
     --gpu) GPU_IDS="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --data-dir) DATA_DIR="$2"; shift 2 ;;
@@ -100,9 +106,31 @@ fi
 if [ -n "$HF_HOME_ARG" ]; then
   export HF_HOME="$HF_HOME_ARG"
 fi
+if [ "${HF_HOME:-}" = "None" ]; then
+  unset HF_HOME
+fi
 if [ "$OFFLINE" = "1" ]; then
   export HF_HUB_OFFLINE=1
   export TRANSFORMERS_OFFLINE=1
+fi
+
+# Auto-relocate HF_HOME & compiler/pip/tmp caches onto a roomy mount (e.g. ~/maplecg_nfs) on live GPU nodes
+if [ "$IS_MOCK" = "0" ]; then
+  if [ -z "${HF_HOME:-}" ]; then
+    RESOLVED_HF_HOME="$("$PYTHON_BIN" -c 'from scripts.gpu_pool import resolve_roomy_hf_home; print(resolve_roomy_hf_home(min_free_gb=20.0) or "")' 2>/dev/null || true)"
+    if [ -n "$RESOLVED_HF_HOME" ] && [ "$RESOLVED_HF_HOME" != "None" ]; then
+      export HF_HOME="$RESOLVED_HF_HOME"
+    fi
+  fi
+  if [ -n "${HF_HOME:-}" ]; then
+    mkdir -p "${HF_HOME}/hub" "${HF_HOME}/.tmp" "${HF_HOME}/.triton" "${HF_HOME}/.torchinductor" "${HF_HOME}/.pip_cache" 2>/dev/null || true
+    export HF_HUB_CACHE="${HF_HOME}/hub"
+    export TMPDIR="${HF_HOME}/.tmp"
+    export TRITON_CACHE_DIR="${HF_HOME}/.triton"
+    export TORCHINDUCTOR_CACHE_DIR="${HF_HOME}/.torchinductor"
+    export PIP_CACHE_DIR="${HF_HOME}/.pip_cache"
+    echo "[spotlight-v07] Using roomy HF_HOME=${HF_HOME}"
+  fi
 fi
 
 slug_of() {
@@ -112,8 +140,29 @@ slug_of() {
 banner() {
   echo ""
   echo "================================================================================"
-  echo ">>> [C-BARR v0.7.0 Spotlight] $1"
+  echo ">>> [C-BARR v0.7.1 Spotlight] $1"
   echo "================================================================================"
+}
+
+checkpoint_sync() {
+  local label="$1"
+  shift
+  if [ "$IS_MOCK" = "1" ] || [ "$AUTO_COMMIT" = "0" ]; then
+    return 0
+  fi
+  local flags=(--mode push --repo-dir . --out-dir "$OUT_DIR" --no-phase7 --no-ledger --label "$label")
+  if [ "$#" -gt 0 ]; then
+    flags+=(--models "$@")
+  fi
+  if [ "$AUTO_PUSH" = "1" ]; then
+    flags+=(--git-push)
+  else
+    flags+=(--no-git-push)
+  fi
+  if [ -n "$GIT_BRANCH" ]; then
+    flags+=(--git-branch "$GIT_BRANCH")
+  fi
+  "$PYTHON_BIN" scripts/sync_results.py "${flags[@]}" || echo "[WARN] Non-fatal checkpoint sync warning (${label})"
 }
 
 COMMON_GPU_FLAGS=(--out-dir "$OUT_DIR" --shards "$SHARDS")
@@ -151,7 +200,7 @@ should_run() {
 # Pre-step: unpack compressed repo caches if running live against outputs/
 if [ "$IS_MOCK" = "0" ]; then
   banner "Pre-step: Unpacking compressed JSONL caches into $OUT_DIR"
-  "$PYTHON_BIN" scripts/sync_results.py --mode unpack --out-dir "$OUT_DIR" || true
+  "$PYTHON_BIN" scripts/sync_results.py --mode unpack --repo-dir . --out-dir "$OUT_DIR" || true
 else
   banner "Mock Pre-step: Seeding synthetic minimal caches for 3 anchor models + Nemotron"
   for M_MOCK in "Qwen/Qwen3.5-4B" "Qwen/Qwen3-4B" "HuggingFaceTB/SmolLM3-3B"; do
@@ -191,6 +240,7 @@ if should_run "E"; then
       "${EXTRA_LAT[@]}" \
       "${COMMON_GPU_FLAGS[@]}"
   done
+  checkpoint_sync "spotlight-v07-track-E-state-adapt" "${E_MODELS[@]}"
 fi
 
 # ------------------------------------------------------------------------------
@@ -214,6 +264,8 @@ if should_run "C"; then
     --model "Qwen/Qwen3-4B" \
     --workers-per-gpu "$WORKERS_PER_GPU" \
     "${COMMON_GPU_FLAGS[@]}"
+
+  checkpoint_sync "spotlight-v07-track-C-symmetry" "HuggingFaceTB/SmolLM3-3B" "Qwen/Qwen3-4B"
 fi
 
 # ------------------------------------------------------------------------------
@@ -228,6 +280,7 @@ if should_run "D"; then
       --with-composition \
       "${COMMON_GPU_FLAGS[@]}"
   done
+  checkpoint_sync "spotlight-v07-track-D-promptrep-comp" "Qwen/Qwen3.5-4B" "Qwen/Qwen3-4B"
 fi
 
 # ------------------------------------------------------------------------------
@@ -247,6 +300,7 @@ if should_run "F"; then
     fi
     "$PYTHON_BIN" scripts/ext_prefill_mlp.py "${F_ARGS[@]}"
   done
+  checkpoint_sync "spotlight-v07-track-F-llm-para" "Qwen/Qwen3.5-4B" "Qwen/Qwen3-4B" "HuggingFaceTB/SmolLM3-3B"
 fi
 
 # ------------------------------------------------------------------------------
@@ -315,16 +369,15 @@ PY
           --workers-per-gpu "$WORKERS_PER_GPU"
           --out-dir "$OUT_DIR"
           --data-dir "$DATA_DIR"
+          --no-unpack
           --skip-smoke
           --skip-preflight
           --no-push
         )
-        if [ -n "$GPU_IDS" ]; then
-          R6_GPU_ARGS+=(--gpu "$GPU_IDS")
-        fi
-        if [ "$OFFLINE" = "1" ]; then
-          R6_GPU_ARGS+=(--offline)
-        fi
+        [ "$WORKERS_PER_GPU" = "max" ] && R6_GPU_ARGS+=(--gpu-boost)
+        [ -n "$GPU_IDS" ] && R6_GPU_ARGS+=(--gpu "$GPU_IDS")
+        [ -n "${HF_HOME:-}" ] && R6_GPU_ARGS+=(--hf-home "$HF_HOME")
+        [ "$OFFLINE" = "1" ] && R6_GPU_ARGS+=(--offline)
         bash scripts/run_gpu_phases_4_to_6.sh "${R6_GPU_ARGS[@]}"
       fi
 
@@ -340,6 +393,8 @@ PY
         --seed "$SEED_B" \
         "${ST_SAMP_FLAGS[@]}" \
         "${COMMON_GPU_FLAGS[@]}"
+
+      checkpoint_sync "spotlight-v07-track-B-${R6_SLUG}" "$R6_SLUG"
     done
   done
 fi
@@ -368,6 +423,7 @@ if should_run "A"; then
       --workers-per-gpu "$WORKERS_PER_GPU"
       --out-dir "$OUT_DIR"
       --data-dir "$DATA_DIR"
+      --no-unpack
       --skip-smoke
       --skip-preflight
       --no-w7
@@ -375,14 +431,13 @@ if should_run "A"; then
       --no-ifbench
       --no-push
     )
-    if [ -n "$GPU_IDS" ]; then
-      A_GPU_ARGS+=(--gpu "$GPU_IDS")
-    fi
-    if [ "$OFFLINE" = "1" ]; then
-      A_GPU_ARGS+=(--offline)
-    fi
+    [ "$WORKERS_PER_GPU" = "max" ] && A_GPU_ARGS+=(--gpu-boost)
+    [ -n "$GPU_IDS" ] && A_GPU_ARGS+=(--gpu "$GPU_IDS")
+    [ -n "${HF_HOME:-}" ] && A_GPU_ARGS+=(--hf-home "$HF_HOME")
+    [ "$OFFLINE" = "1" ] && A_GPU_ARGS+=(--offline)
     bash scripts/run_gpu_phases_4_to_6.sh "${A_GPU_ARGS[@]}"
   fi
+  checkpoint_sync "spotlight-v07-track-A-matrix-${NEM_SLUG}" "$NEMOTRON_MODEL"
 
   # Mamba-2 SSM state blending (recurrent-only & joint recurrent+conv+KV eviction) on E_hurt
   BLEND_ARGS=(--model "$NEMOTRON_MODEL" --out-dir "$OUT_DIR" --alphas 0.0 0.25 0.5 0.75 1.0 --shards "$SHARDS")
@@ -430,13 +485,15 @@ if should_run "A"; then
     F_NEM+=(--mock)
   fi
   "$PYTHON_BIN" scripts/ext_prefill_mlp.py "${F_NEM[@]}"
+
+  checkpoint_sync "spotlight-v07-track-A-complete-${NEM_SLUG}" "$NEMOTRON_MODEL"
 fi
 
 # ------------------------------------------------------------------------------
-# Final Analysis, Packing, and Optional Git Commit/Push
+# Final Analysis, Anonymity Audit, Packing, and Optional Git Commit/Push
 # ------------------------------------------------------------------------------
 if should_run "analyze"; then
-  banner "Final Phase 7 Analysis & Artifact Sync"
+  banner "Final Phase 7 Analysis, Anonymity Check & Artifact Sync"
   N_BOOT_ARG=10000
   if [ "$IS_MOCK" = "1" ]; then
     N_BOOT_ARG=200
@@ -450,18 +507,22 @@ if should_run "analyze"; then
     --n-boot "$N_BOOT_ARG"
 
   if [ "$IS_MOCK" = "0" ]; then
-    SYNC_ARGS=(--mode pack --out-dir "$OUT_DIR")
+    bash scripts/check_anonymity.sh
     if [ "$AUTO_COMMIT" = "1" ]; then
-      SYNC_ARGS+=(--commit)
+      FINAL_FLAGS=(--mode push --repo-dir . --out-dir "$OUT_DIR" --label "spotlight-v07-complete")
+      if [ "$AUTO_PUSH" = "1" ]; then
+        FINAL_FLAGS+=(--git-push --strict)
+      else
+        FINAL_FLAGS+=(--no-git-push)
+      fi
+      if [ -n "$GIT_BRANCH" ]; then
+        FINAL_FLAGS+=(--git-branch "$GIT_BRANCH")
+      fi
+      "$PYTHON_BIN" scripts/sync_results.py "${FINAL_FLAGS[@]}"
+    else
+      "$PYTHON_BIN" scripts/sync_results.py --mode pack --repo-dir . --out-dir "$OUT_DIR"
     fi
-    if [ "$AUTO_PUSH" = "1" ]; then
-      SYNC_ARGS+=(--push)
-    fi
-    if [ -n "$GIT_BRANCH" ]; then
-      SYNC_ARGS+=(--branch "$GIT_BRANCH")
-    fi
-    "$PYTHON_BIN" scripts/sync_results.py "${SYNC_ARGS[@]}"
   fi
 fi
 
-banner "C-BARR v0.7.0 Spotlight Suite COMPLETE (part=$PART, mock=$IS_MOCK)"
+banner "C-BARR v0.7.1 Spotlight Suite COMPLETE (part=$PART, mock=$IS_MOCK)"
