@@ -1039,9 +1039,9 @@ def generate_latex_table_parts(
     if isinstance(t1_ext_b, dict) and isinstance(t1_ext_b.get("systems"), dict):
         t1_lines.append(r"\midrule")
         for bk, blbl in (
-            ("S1_B250", r"Ext: s1 Budget Forcing ($B=250$, no anc.)"),
-            ("PromptRep_B0", r"Ext: Prompt Repetition ($x \| x$, $B=0$)"),
-            ("PromptRep_B250", r"Ext: Prompt Repetition ($x \| x$, $B=250$)"),
+            ("S1_B250", r"Ext: s1 Budget Forcing \cite{muennighoff2025s1} ($B=250$, no anc.)"),
+            ("PromptRep_B0", r"Ext: Prompt Repetition \cite{leviathan2025promptrep} ($x \| x$, $B=0$)"),
+            ("PromptRep_B250", r"Ext: Prompt Repetition \cite{leviathan2025promptrep} ($x \| x$, $B=250$)"),
         ):
             if bk in t1_ext_b["systems"]:
                 t1_lines.append(_row_tex(blbl, t1_ext_b["systems"][bk]))
@@ -1094,10 +1094,19 @@ def generate_latex_table_parts(
     t2_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
 
     # Table 3: Section 6 Causal Diagnostic Control on E_hurt
+    same_fam_dense = "Qwen/Qwen3-4B"
+    has_qwen3_dense = same_fam_dense in bundles and bool(
+        bundles[same_fam_dense].get("full_diag") or bundles[same_fam_dense].get("strict_diag")
+    )
     p_diag = (
         bundles[primary_model]["full_diag"] or bundles[primary_model]["strict_diag"]
         if primary_model in bundles
         else bundles[t1_key]["full_diag"] or bundles[t1_key]["strict_diag"] or {}
+    )
+    q3_diag = (
+        (bundles[same_fam_dense]["full_diag"] or bundles[same_fam_dense]["strict_diag"] or {})
+        if has_qwen3_dense
+        else {}
     )
     d_diag = (
         (bundles[dense_model]["full_diag"] or bundles[dense_model]["strict_diag"] or {})
@@ -1130,6 +1139,7 @@ def generate_latex_table_parts(
         return f"{float(md['overall_recovery_pct']):.1f} ({int(k_v)}/{n_v})"
 
     p_ehurt_n = int((p_diag or {}).get("A1_strip", {}).get("n_ehurt", 0))
+    q3_ehurt_n = int((q3_diag or {}).get("A1_strip", {}).get("n_ehurt", 0))
     d_ehurt_n = int((d_diag or {}).get("A1_strip", {}).get("n_ehurt", 0))
     pooled_all_341 = (pooled_diag or {}).get("diag_491_pooled", {}).get("all_models") or (pooled_diag or {}).get("strict341_pooled", {}).get("all_models")
     pooled_footer = ""
@@ -1146,37 +1156,71 @@ def generate_latex_table_parts(
             + (f"$p_{{\\text{{mid}},\\text{{B2a vs B1b}}}}={_fmt_p_tex(mc_b)}$." if mc_b is not None else "")
         )
 
-    t3_lines = [
-        r"% Table 3: Section 6 Causal Diagnostic Control on E_hurt",
-        r"\begin{table}[t]",
-        r"\centering",
-        rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring.{pooled_footer}}}",
-        r"\label{tab:diagnostic_control}",
-        r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{llcccccc}",
-        r"\toprule",
-        rf"\textbf{{Intervention Condition (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3.5-4B (DeltaNet, $n={p_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{SmolLM3-3B (Dense, $n={d_ehurt_n}$)}}}} \\",
-        r"\cmidrule(lr){3-5} \cmidrule(lr){6-8}",
-        r" & & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} \\",
-        r"\midrule",
-        rf"B1b: Unmodified \texttt{{<think>}} ($|t_{{\text{{think}}}}|$) & Baseline failure state (0\%) & 0.0 (0/{p_ehurt_n}) & 0.0 & 0.0 & 0.0 (0/{d_ehurt_n}) & 0.0 & 0.0 \\",
-    ]
-    for m_key, m_lbl, m_desc in DIAG_MODES:
-        if m_key == "B1_pre_anchor":
-            t3_lines.append(r"\midrule")
-        t3_lines.append(
-            f"{m_lbl} & {m_desc} & "
-            f"{_d_all_kn(p_diag, m_key)} & {_d_val(p_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(p_diag, m_key, 'structural_recovery_pct')} & "
-            f"{_d_all_kn(d_diag, m_key)} & {_d_val(d_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(d_diag, m_key, 'structural_recovery_pct')} \\\\"
-        )
-    t3_lines.extend([
-        r"\midrule",
-        rf"\textit{{Derived Recency-Decay Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_recency')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_recency')}}} \\",
-        rf"\textit{{Residual Semantic Interference ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_interference')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_interference')}}} \\",
-        r"\bottomrule",
-        r"\end{tabular}}",
-        r"\end{table}",
-    ])
+    if has_qwen3_dense:
+        t3_lines = [
+            r"% Table 3: Section 6 Causal Diagnostic Control on E_hurt",
+            r"\begin{table}[t]",
+            r"\centering",
+            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}), same-family dense GQA (\texttt{{Qwen3-4B}}), and cross-family dense GQA (\texttt{{SmolLM3-3B}}).{pooled_footer}}}",
+            r"\label{tab:diagnostic_control}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{llccccccccc}",
+            r"\toprule",
+            rf"\textbf{{Intervention Condition (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3.5-4B (DeltaNet, $n={p_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3-4B (Same-Fam.\ Dense, $n={q3_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{SmolLM3-3B (Dense, $n={d_ehurt_n}$)}}}} \\",
+            r"\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11}",
+            r" & & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} \\",
+            r"\midrule",
+            rf"B1b: Unmodified \texttt{{<think>}} ($|t_{{\text{{think}}}}|$) & Baseline failure state (0\%) & 0.0 (0/{p_ehurt_n}) & 0.0 & 0.0 & 0.0 (0/{q3_ehurt_n}) & 0.0 & 0.0 & 0.0 (0/{d_ehurt_n}) & 0.0 & 0.0 \\",
+        ]
+        for m_key, m_lbl, m_desc in DIAG_MODES:
+            if m_key == "B1_pre_anchor":
+                t3_lines.append(r"\midrule")
+            t3_lines.append(
+                f"{m_lbl} & {m_desc} & "
+                f"{_d_all_kn(p_diag, m_key)} & {_d_val(p_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(p_diag, m_key, 'structural_recovery_pct')} & "
+                f"{_d_all_kn(q3_diag, m_key)} & {_d_val(q3_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(q3_diag, m_key, 'structural_recovery_pct')} & "
+                f"{_d_all_kn(d_diag, m_key)} & {_d_val(d_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(d_diag, m_key, 'structural_recovery_pct')} \\\\"
+            )
+        t3_lines.extend([
+            r"\midrule",
+            rf"\textit{{Derived Recency-Decay Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_recency')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(q3_diag, 'rho_recency')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_recency')}}} \\",
+            rf"\textit{{Residual Semantic Interference ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_interference')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(q3_diag, 'rho_interference')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_interference')}}} \\",
+            r"\bottomrule",
+            r"\end{tabular}}",
+            r"\end{table}",
+        ])
+    else:
+        t3_lines = [
+            r"% Table 3: Section 6 Causal Diagnostic Control on E_hurt",
+            r"\begin{table}[t]",
+            r"\centering",
+            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring.{pooled_footer}}}",
+            r"\label{tab:diagnostic_control}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{llcccccc}",
+            r"\toprule",
+            rf"\textbf{{Intervention Condition (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3.5-4B (DeltaNet, $n={p_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{SmolLM3-3B (Dense, $n={d_ehurt_n}$)}}}} \\",
+            r"\cmidrule(lr){3-5} \cmidrule(lr){6-8}",
+            r" & & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} \\",
+            r"\midrule",
+            rf"B1b: Unmodified \texttt{{<think>}} ($|t_{{\text{{think}}}}|$) & Baseline failure state (0\%) & 0.0 (0/{p_ehurt_n}) & 0.0 & 0.0 & 0.0 (0/{d_ehurt_n}) & 0.0 & 0.0 \\",
+        ]
+        for m_key, m_lbl, m_desc in DIAG_MODES:
+            if m_key == "B1_pre_anchor":
+                t3_lines.append(r"\midrule")
+            t3_lines.append(
+                f"{m_lbl} & {m_desc} & "
+                f"{_d_all_kn(p_diag, m_key)} & {_d_val(p_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(p_diag, m_key, 'structural_recovery_pct')} & "
+                f"{_d_all_kn(d_diag, m_key)} & {_d_val(d_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(d_diag, m_key, 'structural_recovery_pct')} \\\\"
+            )
+        t3_lines.extend([
+            r"\midrule",
+            rf"\textit{{Derived Recency-Decay Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_recency')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_recency')}}} \\",
+            rf"\textit{{Residual Semantic Interference ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_interference')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_interference')}}} \\",
+            r"\bottomrule",
+            r"\end{tabular}}",
+            r"\end{table}",
+        ])
 
     # Table 4: Probe-Horizon Ablation (K=1..32) + Optional W7 Extensions (DeltaNet Blend & Prefill MLP)
     t4_lines = [
@@ -1376,7 +1420,7 @@ def generate_latex_table_parts(
                         t4_lines.append(
                             f"Ext.\\ {blbl} (\\texttt{{{m_short}}}) & Published Baseline & "
                             f"Macro {_fmt_pct(br.get('macro_acc', 0.0))} & OAA {_fmt_pct(br.get('oaa_250', 0.0))} & "
-                            f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta$M2 {float(mc_b.get('delta_macro_pp', 0.0)):+.1f} pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$) & {int(eb.get('n_eval', 450))} \\\\"
+                            f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta$M2 ${float(mc_b.get('delta_macro_pp', 0.0)):+.1f}$ pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$) & {int(eb.get('n_eval', 450))} \\\\"
                         )
 
     t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
@@ -1394,7 +1438,7 @@ def generate_latex_table_parts(
     t5_caption = (
         r"\caption{Appendix B Robustness Checks: (A) Zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen constraints); (B) 3-seed sampled validation ($T=0.6, p=0.95, \text{pp}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (prod)}, 0.5, 1.0\}$.}"
         if (r6_summary or r6_sampled)
-        else r"\caption{Appendix B Robustness Checks: (A) Zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen constraints); (B) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (prod)}, 0.5, 1.0\}$ across all five backbones.}"
+        else rf"\caption{{Appendix B Robustness Checks: (A) Zero-refit OOD generalization on \texttt{{allenai/IFBench\_test}} ($N=300$ prompts, 58 unseen constraints); (B) Gate-2 L2 inverse regularization sensitivity $C \in \{{0.1, 0.25\text{{ (prod)}}, 0.5, 1.0\}}$ across all {len(l2_models)} backbones.}}"
     )
     t5_lines = [
         r"% Table 5 (Appendix B): OOD IFBench_test, Optional Sampled Regime, and L2 C Sensitivity",
@@ -1867,7 +1911,8 @@ def plot_fig3_ehurt_recovery(
     fig_path: pathlib.Path,
 ) -> None:
     """Generates Figure 3: Section 6 Causal Diagnostic recovery (%) with Wilson 95% CIs on E_hurt."""
-    panel_models = [m for m in (primary_model, dense_model) if m in bundles]
+    same_fam_dense = "Qwen/Qwen3-4B"
+    panel_models = [m for m in (primary_model, same_fam_dense, dense_model) if m in bundles]
     if not panel_models:
         panel_models = [next(iter(bundles))]
 
@@ -1879,9 +1924,17 @@ def plot_fig3_ehurt_recovery(
         ("A2_math_swap", "A2\nMathSwap"),
         ("B3_early_cut_no_anchor", "B3\nEarlyCut"),
     ]
+    role_tags = {
+        primary_model: "DeltaNet",
+        same_fam_dense: "Same-Fam. Dense",
+        dense_model: "Cross-Fam. Dense",
+    }
 
-    fig, axes = plt.subplots(1, len(panel_models), figsize=(5.5 * len(panel_models), 3.9), squeeze=False)
-    for ax, m_key in zip(axes[0], panel_models):
+    n_panels = len(panel_models)
+    fig_w = 4.4 * n_panels if n_panels >= 3 else 5.5 * n_panels
+    fig_h = 3.55 if n_panels >= 3 else 3.9
+    fig, axes = plt.subplots(1, n_panels, figsize=(fig_w, fig_h), squeeze=False, sharey=(n_panels >= 3))
+    for idx_ax, (ax, m_key) in enumerate(zip(axes[0], panel_models)):
         b = bundles[m_key]
         diag = b["full_diag"] or b["strict_diag"] or {}
         x_pos = np.arange(len(mode_order))
@@ -1909,7 +1962,7 @@ def plot_fig3_ehurt_recovery(
             overalls,
             width=w,
             yerr=[err_lo, err_hi],
-            capsize=3,
+            capsize=2.5,
             color=OKABE_ITO["blue"],
             label="Overall (95% Wilson CI)",
         )
@@ -1920,16 +1973,35 @@ def plot_fig3_ehurt_recovery(
         rho_r = 100.0 * rho_r_frac
         rho_i = 100.0 * rho_i_frac
         ax.set_xticks(x_pos)
-        ax.set_xticklabels([lbl for _, lbl in mode_order])
-        ax.set_ylim(0, 118)
-        ax.set_ylabel("Strict Recovery Rate (%)")
+        ax.set_xticklabels([lbl for _, lbl in mode_order], fontsize=8.0)
+        ax.set_ylim(0, 108 if n_panels >= 3 else 118)
+        if idx_ax == 0 or n_panels < 3:
+            ax.set_ylabel("Strict Recovery Rate (%)")
+        tag = role_tags.get(m_key, "")
+        tag_s = f" ({tag})" if tag else ""
         ax.set_title(
-            f"{m_key.split('/')[-1]} ($|E_{{hurt}}|={n_ehurt}$; "
-            f"$\\rho_{{rec}}={rho_r:.1f}\\%$, $\\rho_{{int}}={rho_i:.1f}\\%$)"
+            f"{m_key.split('/')[-1]}{tag_s}\n"
+            f"$|E_{{hurt}}|={n_ehurt}$; $\\rho_{{rec}}={rho_r:.1f}\\%$, $\\rho_{{int}}={rho_i:.1f}\\%$",
+            fontsize=9.2,
         )
-        ax.legend(loc="upper center", ncol=3, frameon=True, framealpha=0.95, fontsize=7.8)
+        if n_panels < 3:
+            ax.legend(loc="upper center", ncol=3, frameon=True, framealpha=0.95, fontsize=7.8)
 
-    fig.tight_layout()
+    if n_panels >= 3:
+        handles, labels = axes[0][0].get_legend_handles_labels()
+        fig.legend(
+            handles,
+            labels,
+            loc="upper center",
+            ncol=3,
+            frameon=True,
+            framealpha=0.95,
+            fontsize=8.3,
+            bbox_to_anchor=(0.5, 1.03),
+        )
+        fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.92))
+    else:
+        fig.tight_layout()
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
     plt.close(fig)
 
@@ -1950,6 +2022,7 @@ def plot_fig4_horizons_and_w7(
     horizon_specs = [
         ("Qwen/Qwen3.5-9B", OKABE_ITO["purple"], "-", "s", "Qwen3.5-9B"),
         (t_key, OKABE_ITO["blue"], "-", "o", f"{t_key.split('/')[-1]} (Primary)"),
+        ("Qwen/Qwen3-4B", OKABE_ITO["sky"], ":", "v", "Qwen3-4B (Same-Fam. Dense)"),
         ("Qwen/Qwen3.5-2B", OKABE_ITO["green"], "--", "^", "Qwen3.5-2B"),
         (dense_model, OKABE_ITO["orange"], "-.", "D", f"{dense_model.split('/')[-1]} (Dense)"),
     ]
@@ -2012,31 +2085,56 @@ def plot_fig4_horizons_and_w7(
                 linewidth=1.3,
                 label="Qwen3.5-4B B2a Text Anchor (96.1%)",
             )
+        same_fam_dense = "Qwen/Qwen3-4B"
+        if same_fam_dense in bundles:
+            q3_diag = bundles[same_fam_dense].get("full_diag") or bundles[same_fam_dense].get("strict_diag") or {}
+            q3_ev = bundles[same_fam_dense].get("ext_deltanet_blend_evict_kv")
+            if isinstance(q3_ev, dict) and isinstance(q3_ev.get("alphas"), dict) and q3_ev["alphas"]:
+                q3_k = next(iter(q3_ev["alphas"]))
+                q3_ev_v = float(q3_ev["alphas"][q3_k]["overall_recovery_pct"])
+                ax_r.axhline(
+                    y=q3_ev_v,
+                    color=OKABE_ITO["blue"],
+                    linestyle="-",
+                    linewidth=1.6,
+                    label=f"Qwen3-4B <think> KV Evict ({q3_ev_v:.1f}%)",
+                )
+            if "B2a_post_anchor" in q3_diag:
+                q3_b2a_v = float(q3_diag["B2a_post_anchor"]["overall_recovery_pct"])
+                ax_r.axhline(
+                    y=q3_b2a_v,
+                    color=OKABE_ITO["blue"],
+                    linestyle=":",
+                    linewidth=1.35,
+                    label=f"Qwen3-4B B2a Text ({q3_b2a_v:.1f}%)",
+                )
         if dense_model in bundles:
             d_diag = bundles[dense_model].get("full_diag") or bundles[dense_model].get("strict_diag") or {}
-            if "B2a_post_anchor" in d_diag:
-                ax_r.axhline(
-                    y=float(d_diag["B2a_post_anchor"]["overall_recovery_pct"]),
-                    color=OKABE_ITO["grey"],
-                    linestyle=":",
-                    linewidth=1.3,
-                    label=f"{dense_model.split('/')[-1]} B2a Text Anchor (62.5%)",
-                )
             d_ev = bundles[dense_model].get("ext_deltanet_blend_evict_kv")
             if isinstance(d_ev, dict) and isinstance(d_ev.get("alphas"), dict) and d_ev["alphas"]:
                 first_k = next(iter(d_ev["alphas"]))
+                d_ev_v = float(d_ev["alphas"][first_k]["overall_recovery_pct"])
                 ax_r.axhline(
-                    y=float(d_ev["alphas"][first_k]["overall_recovery_pct"]),
+                    y=d_ev_v,
                     color=OKABE_ITO["orange"],
                     linestyle="-",
                     linewidth=1.6,
-                    label=f"{dense_model.split('/')[-1]} <think> KV Evict (86.2%)",
+                    label=f"{dense_model.split('/')[-1]} <think> KV Evict ({d_ev_v:.1f}%)",
+                )
+            if "B2a_post_anchor" in d_diag:
+                d_b2a_v = float(d_diag["B2a_post_anchor"]["overall_recovery_pct"])
+                ax_r.axhline(
+                    y=d_b2a_v,
+                    color=OKABE_ITO["grey"],
+                    linestyle=":",
+                    linewidth=1.35,
+                    label=f"{dense_model.split('/')[-1]} B2a Text ({d_b2a_v:.1f}%)",
                 )
         ax_r.set_xlabel(r"State Blend Weight $\alpha$ (Prompt State Retention)")
         ax_r.set_ylabel(r"Strict $E_{\mathrm{hurt}}$ Recovery (%)")
-        ax_r.set_ylim(54, 102)
+        ax_r.set_ylim(44, 102)
         ax_r.set_title(r"(b) Zero-Token State Restoration on $E_{\mathrm{hurt}}$")
-        ax_r.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=7.3)
+        ax_r.legend(loc="lower right", frameon=True, framealpha=0.94, fontsize=6.7)
     else:
         m_list = list(bundles.keys())
         x_m = np.arange(len(m_list))
@@ -2113,8 +2211,8 @@ def _build_confirmatory_pooled_diag(
     out: dict[str, Any] = {}
     modes = ("A1_strip", "B2a_post_anchor", "B1_pre_anchor", "B2b_post_raw", "A2_math_swap", "B3_early_cut_no_anchor")
     groups = {
-        "deltanet_models": lambda m: "qwen" in m.lower(),
-        "dense_models": lambda m: "smol" in m.lower(),
+        "deltanet_models": lambda m: "qwen3.5" in m.lower(),
+        "dense_models": lambda m: "smol" in m.lower() or "qwen3-" in m.lower(),
         "all_models": lambda _m: True,
     }
     for pool_key, out_key, label in (
@@ -2127,14 +2225,13 @@ def _build_confirmatory_pooled_diag(
             mode_totals: dict[str, list[int]] = {m_k: [0, 0] for m_k in modes}
             pooled_a1_z: list[int] = []
             pooled_b2a_z: list[int] = []
-            all_have_paired = bool(matched)
+            all_have_paired = True
             models_included: list[str] = []
 
             for m_id in matched:
                 kn = (stats_models[m_id].get("section6_k_over_n") or {}).get(pool_key, {})
                 md = kn.get("modes", {})
                 if not md:
-                    all_have_paired = False
                     continue
                 models_included.append(m_id)
                 for mk in modes:

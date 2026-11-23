@@ -5,7 +5,7 @@
 \item {\bf Claims}
     \item[] Question: Do the main claims made in the abstract and introduction accurately reflect the paper's contributions and scope?
     \item[] Answer: \answerYes{}
-    \item[] Justification: The abstract and Section~\ref{sec:intro} match our theoretical guarantee (Proposition~\ref{prop:conformal} in Section~\ref{sec:method}) and empirical findings across five frozen backbones (0.8B--9B, Sections~\ref{sec:main_results}--\ref{sec:mechanistic}) and out-of-distribution suites (\texttt{IFBench} and \texttt{MATH-500}, Section~\ref{sec:mechanistic} and Appendix~\ref{app:robustness}), while explicitly bounding our scope to bounded deliberation horizons ($B \le 250$--$1024$) and verifiable evaluation suites (Section~\ref{sec:limitations}).
+    \item[] Justification: The abstract and Section~\ref{sec:intro} match our theoretical guarantee (Proposition~\ref{prop:conformal} in Section~\ref{sec:method}) and empirical findings across six frozen backbones (0.8B--9B, including same-family dense \texttt{Qwen3-4B}, Sections~\ref{sec:main_results}--\ref{sec:mechanistic}) and out-of-distribution suites (\texttt{IFBench} and \texttt{MATH-500}, Section~\ref{sec:mechanistic} and Appendix~\ref{app:robustness}), while explicitly bounding our scope to bounded deliberation horizons ($B \le 250$--$1024$) and verifiable evaluation suites (Section~\ref{sec:limitations}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the abstract and introduction do not include the claims made in the paper.
@@ -33,7 +33,7 @@
 \item {\bf Theory assumptions and proofs}
     \item[] Question: For each theoretical result, does the paper provide the full set of assumptions and a complete (and correct) proof?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Proposition~\ref{prop:conformal} (Section~\ref{sec:method}) explicitly states all assumptions (exchangeability for split conformal expectation risk control and bounded $[0,1]$ binary loss over a finite $M$-point threshold grid for uniform concentration), and Appendix~\ref{app:proof} provides the complete step-by-step proof alongside empirical verification across all five models (Table~\ref{tab:conformal_audit}).
+    \item[] Justification: Proposition~\ref{prop:conformal} (Section~\ref{sec:method}) explicitly states all assumptions (exchangeability for split conformal expectation risk control and bounded $[0,1]$ binary loss over a finite $M$-point threshold grid for uniform concentration), and Appendix~\ref{app:proof} provides the complete step-by-step proof alongside empirical verification across all six models (Table~\ref{tab:conformal_audit}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not include theoretical results. 
@@ -162,7 +162,7 @@
 \item {\bf Licenses for existing assets}
     \item[] Question: Are the creators or original owners of assets (e.g., code, data, models), used in the paper, properly credited and are the license and terms of use explicitly mentioned and properly respected?
     \item[] Answer: \answerYes{}
-    \item[] Justification: All datasets (\texttt{GSM8K}, \texttt{CommonsenseQA}, \texttt{IFEval}, \texttt{IFBench}, \texttt{MATH-500}) and model checkpoints (\texttt{Qwen3.5-0.8B/2B/4B/9B}, \texttt{SmolLM3-3B}) are cited in Section~\ref{sec:setup} and listed with exact versions, repositories, and permissive open-source licenses (MIT, Apache-2.0, and ODC-BY) in Appendix~\ref{app:repro} (Table~\ref{tab:asset_licenses}).
+    \item[] Justification: All datasets (\texttt{GSM8K}, \texttt{CommonsenseQA}, \texttt{IFEval}, \texttt{IFBench}, \texttt{MATH-500}) and model checkpoints (\texttt{Qwen3.5-0.8B/2B/4B/9B}, \texttt{Qwen3-4B}, \texttt{SmolLM3-3B}) are cited in Section~\ref{sec:setup} and listed with exact versions, repositories, and permissive open-source licenses (MIT, Apache-2.0, and ODC-BY) in Appendix~\ref{app:repro} (Table~\ref{tab:asset_licenses}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not use existing assets.
@@ -213,7 +213,7 @@
 \item {\bf Declaration of LLM usage}
     \item[] Question: Does the paper describe the usage of LLMs if it is an important, original, or non-standard component of the core methods in this research? Note that if the LLM is used only for writing, editing, or formatting purposes and does \emph{not} impact the core methodology, scientific rigor, or originality of the research, declaration is not required.
     \item[] Answer: \answerYes{}
-    \item[] Justification: Open-weight reasoning language models (\texttt{Qwen3.5-0.8B/2B/4B/9B} and \texttt{SmolLM3-3B}) are the primary subjects of study whose test-time routing, state dynamics, and constraint adherence are evaluated throughout Sections~\ref{sec:method}--\ref{sec:mechanistic}; all evaluation grading uses deterministic programmatic verifiers rather than LLM judges.
+    \item[] Justification: Open-weight reasoning language models (\texttt{Qwen3.5-0.8B/2B/4B/9B}, \texttt{Qwen3-4B}, and \texttt{SmolLM3-3B}) are the primary subjects of study whose test-time routing, state dynamics, and constraint adherence are evaluated throughout Sections~\ref{sec:method}--\ref{sec:mechanistic}; all evaluation grading uses deterministic programmatic verifiers rather than LLM judges.
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the core method development in this research does not involve LLMs as any important, original, or non-standard components.

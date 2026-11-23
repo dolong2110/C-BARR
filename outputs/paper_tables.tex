@@ -28,9 +28,9 @@ M2-Pre: Tiered $\{64,128,250\}$ + Pre-Anc. & 92.0 & 89.3 & 81.3 & 83.3 & 81.7 & 
 M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 92.0 & 90.7 & 81.3 & 83.3 & 91.7 & 73.3 & 85.4 & 85.8 & 83.6 & 78.1 & 384 / 1.04 \\
 M2-512: C-BARR Aux.\ Cap ($B=512$) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 86.1 & 65.6 & 80.7 & 76.9 & 445 / 1.04 \\
 \midrule
-Ext: s1 Budget Forcing ($B=250$, no anc.) & 93.3 & 90.7 & 82.7 & 81.7 & 85.0 & 80.0 & 85.6 & 85.8 & 75.3 & 75.1 & 534 / 1.00 \\
-Ext: Prompt Repetition ($x \| x$, $B=0$) & 93.3 & 96.0 & 80.0 & 81.7 & 83.3 & 80.0 & 85.7 & 85.6 & 85.6 & 79.5 & 305 / 1.00 \\
-Ext: Prompt Repetition ($x \| x$, $B=250$) & 92.0 & 88.0 & 82.0 & 80.0 & 86.7 & 76.7 & 84.2 & 84.7 & 74.3 & 74.0 & 535 / 1.00 \\
+Ext: s1 Budget Forcing \cite{muennighoff2025s1} ($B=250$, no anc.) & 93.3 & 90.7 & 82.7 & 81.7 & 85.0 & 80.0 & 85.6 & 85.8 & 75.3 & 75.1 & 534 / 1.00 \\
+Ext: Prompt Repetition \cite{leviathan2025promptrep} ($x \| x$, $B=0$) & 93.3 & 96.0 & 80.0 & 81.7 & 83.3 & 80.0 & 85.7 & 85.6 & 85.6 & 79.5 & 305 / 1.00 \\
+Ext: Prompt Repetition \cite{leviathan2025promptrep} ($x \| x$, $B=250$) & 92.0 & 88.0 & 82.0 & 80.0 & 86.7 & 76.7 & 84.2 & 84.7 & 74.3 & 74.0 & 535 / 1.00 \\
 \midrule
 \textit{Instance-Level Oracle\_UB} & 97.3 & 98.7 & 92.7 & 93.3 & 93.3 & 90.0 & 94.2 & 92.2 & 92.3 & 88.4 & 300 / 1.00 \\
 \bottomrule
@@ -61,26 +61,26 @@ Ext: Prompt Repetition ($x \| x$, $B=250$) & 92.0 & 88.0 & 82.0 & 80.0 & 86.7 & 
 % Table 3: Section 6 Causal Diagnostic Control on E_hurt
 \begin{table}[t]
 \centering
-\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring. Pooled (\texttt{diag\_491}): A1=100.0\% (473/473), B2a=88.6\% (419/473), $p_{\text{mid},\text{B2a vs B1b}}=7.39 \times 10^{-127}$.}
+\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring across hybrid DeltaNet (\texttt{Qwen3.5-4B}), same-family dense GQA (\texttt{Qwen3-4B}), and cross-family dense GQA (\texttt{SmolLM3-3B}). Pooled (\texttt{diag\_491}): A1=100.0\% (473/473), B2a=88.6\% (419/473), $p_{\text{mid},\text{B2a vs A1}}=5.55 \times 10^{-17}$, $p_{\text{mid},\text{B2a vs B1b}}=7.39 \times 10^{-127}$.}
 \label{tab:diagnostic_control}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{llcccccc}
+\begin{tabular}{llccccccccc}
 \toprule
-\textbf{Intervention Condition (Fixed $t_{\text{think}}$)} & \textbf{Causal Factor Isolated} & \multicolumn{3}{c}{\textbf{Qwen3.5-4B (DeltaNet, $n=336$)}} & \multicolumn{3}{c}{\textbf{SmolLM3-3B (Dense, $n=80$)}} \\
-\cmidrule(lr){3-5} \cmidrule(lr){6-8}
- & & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} \\
+\textbf{Intervention Condition (Fixed $t_{\text{think}}$)} & \textbf{Causal Factor Isolated} & \multicolumn{3}{c}{\textbf{Qwen3.5-4B (DeltaNet, $n=336$)}} & \multicolumn{3}{c}{\textbf{Qwen3-4B (Same-Fam.\ Dense, $n=57$)}} & \multicolumn{3}{c}{\textbf{SmolLM3-3B (Dense, $n=80$)}} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11}
+ & & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} \\
 \midrule
-B1b: Unmodified \texttt{<think>} ($|t_{\text{think}}|$) & Baseline failure state (0\%) & 0.0 (0/336) & 0.0 & 0.0 & 0.0 (0/80) & 0.0 & 0.0 \\
-\textbf{Control A1: Trace Stripping} ($0$ toks) & Deletes \texttt{<think>}; removes decay + interference & 100.0 (336/336) & 100.0 & 100.0 & 100.0 (80/80) & 100.0 & 100.0 \\
-\textbf{Control B2a: Post-Think Constraint Re-Anchor (Stripped)} & Keeps \texttt{<think>}; restores post-\texttt{</think>} recency & 96.1 (323/336) & 97.8 & 98.1 & 62.5 (50/80) & 59.0 & 86.0 \\
+B1b: Unmodified \texttt{<think>} ($|t_{\text{think}}|$) & Baseline failure state (0\%) & 0.0 (0/336) & 0.0 & 0.0 & 0.0 (0/57) & 0.0 & 0.0 & 0.0 (0/80) & 0.0 & 0.0 \\
+\textbf{Control A1: Trace Stripping} ($0$ toks) & Deletes \texttt{<think>}; removes decay + interference & 100.0 (336/336) & 100.0 & 100.0 & 100.0 (57/57) & 100.0 & 100.0 & 100.0 (80/80) & 100.0 & 100.0 \\
+\textbf{Control B2a: Post-Think Constraint Re-Anchor (Stripped)} & Keeps \texttt{<think>}; restores post-\texttt{</think>} recency & 96.1 (323/336) & 97.8 & 98.1 & 80.7 (46/57) & 82.1 & 85.7 & 62.5 (50/80) & 59.0 & 86.0 \\
 \midrule
-Control B1: Pre-\texttt{</think>} Clause Re-Anchor & Tests pre- vs.\ post-\texttt{</think>} tag locus & 95.5 (321/336) & 98.5 & 96.8 & 58.8 (47/80) & 66.7 & 81.4 \\
-Control B2b: Post-\texttt{</think>} Unstripped Visible Prefill & Quantifies wrapper verifier corruption & 49.4 (166/336) & 35.1 & 67.1 & 33.8 (27/80) & 30.8 & 51.2 \\
-Control A2: Length-Matched Math Filler ($|t_{\text{think}}|$) & Keeps distance; removes task priming & 70.2 (236/336) & 70.9 & 83.2 & 60.0 (48/80) & 56.4 & 79.1 \\
-Control B3: Intra-Trace Cut (No Re-Anchor) & Halves distance; keeps early priming & 86.3 (290/336) & 92.5 & 91.0 & 62.5 (50/80) & 64.1 & 81.4 \\
+Control B1: Pre-\texttt{</think>} Clause Re-Anchor & Tests pre- vs.\ post-\texttt{</think>} tag locus & 95.5 (321/336) & 98.5 & 96.8 & 73.7 (42/57) & 85.7 & 81.0 & 58.8 (47/80) & 66.7 & 81.4 \\
+Control B2b: Post-\texttt{</think>} Unstripped Visible Prefill & Quantifies wrapper verifier corruption & 49.4 (166/336) & 35.1 & 67.1 & 38.6 (22/57) & 35.7 & 52.4 & 33.8 (27/80) & 30.8 & 51.2 \\
+Control A2: Length-Matched Math Filler ($|t_{\text{think}}|$) & Keeps distance; removes task priming & 70.2 (236/336) & 70.9 & 83.2 & 78.9 (45/57) & 85.7 & 81.0 & 60.0 (48/80) & 56.4 & 79.1 \\
+Control B3: Intra-Trace Cut (No Re-Anchor) & Halves distance; keeps early priming & 86.3 (290/336) & 92.5 & 91.0 & 73.7 (42/57) & 78.6 & 81.0 & 62.5 (50/80) & 64.1 & 81.4 \\
 \midrule
-\textit{Derived Recency-Decay Share ($\rho_{\text{recency}}$, \%)} & $R_{\text{post}}/R_{\text{strip}}$ & \multicolumn{3}{c}{96.1} & \multicolumn{3}{c}{62.5} \\
-\textit{Residual Semantic Interference ($\rho_{\text{interf}}$, \%)} & $(R_{\text{strip}}-\max(R_{\text{post}},R_{\text{pre}}))/R_{\text{strip}}$ & \multicolumn{3}{c}{3.9} & \multicolumn{3}{c}{37.5} \\
+\textit{Derived Recency-Decay Share ($\rho_{\text{recency}}$, \%)} & $R_{\text{post}}/R_{\text{strip}}$ & \multicolumn{3}{c}{96.1} & \multicolumn{3}{c}{80.7} & \multicolumn{3}{c}{62.5} \\
+\textit{Residual Semantic Interference ($\rho_{\text{interf}}$, \%)} & $(R_{\text{strip}}-\max(R_{\text{post}},R_{\text{pre}}))/R_{\text{strip}}$ & \multicolumn{3}{c}{3.9} & \multicolumn{3}{c}{19.3} & \multicolumn{3}{c}{37.5} \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -134,9 +134,9 @@ M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B \in \{0..512\}$ (dev-cal) & Macro 
 MATH-500 L1--L5 (\texttt{SmolLM3-3B}) & B0 / B1b $\to$ M2-Adapt & 74.5 / 61.5 $\to$ 76.0 & L4--5: 58.8 & Tok 1377 (vs 1657) & 200 \\
 M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 & OAA 80.9 & Tok 346 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 84.4 & OAA$_{512}$ 59.3 & Tok 487 ($p=1.04 \times 10^{-14}$) & 450 \\
-Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 81.4 & OAA 79.6 & Tok 567 ($\Delta$M2 +0.9 pp, $p=0.16$) & 450 \\
-Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 82.8 & OAA 82.2 & Tok 265 ($\Delta$M2 -0.6 pp, $p=1.00$) & 450 \\
-Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 80.5 & OAA 79.3 & Tok 564 ($\Delta$M2 +1.8 pp, $p=0.18$) & 450 \\
+Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 81.4 & OAA 79.6 & Tok 567 ($\Delta$M2 $+0.9$ pp, $p=0.16$) & 450 \\
+Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 82.8 & OAA 82.2 & Tok 265 ($\Delta$M2 $-0.6$ pp, $p=1.00$) & 450 \\
+Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 80.5 & OAA 79.3 & Tok 564 ($\Delta$M2 $+1.8$ pp, $p=0.18$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 & OAA 57.6 & Tok 447 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B \in \{0..512\}$ (dev-cal) & Macro 58.5 & OAA$_{512}$ 43.3 & Tok 639 ($p=8.84 \times 10^{-75}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 & OAA 70.4 & Tok 393 & 450 \\
@@ -144,9 +144,9 @@ M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B \in \{0..512\}$ (dev-cal) & Macro 
 M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 & OAA 84.4 & Tok 361 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 86.9 & OAA$_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-4B}) & B0 / B1b $\to$ M2-Adapt & 70.0 / 24.5 $\to$ 75.5 & L4--5: 58.8 & Tok 1606 (vs 1930) & 200 \\
-Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.6 & OAA 85.8 & Tok 534 ($\Delta$M2 -1.0 pp, $p=0.65$) & 450 \\
-Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.7 & OAA 85.6 & Tok 305 ($\Delta$M2 -1.2 pp, $p=0.74$) & 450 \\
-Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 84.2 & OAA 84.7 & Tok 535 ($\Delta$M2 +0.3 pp, $p=1.00$) & 450 \\
+Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.6 & OAA 85.8 & Tok 534 ($\Delta$M2 $-1.0$ pp, $p=0.65$) & 450 \\
+Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.7 & OAA 85.6 & Tok 305 ($\Delta$M2 $-1.2$ pp, $p=0.74$) & 450 \\
+Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 84.2 & OAA 84.7 & Tok 535 ($\Delta$M2 $+0.3$ pp, $p=1.00$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 & OAA 86.4 & Tok 385 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B \in \{0..512\}$ (dev-cal) & Macro 88.5 & OAA$_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-9B}) & B0 / B1b $\to$ M2-Adapt & 70.5 / 26.5 $\to$ 74.5 & L4--5: 58.8 & Tok 1579 (vs 1872) & 200 \\

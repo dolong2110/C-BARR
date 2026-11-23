@@ -5181,10 +5181,16 @@ class TestPhases4To7(unittest.TestCase):
             self.assertEqual(rc_p7.returncode, 0, msg=rc_p7.stderr + "\n" + rc_p7.stdout)
             t1_tex = (tab_dir / "tab1_main_results.tex").read_text(encoding="utf-8")
             t2_tex = (tab_dir / "tab2_scale_pathology.tex").read_text(encoding="utf-8")
+            t3_tex = (tab_dir / "tab3_diagnostic_control.tex").read_text(encoding="utf-8")
             t4_tex = (tab_dir / "tab4_extensions_w7.tex").read_text(encoding="utf-8")
+            st_json = json.loads((out_dir / "stats_summary.json").read_text(encoding="utf-8"))
+            pooled_s = st_json.get("confirmatory_pooled_diag", {}).get("strict341_pooled", {})
+            self.assertIn("Qwen/Qwen3-4B", pooled_s.get("dense_models", {}).get("models", []))
+            self.assertNotIn("Qwen/Qwen3-4B", pooled_s.get("deltanet_models", {}).get("models", []))
             self.assertIn("s1 Budget Forcing", t1_tex)
             self.assertIn("Prompt Repetition", t1_tex)
             self.assertIn("36 Full GQA (Same-Family)", t2_tex)
+            self.assertIn("Same-Fam.", t3_tex)
             self.assertIn("Published Baseline", t4_tex)
 
 
