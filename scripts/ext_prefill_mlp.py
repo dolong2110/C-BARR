@@ -88,6 +88,143 @@ def paraphrase_ifeval_prompt(prompt: str) -> str:
     return out
 
 
+def verify_paraphrase_preserves_constraints(item: dict[str, Any], rewritten: str) -> bool:
+    """Verifies that an LLM paraphrase retains numeric targets and required/forbidden literals from kwargs."""
+    txt = str(rewritten or "").strip()
+    if len(txt) < 12:
+        return False
+    low = txt.lower()
+    kwargs_list = item.get("kwargs") or []
+    for kw in kwargs_list:
+        if not isinstance(kw, dict):
+            continue
+        for k, v in kw.items():
+            if v is None or v == "":
+                continue
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                iv = int(v)
+                if iv > 0 and str(iv) not in txt:
+                    return False
+            elif isinstance(v, str) and k in ("keyword", "forbidden_word", "letter", "end_phrase", "postscript_marker", "first_word"):
+                if v.lower() not in low:
+                    return False
+            elif isinstance(v, list):
+                for elem in v:
+                    if isinstance(elem, str) and elem.strip() and elem.lower() not in low:
+                        return False
+    return True
+
+
+def _mock_llm_paraphrase(prompt: str) -> str:
+    """Deterministic semantic-style mock paraphrase used under --mock."""
+    base = paraphrase_ifeval_prompt(prompt)
+    return (
+        "Please fulfill the following request in your own words while honoring every requirement: "
+        + base.replace("Write ", "Compose ").replace("write ", "compose ")
+    )
+
+
+def generate_or_load_llm_paraphrases(
+    eval_rows: list[dict[str, Any]],
+    cache_path: pathlib.Path,
+    *,
+    paraphraser_model: str = "Qwen/Qwen3.5-9B",
+    mock: bool = False,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Generates (or loads cached) LLM semantic paraphrases for eval_450 using a frozen non-thinking LLM."""
+    existing: dict[str, dict[str, Any]] = {}
+    if cache_path.is_file():
+        for rec in _load_jsonl(cache_path):
+            existing[str(rec["uid"])] = rec
+
+    todo = [r for r in eval_rows if str(r["item"]["uid"]) not in existing]
+    if todo:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        if mock:
+            with cache_path.open("a", encoding="utf-8") as fh:
+                for r in todo:
+                    item = r["item"]
+                    rew = _mock_llm_paraphrase(str(item["prompt"]))
+                    rec = {
+                        "uid": str(item["uid"]),
+                        "paraphraser": "mock",
+                        "paraphrased_prompt": rew,
+                        "verified_preserved": verify_paraphrase_preserves_constraints(item, rew),
+                    }
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    existing[rec["uid"]] = rec
+        else:
+            from scripts.run_matrix import _build_engine, _release_accelerator_cache
+
+            offline = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes")
+            engine = _build_engine(
+                paraphraser_model, "auto", use_mock=False, dtype_arg="auto", local_files_only=offline
+            )
+            try:
+                with cache_path.open("a", encoding="utf-8") as fh:
+                    t0 = time.perf_counter()
+                    for idx, r in enumerate(todo, start=1):
+                        item = r["item"]
+                        orig_p = str(item["prompt"]).strip()
+                        inst_prompt = (
+                            "Rewrite the following user prompt using completely different, natural wording "
+                            "and sentence structure (avoid copying stock formatting phrases like 'no commas', "
+                            "'at least N words', 'bullet points', or 'in JSON format' verbatim), while keeping "
+                            "EVERY numeric count, exact required/forbidden word, symbol, and underlying task "
+                            "100% identical in meaning. Output ONLY the rewritten prompt with no preamble.\n\n"
+                            f"Original prompt:\n{orig_p}"
+                        )
+                        raw = engine.run_direct_non_thinking(inst_prompt, max_new_tokens=512)
+                        cand = str(raw.get("a_final", "")).strip()
+                        # Strip accidental markdown code fences or leading quotes
+                        cand = re.sub(r"^```[^\n]*\n|\n```$", "", cand).strip().strip('"').strip()
+                        preserved = verify_paraphrase_preserves_constraints(item, cand)
+                        if not cand or len(cand) < 12:
+                            cand = paraphrase_ifeval_prompt(orig_p)
+                            preserved = verify_paraphrase_preserves_constraints(item, cand)
+                        rec = {
+                            "uid": str(item["uid"]),
+                            "paraphraser": paraphraser_model,
+                            "paraphrased_prompt": cand,
+                            "verified_preserved": bool(preserved),
+                        }
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        fh.flush()
+                        existing[rec["uid"]] = rec
+                        if idx % 25 == 0 or idx == len(todo):
+                            print(
+                                f"[llm_paraphrase] {idx}/{len(todo)} rewritten ({time.perf_counter()-t0:.1f}s)",
+                                flush=True,
+                            )
+                        if idx % 32 == 0:
+                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+            finally:
+                dev_s = str(getattr(engine, "device", "cpu"))
+                del engine
+                _release_accelerator_cache(dev_s)
+
+    para_rows: list[dict[str, Any]] = []
+    n_ifeval = 0
+    n_ifeval_preserved = 0
+    for r in eval_rows:
+        uid = str(r["item"]["uid"])
+        rec = existing[uid]
+        para_rows.append({"item": {**r["item"], "prompt": str(rec["paraphrased_prompt"])}})
+        if r["item"].get("instruction_id_list"):
+            n_ifeval += 1
+            if rec.get("verified_preserved"):
+                n_ifeval_preserved += 1
+    meta = {
+        "paraphraser_model": "mock" if mock else paraphraser_model,
+        "cache_path": str(cache_path),
+        "n_total": len(eval_rows),
+        "n_ifeval": n_ifeval,
+        "n_ifeval_verified_preserved": n_ifeval_preserved,
+        "verified_preservation_pct": 100.0 * n_ifeval_preserved / max(1, n_ifeval),
+    }
+    return para_rows, meta
+
+
 def _constraint_targets(row: dict[str, Any]) -> tuple[int, int]:
     """Returns ground-truth (is_precision, is_planning) labels from item schema or Gate-1 fallback."""
     item = row.get("item", row)
@@ -159,16 +296,18 @@ def _mock_prefill_features(
 
 
 def _resolve_decoder_layers(model: Any) -> Any | None:
-    """Resolves transformer decoder layers across causal/multimodal HF wrappers (Qwen3.5, SmolLM3)."""
-    base = getattr(model, "model", model)
-    layers = getattr(base, "layers", None)
-    if layers is not None and len(layers) > 0:
-        return layers
-    lm = getattr(base, "language_model", None)
-    if lm is not None:
-        layers = getattr(lm, "layers", None)
+    """Resolves decoder layers across causal/multimodal/hybrid HF wrappers (Qwen3.5, Qwen3, SmolLM3, NemotronH)."""
+    for root in (getattr(model, "model", None), getattr(model, "backbone", None), model):
+        if root is None:
+            continue
+        layers = getattr(root, "layers", None)
         if layers is not None and len(layers) > 0:
             return layers
+        lm = getattr(root, "language_model", None)
+        if lm is not None:
+            layers = getattr(lm, "layers", None)
+            if layers is not None and len(layers) > 0:
+                return layers
     return None
 
 
@@ -179,24 +318,32 @@ def _extract_hf_prefill_features(
     prompt_override: list[str] | None = None,
 ) -> np.ndarray:
     offline = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes")
-    try:
-        tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False, local_files_only=offline)
-        device, dtype = resolve_device_and_dtype("auto", "auto")
-        if not str(device).lower().startswith("cuda"):
+    low_id = model_id.lower()
+    is_nem = "nemotron" in low_id
+    use_sys = ("smollm3" in low_id) or is_nem
+
+    def _load_pair(local_only: bool) -> tuple[Any, Any, Any]:
+        dev, dt = resolve_device_and_dtype("auto", "auto")
+        if not str(dev).lower().startswith("cuda"):
             ensure_qwen35_device_safe_kernels()
-        model = AutoModelForCausalLM.from_pretrained(
-            model_id, dtype=dtype, trust_remote_code=False, local_files_only=offline
-        ).to(device)
+        for trust_rc in ((False, True) if is_nem else (False,)):
+            try:
+                tk = AutoTokenizer.from_pretrained(model_id, trust_remote_code=trust_rc, local_files_only=local_only)
+                mdl = AutoModelForCausalLM.from_pretrained(
+                    model_id, dtype=dt, trust_remote_code=trust_rc, local_files_only=local_only
+                ).to(dev)
+                return tk, mdl, dev
+            except Exception:
+                if trust_rc or not is_nem:
+                    raise
+        raise RuntimeError(f"Unable to load {model_id}")
+
+    try:
+        tok, model, device = _load_pair(offline)
     except Exception:
         if offline:
             raise
-        tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False, local_files_only=True)
-        device, dtype = resolve_device_and_dtype("auto", "auto")
-        if not str(device).lower().startswith("cuda"):
-            ensure_qwen35_device_safe_kernels()
-        model = AutoModelForCausalLM.from_pretrained(
-            model_id, dtype=dtype, trust_remote_code=False, local_files_only=True
-        ).to(device)
+        tok, model, device = _load_pair(True)
     model.eval()
 
     text_cfg = getattr(model.config, "text_config", model.config)
@@ -224,10 +371,18 @@ def _extract_hf_prefill_features(
     n_tot = len(prompts)
     with torch.no_grad():
         for idx, p_txt in enumerate(prompts, start=1):
-            msgs = [{"role": "user", "content": p_txt}]
-            formatted = tok.apply_chat_template(
-                msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False
-            )
+            msgs: list[dict[str, str]] = []
+            if use_sys:
+                msgs.append({"role": "system", "content": "/no_think"})
+            msgs.append({"role": "user", "content": p_txt})
+            try:
+                formatted = tok.apply_chat_template(
+                    msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False
+                )
+            except TypeError:
+                formatted = tok.apply_chat_template(
+                    msgs, tokenize=False, add_generation_prompt=True
+                )
             inp = tok(formatted, return_tensors="pt").to(device)
             if use_hook:
                 captured: dict[str, torch.Tensor] = {}
@@ -350,6 +505,8 @@ def train_and_evaluate_prefill_mlp(
     seed: int = 42,
     epochs: int = 200,
     x_eval_para: np.ndarray | None = None,
+    x_eval_llm_para: np.ndarray | None = None,
+    eval_llm_para_rows: list[dict[str, Any]] | None = None,
     train_multihead: bool = True,
 ) -> dict[str, Any]:
     """Fits multi-head prefill probe on seed_60, tunes thresholds on dev_60, evaluates on eval_450 & paraphrases."""
@@ -365,6 +522,11 @@ def train_and_evaluate_prefill_mlp(
     xep = (
         torch.tensor((x_eval_para - mu) / sigma, dtype=torch.float32)
         if x_eval_para is not None
+        else None
+    )
+    xelp = (
+        torch.tensor((x_eval_llm_para - mu) / sigma, dtype=torch.float32)
+        if x_eval_llm_para is not None
         else None
     )
 
@@ -408,10 +570,11 @@ def train_and_evaluate_prefill_mlp(
             pc_dev = torch.sigmoid(c_dev).numpy()
             pc_eval = torch.sigmoid(c_eval).numpy()
             pc_eval_para = torch.sigmoid(mlp(xep)[1]).numpy() if xep is not None else None
+            pc_eval_llm_para = torch.sigmoid(mlp(xelp)[1]).numpy() if xelp is not None else None
         else:
             p_dev = torch.sigmoid(mlp(xd)).numpy()
             p_eval = torch.sigmoid(mlp(xe)).numpy()
-            pc_dev = pc_eval = pc_eval_para = None
+            pc_dev = pc_eval = pc_eval_para = pc_eval_llm_para = None
 
     tau_sweep: list[dict[str, float]] = []
     for tau in np.linspace(0.15, 0.85, 29):
@@ -489,6 +652,21 @@ def train_and_evaluate_prefill_mlp(
             }
         out_payload["ifevalpp_paraphrase_stress"] = para_report
 
+        if eval_llm_para_rows is not None:
+            g1_llm = [run_gate1_lexical(r["item"]["prompt"]) for r in eval_llm_para_rows]
+            llm_report: dict[str, Any] = {
+                "regex_llm_para": {
+                    "prec": _binary_metrics([y[0] for y in yc_eval], [g.phi_prec for g in g1_llm]),
+                    "plan": _binary_metrics([y[1] for y in yc_eval], [g.phi_plan for g in g1_llm]),
+                }
+            }
+            if pc_eval_llm_para is not None:
+                llm_report["mlp_llm_para"] = {
+                    "prec": _binary_metrics([y[0] for y in yc_eval], [int(p >= best_taus_c[0]) for p in pc_eval_llm_para[:, 0]]),
+                    "plan": _binary_metrics([y[1] for y in yc_eval], [int(p >= best_taus_c[1]) for p in pc_eval_llm_para[:, 1]]),
+                }
+            out_payload["llm_paraphrase_stress"] = llm_report
+
     return out_payload
 
 
@@ -502,6 +680,23 @@ def main() -> None:
         "--check-cached",
         action="store_true",
         help="Exit 0 immediately if prefill hidden-state .npz cache covers all splits, else exit 1.",
+    )
+    parser.add_argument(
+        "--llm-paraphrase",
+        action="store_true",
+        help="Also evaluate Gate-1 regex vs frozen L/2 prefill MLP on natural LLM-paraphrased eval_450 prompts.",
+    )
+    parser.add_argument(
+        "--llm-paraphrase-model",
+        type=str,
+        default="Qwen/Qwen3.5-9B",
+        help="Frozen model used to generate natural semantic paraphrases when cache is missing.",
+    )
+    parser.add_argument(
+        "--llm-paraphrase-cache",
+        type=str,
+        default="",
+        help="Shared JSONL cache path for LLM-paraphrased eval_450 (defaults to <out-dir>/llm_paraphrased_ifeval_450.jsonl).",
     )
     parser.add_argument("--mock", action="store_true", help="Use deterministic synthetic embeddings")
     args = parser.parse_args()
@@ -521,7 +716,11 @@ def main() -> None:
             else model_dir / f"prefill_hidden_L{args.layer}.npz"
         )
         exp_keys = _expected_feature_keys({"seed": s_r, "dev": d_r, "eval": e_r, "eval_para": e_r})
-        sys.exit(0 if _cache_covers_keys(c_path, exp_keys) else 1)
+        ok = _cache_covers_keys(c_path, exp_keys)
+        if ok and args.llm_paraphrase:
+            lp_npz = c_path.with_name(c_path.stem + "_llmpara.npz")
+            ok = _cache_covers_keys(lp_npz, _expected_feature_keys({"eval_llm_para": e_r}))
+        sys.exit(0 if ok else 1)
 
     seed_rows = _load_jsonl(seed_p)
     dev_rows = _load_jsonl(dev_p)
@@ -532,6 +731,21 @@ def main() -> None:
         {"item": {**r["item"], "prompt": paraphrase_ifeval_prompt(r["item"]["prompt"])}}
         for r in eval_rows
     ]
+    eval_llm_para_rows: list[dict[str, Any]] | None = None
+    llm_para_meta: dict[str, Any] | None = None
+    if args.llm_paraphrase:
+        lp_cache = (
+            pathlib.Path(args.llm_paraphrase_cache)
+            if args.llm_paraphrase_cache.strip()
+            else (pathlib.Path(args.out_dir) / "llm_paraphrased_ifeval_450.jsonl")
+        )
+        eval_llm_para_rows, llm_para_meta = generate_or_load_llm_paraphrases(
+            eval_rows,
+            lp_cache,
+            paraphraser_model=args.llm_paraphrase_model,
+            mock=bool(args.mock),
+        )
+
     summary_path = model_dir / "matrix_summary.json"
     tau_h_high = 0.85
     if summary_path.exists():
@@ -547,7 +761,7 @@ def main() -> None:
     }
     print(
         f"[prefill_mlp] Model={args.model} | rows: seed={len(seed_rows)} "
-        f"dev={len(dev_rows)} eval={len(eval_rows)} | cache={not args.no_cache}",
+        f"dev={len(dev_rows)} eval={len(eval_rows)} | cache={not args.no_cache} | llm_para={bool(args.llm_paraphrase)}",
         flush=True,
     )
     if args.mock:
@@ -564,6 +778,16 @@ def main() -> None:
         feats = _load_or_extract_cached_features(
             cache_path, rows_by_split, _mock_extract, use_cache=not args.no_cache
         )
+        x_llm_para: np.ndarray | None = None
+        if eval_llm_para_rows is not None:
+            lp_npz = cache_path.with_name(cache_path.stem + "_llmpara.npz")
+            lp_feats = _load_or_extract_cached_features(
+                lp_npz,
+                {"eval_llm_para": eval_llm_para_rows},
+                lambda sp: {"eval_llm_para": _mock_prefill_features(sp["eval_llm_para"], semantic_rows=eval_rows)},
+                use_cache=not args.no_cache,
+            )
+            x_llm_para = lp_feats["eval_llm_para"]
     else:
         layer_arg = None if args.layer < 0 else args.layer
         layer_tag = f"L{args.layer}"
@@ -585,6 +809,20 @@ def main() -> None:
         feats = _load_or_extract_cached_features(
             cache_path, rows_by_split, _hf_extract, use_cache=not args.no_cache
         )
+        x_llm_para = None
+        if eval_llm_para_rows is not None:
+            lp_npz = cache_path.with_name(cache_path.stem + "_llmpara.npz")
+            lp_feats = _load_or_extract_cached_features(
+                lp_npz,
+                {"eval_llm_para": eval_llm_para_rows},
+                lambda sp: {
+                    "eval_llm_para": _extract_hf_prefill_features(
+                        args.model, sp["eval_llm_para"], layer_idx=layer_arg
+                    )
+                },
+                use_cache=not args.no_cache,
+            )
+            x_llm_para = lp_feats["eval_llm_para"]
 
     res = train_and_evaluate_prefill_mlp(
         seed_rows,
@@ -595,8 +833,12 @@ def main() -> None:
         feats["eval"],
         tau_h_high=tau_h_high,
         x_eval_para=feats["eval_para"],
+        x_eval_llm_para=x_llm_para,
+        eval_llm_para_rows=eval_llm_para_rows,
         train_multihead=True,
     )
+    if llm_para_meta is not None and "llm_paraphrase_stress" in res:
+        res["llm_paraphrase_stress"]["meta"] = llm_para_meta
     res["model"] = args.model
     res["mode"] = "mock" if args.mock else f"layer_{args.layer}"
     res["feature_cache_path"] = str(cache_path) if not args.no_cache else None

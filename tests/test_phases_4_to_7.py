@@ -5193,6 +5193,169 @@ class TestPhases4To7(unittest.TestCase):
             self.assertIn("Same-Fam.", t3_tex)
             self.assertIn("Published Baseline", t4_tex)
 
+    def test_v070_spotlight_entropy_nemotron_composition_and_llm_paraphrase(self) -> None:
+        """Verifies v0.7.0 upgrades: finite pre-warper entropy, NemotronH Mamba-2 surgery, PromptRep comp, LLM paraphrase."""
+        import math
+        import torch
+        from types import SimpleNamespace
+        from transformers import DynamicCache
+        from transformers.models.nemotron_h.configuration_nemotron_h import NemotronHConfig
+        from transformers.models.nemotron_h.modeling_nemotron_h import NemotronHForCausalLM
+
+        from scripts.ext_deltanet_blend import (
+            generate_end_to_end_zerotok,
+            is_hybrid_recurrent_model,
+            restore_memory_states,
+        )
+        from scripts.ext_prefill_mlp import verify_paraphrase_preserves_constraints
+        from src.engine import CBARRDualModeEngine
+
+        # 1. Finite Shannon entropy under -inf nucleus-warped scores AND pre-warper output_logits
+        class _FakeTok:
+            eos_token_id = 0
+            pad_token_id = 0
+            unk_token_id = 1
+
+            def decode(self, ids: list[int], skip_special_tokens: bool = False) -> str:
+                return "hello world"
+
+            def apply_chat_template(
+                self, msgs: list[dict[str, str]], tokenize: bool = False, add_generation_prompt: bool = True, **kw: Any
+            ) -> str:
+                sys_m = next((m["content"] for m in msgs if m["role"] == "system"), "")
+                usr_m = " ".join(m["content"] for m in msgs if m["role"] == "user")
+                return f"<sys>{sys_m}</sys><user>{usr_m}</user><asst><think>"
+
+        class _FakeModel:
+            def generate(self, input_ids: torch.Tensor, **kwargs: Any) -> Any:
+                seq = torch.cat([input_ids, torch.tensor([[5, 6]], dtype=torch.long)], dim=1)
+                if kwargs.get("output_logits"):
+                    raw_l = torch.tensor([[1.0, 0.5, -0.5, -1.0]], dtype=torch.float32)
+                    return SimpleNamespace(sequences=seq, logits=(raw_l, raw_l), scores=None)
+                # Simulate post-top_p scores with -inf entries
+                warped = torch.tensor([[1.0, 0.5, float("-inf"), float("-inf")]], dtype=torch.float32)
+                return SimpleNamespace(sequences=seq, logits=None, scores=(warped, warped))
+
+        eng = object.__new__(CBARRDualModeEngine)
+        eng.model_id = "nvidia/NVIDIA-Nemotron-Nano-9B-v2"
+        eng.is_smollm3 = False
+        eng.is_nemotron = True
+        eng.uses_system_think_toggle = True
+        eng.freeze_smollm3_date = ""
+        eng.stage2_bridge = "classic"
+        eng.device = "cpu"
+        eng.temperature = 0.6
+        eng.top_p = 0.95
+        eng.presence_penalty = 0.0
+        eng.sampling_seed = 42
+        eng.tok = _FakeTok()
+        eng.model = _FakeModel()
+        eng.eos_ids = {0}
+
+        # Nemotron non-thinking prefix never ends on unclosed <think>
+        pref_no_think = eng.build_prompt_prefix("Test prompt", enable_thinking=False)
+        self.assertIn("/no_think", pref_no_think)
+        self.assertTrue(pref_no_think.rstrip().endswith("</think>"))
+
+        # Pre-warper logits yield strictly finite, positive Shannon entropies
+        inp = torch.tensor([[2, 3]], dtype=torch.long)
+        res_ent = eng._decode_generate_core(inp, torch.ones_like(inp), 2, 2, True, "k1")
+        self.assertEqual(len(res_ent["step_entropies"]), 2)
+        self.assertTrue(all(math.isfinite(h) and h > 0.0 for h in res_ent["step_entropies"]))
+
+        # 2. Native NemotronH (Mamba-2 SSM + Attention hybrid) live CPU cache surgery & single-pass E2E zerotok
+        self.assertTrue(is_hybrid_recurrent_model("nvidia/NVIDIA-Nemotron-Nano-9B-v2"))
+        cfg = NemotronHConfig(
+            vocab_size=64,
+            hidden_size=32,
+            intermediate_size=64,
+            num_hidden_layers=3,
+            hybrid_override_pattern="M*M",
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            mamba_num_heads=4,
+            mamba_head_dim=8,
+            ssm_state_size=8,
+            n_groups=1,
+            conv_kernel=4,
+            chunk_size=16,
+            use_cache=True,
+        )
+        nem_m = NemotronHForCausalLM(cfg).eval()
+        cp = DynamicCache(config=cfg)
+        ct = DynamicCache(config=cfg)
+        with torch.no_grad():
+            nem_m(input_ids=torch.tensor([[1, 2, 3, 4]]), past_key_values=cp, use_cache=True)
+            nem_m(input_ids=torch.tensor([[1, 2, 3, 4, 5, 6]]), past_key_values=ct, use_cache=True)
+        st = restore_memory_states(ct, cp, alpha=0.5, blend_conv=True, evict_think_kv=True)
+        self.assertEqual(st, {"n_blended_layers": 2, "n_blended_conv": 2, "n_evicted_kv": 1})
+
+        class _ToyTok:
+            def apply_chat_template(self, msgs: list[dict[str, str]], **kw: Any) -> str:
+                return "prompt"
+
+            def encode(self, txt: str, add_special_tokens: bool = False) -> list[int]:
+                return [1, 2, 3, 4]
+
+            def decode(self, ids: list[int], skip_special_tokens: bool = True) -> str:
+                return "ok"
+
+        e2e = generate_end_to_end_zerotok(
+            nem_m,
+            _ToyTok(),
+            {0},
+            "Hello",
+            budget_b=2,
+            alpha=0.5,
+            max_ans_tokens=3,
+            blend_conv=True,
+            evict_think_kv=True,
+            model_id="nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+        )
+        self.assertEqual(e2e["T_inj"], 0)
+        self.assertEqual(e2e["n_blended_layers"], 2)
+        self.assertEqual(e2e["n_evicted_kv"], 1)
+        self.assertGreater(e2e["latency_ms"], 0.0)
+
+        # 3. Paraphrase constraint preservation check
+        it_ex = {"kwargs": [{"num_words": 200, "forbidden_words": ["sunset"]}]}
+        self.assertTrue(verify_paraphrase_preserves_constraints(it_ex, "Compose 200 words avoiding sunset completely."))
+        self.assertFalse(verify_paraphrase_preserves_constraints(it_ex, "Compose a long essay avoiding dusk completely."))
+
+        # 4. Full v0.7.0 spotlight shell script mock dry-run (tracks E -> C -> D -> F -> B -> A -> analyze)
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = pathlib.Path(td) / "out"
+            rc = subprocess.run(
+                [
+                    "bash",
+                    str(ROOT / "scripts" / "run_gpu_spotlight_v07.sh"),
+                    "--mock",
+                    "--out-dir",
+                    str(out_dir),
+                    "--data-dir",
+                    str(ROOT / "data"),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rc.returncode, 0, msg=rc.stderr[-1500:] + "\n" + rc.stdout[-1500:])
+            q4_eb = json.loads((out_dir / "Qwen__Qwen3.5-4B" / "ext_external_baselines.json").read_text(encoding="utf-8"))
+            self.assertIn("M2_PromptRep", q4_eb["systems"])
+            self.assertIn("M2_Adapt_PromptRep", q4_eb["systems"])
+            q4_sa = json.loads((out_dir / "Qwen__Qwen3.5-4B" / "ext_m2_state_adaptive.json").read_text(encoding="utf-8"))
+            self.assertIn("M2_ZeroTok_Strict", q4_sa["systems"])
+            self.assertIn("zerotok_e2e_latency_audit", q4_sa)
+            q4_mlp = json.loads((out_dir / "Qwen__Qwen3.5-4B" / "prefill_mlp_summary.json").read_text(encoding="utf-8"))
+            self.assertIn("llm_paraphrase_stress", q4_mlp)
+            tab2 = (out_dir / "tables" / "tab2_scale_pathology.tex").read_text(encoding="utf-8")
+            tab4 = (out_dir / "tables" / "tab4_extensions_w7.tex").read_text(encoding="utf-8")
+            self.assertIn("Nemotron-Nano-9B-v2", tab2)
+            self.assertIn("Hybrid Mamba-2 + Attn", tab2)
+            self.assertIn("Mamba-2 Blend", tab4)
+            self.assertIn("M2-Adapt + Prompt Rep.", tab4)
+            self.assertIn("LLM Rewrite", tab4)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -130,6 +130,51 @@ def _run_external_item(engine: Any, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _run_promptrep_probe_item(
+    engine: Any,
+    row: dict[str, Any],
+    split_name: str,
+    cached_promptrep_b0: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Runs Gate-2 K<=32 probe + stateful cache continuation on repeated prompt `x || x`."""
+    item = row["item"]
+    prompt_str = str(item["prompt"])
+    g1 = run_gate1_lexical(prompt_str)
+    rep_prompt = _make_repeated_prompt(prompt_str)
+    pr_probe = engine.run_gate2_fast_probe(rep_prompt, g1=g1, probe_tokens=32)
+    # Under greedy T=0 with empty ans_prefix, cached promptrep_b0 is bit-for-bit identical to complete_fast_probe
+    if (
+        cached_promptrep_b0 is not None
+        and "a_final" in cached_promptrep_b0
+        and pr_probe.get("ans_prefix", "") == ""
+        and float(getattr(engine, "temperature", 0.0)) == 0.0
+    ):
+        pr_probe.pop("_kv_state", None)
+        pr_fast_ann = dict(cached_promptrep_b0)
+    else:
+        pr_fast = engine.complete_fast_probe(pr_probe, max_ans_tokens=1024)
+        pr_fast_ann = _annotate_run(item, pr_fast)
+    # Strip heavy KV cache handle & raw step_entropies before JSON serialization
+    probe_clean = {k: v for k, v in pr_probe.items() if k not in ("step_entropies", "_kv_state")}
+    return {
+        "uid": str(item["uid"]),
+        "split": str(split_name),
+        "slice": str(item["slice"]),
+        "promptrep_probe": probe_clean,
+        "promptrep_fast_done": pr_fast_ann,
+    }
+
+
+def _comp_row_complete(cached: dict[str, Any] | None) -> bool:
+    if not isinstance(cached, dict):
+        return False
+    return (
+        isinstance(cached.get("promptrep_probe"), dict)
+        and isinstance(cached.get("promptrep_fast_done"), dict)
+        and "a_final" in cached["promptrep_fast_done"]
+    )
+
+
 def _row_complete(cached: dict[str, Any] | None) -> bool:
     if not isinstance(cached, dict):
         return False
@@ -146,12 +191,14 @@ def summarize_external_baselines(
     eval_rows: list[dict[str, Any]],
     ext_by_uid: dict[str, dict[str, Any]],
     *,
+    comp_by_uid: dict[str, dict[str, Any]] | None = None,
+    state_adapt_by_uid: dict[str, dict[str, Any]] | None = None,
     lam_utility: float = 0.05,
     norm_tokens: float = 250.0,
     seed: int = 42,
     reg_c: float = 1.0,
 ) -> dict[str, Any]:
-    """Summarizes B0, B1b, M2, S1_B250, PromptRep_B0, and PromptRep_B250 with paired tests."""
+    """Summarizes B0, B1b, M2, S1_B250, PromptRep_B0, PromptRep_B250, and optional C-BARR + PromptRep(B=0)."""
     for rows in (seed_rows, dev_rows, eval_rows):
         for r in rows:
             _regrade_cached_gsm8k_row(r)
@@ -178,6 +225,100 @@ def summarize_external_baselines(
         runs_by_sys["PromptRep_B0"].append(ext["promptrep_b0"])
         runs_by_sys["PromptRep_B250"].append(ext["promptrep_b250"])
 
+    # Optional Upgrade D: Empirical C-BARR + PromptRep(B=0) composition (zero-leakage calibrated on seed_60/dev_60)
+    comp_cal_meta: dict[str, Any] = {}
+    has_comp = bool(
+        comp_by_uid
+        and all(_comp_row_complete(comp_by_uid.get(str(r["item"]["uid"]))) for r in seed_rows)
+        and all(_comp_row_complete(comp_by_uid.get(str(r["item"]["uid"]))) for r in dev_rows)
+        and all(_comp_row_complete(comp_by_uid.get(str(r["item"]["uid"]))) for r in eval_rows)
+    )
+    if has_comp and comp_by_uid is not None:
+        from scripts.ext_m2_state_and_adaptive import calibrate_regime_adaptive_policy
+
+        def _splice_pr_row(r: dict[str, Any]) -> dict[str, Any]:
+            cr = comp_by_uid[str(r["item"]["uid"])]
+            pr_fast = dict(cr["promptrep_fast_done"])
+            # Preserve exact GSM8K regrade if needed
+            tmp = {"item": r["item"], "b0": pr_fast}
+            _regrade_cached_gsm8k_row(tmp)
+            pr_fast = tmp["b0"]
+            patched = dict(r)
+            patched["b0"] = pr_fast
+            patched["fast_done"] = pr_fast
+            patched["probe"] = dict(cr["promptrep_probe"])
+            return patched
+
+        seed_pr = [_splice_pr_row(r) for r in seed_rows]
+        dev_pr = [_splice_pr_row(r) for r in dev_rows]
+        eval_pr = [_splice_pr_row(r) for r in eval_rows]
+
+        cal_pr = CBARRCalibrator(
+            lam_utility=lam_utility, norm_tokens=norm_tokens, seed=seed, reg_c=reg_c
+        )
+        params_pr = cal_pr.fit(seed_pr, dev_pr)
+        adapt_cfg_pr = calibrate_regime_adaptive_policy(seed_pr, dev_pr, params_pr)
+        comp_cal_meta = {
+            "tau_prob": float(params_pr.tau_prob),
+            "tau_h_high": float(params_pr.tau_h_high),
+            "dev_escalation_rate": float(params_pr.m2_escalation_rate_dev),
+            "adaptive_calibration": adapt_cfg_pr,
+        }
+
+        runs_by_sys["M2_PromptRep"] = []
+        has_512 = bool(
+            state_adapt_by_uid
+            and all(
+                isinstance((state_adapt_by_uid.get(str(r["item"]["uid"])) or {}).get("m2_b512"), dict)
+                for r in eval_rows
+            )
+        )
+        if has_512:
+            runs_by_sys["M2_Adapt_PromptRep"] = []
+
+        rng_pr = np.random.default_rng(seed)
+        is_concise = bool(adapt_cfg_pr["is_concise_dense_regime"])
+        sym_gain = float(adapt_cfg_pr["b1b_sym_gain_cal"])
+        use_prec = bool(adapt_cfg_pr["use_prec_bridge"])
+        best_g2 = str(adapt_cfg_pr["best_g2_tier"])
+
+        for r_orig, r_pr in zip(eval_rows, eval_pr):
+            v_pr = resolve_all_variants_for_item(r_pr, params_pr, rng_pr, params_pr.m2_escalation_rate_dev)
+            runs_by_sys["M2_PromptRep"].append(v_pr["M2"])
+
+            if has_512 and state_adapt_by_uid is not None:
+                uid = str(r_orig["item"]["uid"])
+                tmp_512 = {"item": r_orig["item"], "m2_b512": dict(state_adapt_by_uid[uid]["m2_b512"])}
+                _regrade_cached_gsm8k_row(tmp_512)
+                m2_512 = tmp_512["m2_b512"]
+                g1 = r_pr["g1"]
+                probe = r_pr["probe"]
+                if g1.phi_prec == 1 and g1.phi_plan == 0 and g1.phi_sym == 0:
+                    c_ad = r_pr["m2_b128"] if use_prec else r_pr["b0"]
+                elif g1.phi_plan == 1:
+                    c_ad = r_pr["m2_b128"] if is_concise else m2_512
+                elif g1.phi_sym == 1:
+                    h_max = float(probe.get("H_max") or 0.0) if np.isfinite(float(probe.get("H_max") or 0.0)) else 0.0
+                    if sym_gain > 0.02 or int(probe.get("I_inertia") or 0) == 1 or h_max >= 0.60:
+                        c_ad = dict(m2_512)
+                        c_ad["T_probe"] = probe["T_probe"]
+                        c_ad["T_total"] = int(probe["T_probe"]) + int(m2_512["T_total"])
+                        c_ad["calls"] = 2
+                    else:
+                        c_ad = r_pr["fast_done"]
+                else:
+                    h_mean = float(probe.get("H_mean") or 0.0) if np.isfinite(float(probe.get("H_mean") or 0.0)) else 0.0
+                    if best_g2 == "b0":
+                        c_ad = r_pr["fast_done"]
+                    elif h_mean >= 0.25 or int(probe.get("I_inertia") or 0) == 1:
+                        c_ad = dict(r_pr[best_g2])
+                        c_ad["T_probe"] = probe["T_probe"]
+                        c_ad["T_total"] = int(probe["T_probe"]) + int(c_ad["T_total"])
+                        c_ad["calls"] = 2
+                    else:
+                        c_ad = r_pr["fast_done"]
+                runs_by_sys["M2_Adapt_PromptRep"].append(c_ad)
+
     systems_out: dict[str, Any] = {}
     for k, rlist in runs_by_sys.items():
         st_raw = evaluate_system_table(items, rlist, lam_utility=lam_utility, norm_tokens=norm_tokens)
@@ -185,13 +326,32 @@ def summarize_external_baselines(
 
     z_map = {k: [int(x["z"]) for x in rlist] for k, rlist in runs_by_sys.items()}
     comparisons: dict[str, Any] = {}
-    for base in ("S1_B250", "PromptRep_B0", "PromptRep_B250"):
-        pair_k = f"M2_vs_{base}"
-        mc = exact_and_midp_mcnemar(z_map[base], z_map["M2"])
+    pairs_to_test: list[tuple[str, str]] = [
+        ("M2", "S1_B250"),
+        ("M2", "PromptRep_B0"),
+        ("M2", "PromptRep_B250"),
+    ]
+    if "M2_PromptRep" in runs_by_sys:
+        pairs_to_test.extend([
+            ("M2_PromptRep", "PromptRep_B0"),
+            ("M2_PromptRep", "S1_B250"),
+            ("M2_PromptRep", "M2"),
+            ("M2_PromptRep", "B1b"),
+        ])
+    if "M2_Adapt_PromptRep" in runs_by_sys:
+        pairs_to_test.extend([
+            ("M2_Adapt_PromptRep", "PromptRep_B0"),
+            ("M2_Adapt_PromptRep", "S1_B250"),
+            ("M2_Adapt_PromptRep", "B0"),
+            ("M2_Adapt_PromptRep", "B1b"),
+        ])
+    for cand, base in pairs_to_test:
+        pair_k = f"{cand}_vs_{base}"
+        mc = exact_and_midp_mcnemar(z_map[base], z_map[cand])
         boot = paired_metric_bootstrap_ci(
             items,
             runs_by_sys[base],
-            runs_by_sys["M2"],
+            runs_by_sys[cand],
             n_boot=2000,
             seed=seed,
         )
@@ -202,13 +362,13 @@ def summarize_external_baselines(
                 100.0 * float(boot["macro_acc"]["ci95_lo"]),
                 100.0 * float(boot["macro_acc"]["ci95_hi"]),
             ],
-            "delta_oaa250_pp": 100.0 * (float(systems_out["M2"]["oaa_250"]) - float(systems_out[base]["oaa_250"])),
+            "delta_oaa250_pp": 100.0 * (float(systems_out[cand]["oaa_250"]) - float(systems_out[base]["oaa_250"])),
             "tok_savings_vs_base_pct": 100.0
-            * (1.0 - float(systems_out["M2"]["mean_t_tot"]) / max(1.0, float(systems_out[base]["mean_t_tot"]))),
+            * (1.0 - float(systems_out[cand]["mean_t_tot"]) / max(1.0, float(systems_out[base]["mean_t_tot"]))),
         }
 
     prov = get_version_provenance(ROOT)
-    return {
+    out_obj: dict[str, Any] = {
         "model": model_id,
         "code_version": prov["code_version"],
         "git_rev": prov["git_rev"],
@@ -216,6 +376,17 @@ def summarize_external_baselines(
         "systems": systems_out,
         "comparisons": comparisons,
     }
+    if comp_cal_meta:
+        out_obj["promptrep_composition_calibration"] = comp_cal_meta
+    return out_obj
+
+
+def _load_optional_state_adapt(model_dir: pathlib.Path) -> dict[str, dict[str, Any]] | None:
+    try:
+        p = _ensure_unpacked_jsonl(model_dir, "ext_m2_state_adaptive_cache")
+        return {str(r["uid"]): r for r in _load_jsonl(p)}
+    except FileNotFoundError:
+        return None
 
 
 def _run_worker(
@@ -237,10 +408,42 @@ def _run_worker(
         for r in _load_jsonl(cache_path):
             existing[str(r["uid"])] = r
 
+    comp_main = model_dir / "ext_promptrep_comp_cache.jsonl"
+    comp_cache_path = (
+        pathlib.Path(args.shard_cache_override).with_name(
+            pathlib.Path(args.shard_cache_override).stem + "_comp.jsonl"
+        )
+        if args.shard_cache_override
+        else comp_main
+    )
+    comp_existing: dict[str, dict[str, Any]] = {}
+    if comp_main.is_file():
+        for r in _load_jsonl(comp_main):
+            comp_existing[str(r["uid"])] = r
+    if comp_cache_path.is_file() and comp_cache_path != comp_main:
+        for r in _load_jsonl(comp_cache_path):
+            comp_existing[str(r["uid"])] = r
+
     my_rows = _contiguous_slice(eval_rows, int(args.shard_id), int(args.num_shards))
     todo = [r for r in my_rows if not _row_complete(existing.get(str(r["item"]["uid"])))]
 
-    if todo:
+    comp_all: list[tuple[str, dict[str, Any]]] = []
+    if bool(args.with_composition):
+        combined = (
+            [("seed_60", r) for r in seed_rows]
+            + [("dev_60", r) for r in dev_rows]
+            + [("eval_450", r) for r in eval_rows]
+        )
+        n_c = len(combined)
+        lo_c = (int(args.shard_id) * n_c) // int(args.num_shards)
+        hi_c = ((int(args.shard_id) + 1) * n_c) // int(args.num_shards)
+        comp_all = [
+            (sp, r)
+            for sp, r in combined[lo_c:hi_c]
+            if not _comp_row_complete(comp_existing.get(str(r["item"]["uid"])))
+        ]
+
+    if todo or comp_all:
         t0 = time.perf_counter()
         engine = _build_engine(
             args.model,
@@ -250,19 +453,36 @@ def _run_worker(
             local_files_only=bool(args.offline),
         )
         try:
-            with cache_path.open("a", encoding="utf-8") as f_out:
-                for idx, r in enumerate(todo, start=1):
-                    rec = _run_external_item(engine, r)
-                    f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    f_out.flush()
-                    existing[rec["uid"]] = rec
-                    if idx % 16 == 0:
-                        _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-                    if idx == len(todo) or idx % 25 == 0:
-                        print(
-                            f"[ext_baselines] Shard {args.shard_id}: {idx}/{len(todo)} items ({time.perf_counter()-t0:.1f}s)",
-                            flush=True,
-                        )
+            if todo:
+                with cache_path.open("a", encoding="utf-8") as f_out:
+                    for idx, r in enumerate(todo, start=1):
+                        rec = _run_external_item(engine, r)
+                        f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        f_out.flush()
+                        existing[rec["uid"]] = rec
+                        if idx % 16 == 0:
+                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+                        if idx == len(todo) or idx % 25 == 0:
+                            print(
+                                f"[ext_baselines] Shard {args.shard_id}: {idx}/{len(todo)} ext items ({time.perf_counter()-t0:.1f}s)",
+                                flush=True,
+                            )
+            if comp_all:
+                with comp_cache_path.open("a", encoding="utf-8") as f_comp:
+                    for idx, (sp, r) in enumerate(comp_all, start=1):
+                        uid_c = str(r["item"]["uid"])
+                        cached_pr0 = (existing.get(uid_c) or {}).get("promptrep_b0")
+                        crec = _run_promptrep_probe_item(engine, r, sp, cached_promptrep_b0=cached_pr0)
+                        f_comp.write(json.dumps(crec, ensure_ascii=False) + "\n")
+                        f_comp.flush()
+                        comp_existing[crec["uid"]] = crec
+                        if idx % 16 == 0:
+                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+                        if idx == len(comp_all) or idx % 25 == 0:
+                            print(
+                                f"[ext_baselines] Shard {args.shard_id}: {idx}/{len(comp_all)} PromptRep-comp items ({time.perf_counter()-t0:.1f}s)",
+                                flush=True,
+                            )
         finally:
             dev_s = str(getattr(engine, "device", "cpu"))
             del engine
@@ -274,18 +494,37 @@ def _run_worker(
             "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in ordered),
             encoding="utf-8",
         )
+        if comp_existing:
+            all_uids = [str(r["item"]["uid"]) for r in (seed_rows + dev_rows + eval_rows)]
+            comp_ordered = [comp_existing[u] for u in all_uids if u in comp_existing]
+            comp_main.write_text(
+                "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in comp_ordered),
+                encoding="utf-8",
+            )
         summary = summarize_external_baselines(
-            args.model, seed_rows, dev_rows, eval_rows, existing, seed=int(args.seed)
+            args.model,
+            seed_rows,
+            dev_rows,
+            eval_rows,
+            existing,
+            comp_by_uid=comp_existing or None,
+            state_adapt_by_uid=_load_optional_state_adapt(model_dir),
+            seed=int(args.seed),
         )
         out_json = model_dir / "ext_external_baselines.json"
         out_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         sy = summary["systems"]
+        extra_msg = ""
+        if "M2_PromptRep" in sy:
+            extra_msg += f" | M2+PR0={100*sy['M2_PromptRep']['macro_acc']:.1f}%"
+        if "M2_Adapt_PromptRep" in sy:
+            extra_msg += f" | Adapt+PR0={100*sy['M2_Adapt_PromptRep']['macro_acc']:.1f}%"
         print(
             f"{hl('[ext_baselines]', 'cyan')} {status_badge('done', 'DONE')} {args.model}: "
             f"S1_B250={100*sy['S1_B250']['macro_acc']:.1f}% ({sy['S1_B250']['mean_t_tot']:.0f}t) | "
             f"PromptRep_B0={100*sy['PromptRep_B0']['macro_acc']:.1f}% ({sy['PromptRep_B0']['mean_t_tot']:.0f}t) | "
             f"PromptRep_B250={100*sy['PromptRep_B250']['macro_acc']:.1f}% ({sy['PromptRep_B250']['mean_t_tot']:.0f}t) | "
-            f"M2={100*sy['M2']['macro_acc']:.1f}% -> {out_json}",
+            f"M2={100*sy['M2']['macro_acc']:.1f}%{extra_msg} -> {out_json}",
             flush=True,
         )
 
@@ -311,6 +550,11 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument(
+        "--with-composition",
+        action="store_true",
+        help="Also run stateful Gate-2 probing on x||x to evaluate M2+PromptRep(B=0) and M2-Adapt+PromptRep(B=0).",
+    )
     parser.add_argument("--keep-shards", action="store_true")
     args = parser.parse_args()
 
@@ -332,8 +576,23 @@ def main() -> None:
         for r in _load_jsonl(main_cache):
             existing[str(r["uid"])] = r
 
+    comp_main = model_dir / "ext_promptrep_comp_cache.jsonl"
+    comp_existing: dict[str, dict[str, Any]] = {}
+    if comp_main.is_file():
+        for r in _load_jsonl(comp_main):
+            comp_existing[str(r["uid"])] = r
+
     remaining = [r for r in eval_rows if not _row_complete(existing.get(str(r["item"]["uid"])))]
-    if not remaining or args.mock or str(args.shards).strip() == "1":
+    remaining_comp = (
+        [
+            r
+            for r in (seed_rows + dev_rows + eval_rows)
+            if not _comp_row_complete(comp_existing.get(str(r["item"]["uid"])))
+        ]
+        if bool(args.with_composition)
+        else []
+    )
+    if (not remaining and not remaining_comp) or args.mock or str(args.shards).strip() == "1":
         args.num_shards = 1
         args.shard_id = 0
         _run_worker(args, seed_rows, dev_rows, eval_rows, model_dir)
@@ -396,6 +655,8 @@ def main() -> None:
                 "--limit", str(args.limit),
                 "--shard-cache-override", str(s_cache),
             ]
+            if args.with_composition:
+                cmd.append("--with-composition")
             if args.offline or prewarmed:
                 cmd.append("--offline")
             env = dict(os.environ)
@@ -474,6 +735,10 @@ def main() -> None:
         if sc.is_file():
             for r in _load_jsonl(sc):
                 existing[str(r["uid"])] = r
+        sc_c = sc.with_name(sc.stem + "_comp.jsonl")
+        if sc_c.is_file():
+            for r in _load_jsonl(sc_c):
+                comp_existing[str(r["uid"])] = r
     ordered = [existing[str(r["item"]["uid"])] for r in eval_rows if str(r["item"]["uid"]) in existing]
     if len(ordered) != len(eval_rows):
         raise RuntimeError(f"Incomplete ext_external_baselines merge: {len(ordered)}/{len(eval_rows)}")
@@ -481,21 +746,40 @@ def main() -> None:
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in ordered),
         encoding="utf-8",
     )
+    if comp_existing:
+        all_uids = [str(r["item"]["uid"]) for r in (seed_rows + dev_rows + eval_rows)]
+        comp_ordered = [comp_existing[u] for u in all_uids if u in comp_existing]
+        comp_main.write_text(
+            "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in comp_ordered),
+            encoding="utf-8",
+        )
     if not args.keep_shards and shard_dir.is_dir():
         shutil.rmtree(shard_dir, ignore_errors=True)
 
     summary = summarize_external_baselines(
-        args.model, seed_rows, dev_rows, eval_rows, existing, seed=int(args.seed)
+        args.model,
+        seed_rows,
+        dev_rows,
+        eval_rows,
+        existing,
+        comp_by_uid=comp_existing or None,
+        state_adapt_by_uid=_load_optional_state_adapt(model_dir),
+        seed=int(args.seed),
     )
     out_json = model_dir / "ext_external_baselines.json"
     out_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     sy = summary["systems"]
+    extra_msg = ""
+    if "M2_PromptRep" in sy:
+        extra_msg += f" | M2+PR0={100*sy['M2_PromptRep']['macro_acc']:.1f}%"
+    if "M2_Adapt_PromptRep" in sy:
+        extra_msg += f" | Adapt+PR0={100*sy['M2_Adapt_PromptRep']['macro_acc']:.1f}%"
     print(
         f"{hl('[ext_baselines]', 'cyan')} {status_badge('done', 'DONE')} {args.model}: "
         f"S1_B250={100*sy['S1_B250']['macro_acc']:.1f}% ({sy['S1_B250']['mean_t_tot']:.0f}t) | "
         f"PromptRep_B0={100*sy['PromptRep_B0']['macro_acc']:.1f}% ({sy['PromptRep_B0']['mean_t_tot']:.0f}t) | "
         f"PromptRep_B250={100*sy['PromptRep_B250']['macro_acc']:.1f}% ({sy['PromptRep_B250']['mean_t_tot']:.0f}t) | "
-        f"M2={100*sy['M2']['macro_acc']:.1f}% -> {out_json}",
+        f"M2={100*sy['M2']['macro_acc']:.1f}%{extra_msg} -> {out_json}",
         flush=True,
     )
 

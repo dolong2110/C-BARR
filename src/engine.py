@@ -7,6 +7,7 @@ import functools
 import hashlib
 import importlib
 import inspect
+import math
 import os
 import re
 import time
@@ -339,7 +340,7 @@ def ensure_qwen35_device_safe_kernels() -> bool:
 
 
 class CBARRDualModeEngine:
-    """Normalized text-only inference wrapper for Qwen3.5 (0.8B-9B) and SmolLM3-3B."""
+    """Normalized text-only inference wrapper for Qwen3.5, Qwen3, SmolLM3, and Nemotron-H backbones."""
 
     def __init__(
         self,
@@ -363,7 +364,10 @@ class CBARRDualModeEngine:
                 f"Unsupported stage2_bridge: {stage2_bridge!r}; choose 'classic' or 'solve_first'"
             )
         self.model_id = model_id
-        self.is_smollm3 = "smollm3" in model_id.lower()
+        low_id = model_id.lower()
+        self.is_smollm3 = "smollm3" in low_id
+        self.is_nemotron = "nemotron" in low_id
+        self.uses_system_think_toggle = self.is_smollm3 or self.is_nemotron
         self.freeze_smollm3_date = freeze_smollm3_date
         self.stage2_bridge = str(stage2_bridge)
         self.device = device
@@ -379,19 +383,33 @@ class CBARRDualModeEngine:
         use_local_only = bool(local_files_only or offline_env)
 
         def _load_tok(local_only: bool) -> Any:
-            return AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
+            try:
+                return AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
+            except Exception:
+                if self.is_nemotron:
+                    return AutoTokenizer.from_pretrained(
+                        model_id, local_files_only=local_only, trust_remote_code=True
+                    )
+                raise
 
         def _load_model(local_only: bool) -> Any:
-            # AutoModelForCausalLM loads Qwen3_5ForCausalLM on Qwen/Qwen3.5-* checkpoints,
-            # dropping the ViT vision tower and MTP heads to save GPU memory.
+            # AutoModelForCausalLM loads Qwen3_5ForCausalLM / NemotronHForCausalLM natively in
+            # transformers>=5.x, dropping unused vision/MTP heads to save GPU memory.
+            def _attempt(trust_rc: bool) -> Any:
+                extra: dict[str, Any] = {"local_files_only": local_only}
+                if trust_rc:
+                    extra["trust_remote_code"] = True
+                try:
+                    return AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype, **extra)
+                except TypeError:
+                    return AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype, **extra)
+
             try:
-                return AutoModelForCausalLM.from_pretrained(
-                    model_id, dtype=dtype, local_files_only=local_only
-                )
-            except TypeError:
-                return AutoModelForCausalLM.from_pretrained(
-                    model_id, torch_dtype=dtype, local_files_only=local_only
-                )
+                return _attempt(False)
+            except Exception:
+                if self.is_nemotron:
+                    return _attempt(True)
+                raise
 
         try:
             self.tok = _load_tok(use_local_only)
@@ -416,7 +434,7 @@ class CBARRDualModeEngine:
                 raw_eos.append(src)
             elif isinstance(src, (list, tuple)):
                 raw_eos.extend(int(x) for x in src if x is not None)
-        for tok_str in ("<|im_end|>", "<|endoftext|>", "<|end_of_text|>", "</s>"):
+        for tok_str in ("<|im_end|>", "<|endoftext|>", "<|end_of_text|>", "<|eot_id|>", "<SPECIAL_12>", "</s>"):
             tid = self.tok.convert_tokens_to_ids(tok_str)
             if isinstance(tid, int) and tid >= 0 and tid != self.tok.unk_token_id:
                 raw_eos.append(tid)
@@ -428,14 +446,18 @@ class CBARRDualModeEngine:
         enable_thinking: bool,
         system_prompt: str | None = None,
     ) -> str:
-        # SmolLM3 uses /think or /no_think tags in the system prompt instead of enable_thinking
+        # SmolLM3 and Nemotron-Nano-v2 honor /think or /no_think in the system prompt
+        # (in addition to enable_thinking template kwargs).
+        is_smol = bool(getattr(self, "is_smollm3", False))
+        is_nem = bool(getattr(self, "is_nemotron", "nemotron" in str(getattr(self, "model_id", "")).lower()))
+        use_sys_toggle = bool(getattr(self, "uses_system_think_toggle", is_smol or is_nem))
         msgs: list[dict[str, str]] = []
         if system_prompt is not None:
             sys_txt = system_prompt
-            if self.is_smollm3 and "/think" not in sys_txt and "/no_think" not in sys_txt:
+            if use_sys_toggle and "/think" not in sys_txt and "/no_think" not in sys_txt:
                 sys_txt = f"{sys_txt}\n{'/think' if enable_thinking else '/no_think'}"
             msgs.append({"role": "system", "content": sys_txt})
-        elif self.is_smollm3:
+        elif use_sys_toggle:
             msgs.append({"role": "system", "content": "/think" if enable_thinking else "/no_think"})
         msgs.append({"role": "user", "content": user_prompt})
 
@@ -453,14 +475,17 @@ class CBARRDualModeEngine:
             )
 
         # Pin SmolLM3's system date header so prompts/caches remain reproducible across calendar days
-        if self.is_smollm3 and self.freeze_smollm3_date:
+        if is_smol and getattr(self, "freeze_smollm3_date", ""):
             rendered = re.sub(
                 r"Today Date: [^\n]+", f"Today Date: {self.freeze_smollm3_date}", rendered
             )
 
-        # Guarantee an explicit opening <think> tag before budgeted generation starts
+        # Guarantee an explicit opening <think> tag when thinking is enabled, and ensure
+        # non-thinking mode never ends on an unclosed <think> prompt suffix (e.g., Nemotron templates).
         if enable_thinking and system_prompt is None and not rendered.rstrip().endswith("<think>"):
             rendered += "<think>\n"
+        elif not enable_thinking and is_nem and rendered.rstrip().endswith("<think>"):
+            rendered = rendered.rstrip() + "\n</think>\n"
         return rendered
 
     def _render_turn2_user_bridge(self, user_instruction: str) -> str | None:
@@ -469,11 +494,14 @@ class CBARRDualModeEngine:
             return None
         sentinel_a = "__CBARR_PREV_ASST__"
         sentinel_u = "__CBARR_REANCHOR__"
-        msgs = [
+        msgs: list[dict[str, str]] = []
+        if getattr(self, "is_nemotron", False):
+            msgs.append({"role": "system", "content": "/no_think"})
+        msgs.extend([
             {"role": "user", "content": "__CBARR_ORIG_REQ__"},
             {"role": "assistant", "content": sentinel_a},
             {"role": "user", "content": sentinel_u},
-        ]
+        ])
         try:
             rendered = self.tok.apply_chat_template(
                 msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False
@@ -485,7 +513,10 @@ class CBARRDualModeEngine:
         if sentinel_a not in rendered or sentinel_u not in rendered:
             return None
         bridge = rendered.split(sentinel_a, 1)[1]
-        return bridge.replace(sentinel_u, user_instruction, 1)
+        out_bridge = bridge.replace(sentinel_u, user_instruction, 1)
+        if getattr(self, "is_nemotron", False) and out_bridge.rstrip().endswith("<think>"):
+            out_bridge = out_bridge.rstrip() + "\n</think>\n"
+        return out_bridge
 
     def _build_post_think_user_bridge(
         self, anchor_clause: str, truncated: bool = False
@@ -546,9 +577,15 @@ class CBARRDualModeEngine:
             "eos_token_id": sorted(self.eos_ids) if self.eos_ids else None,
             "pad_token_id": self.tok.pad_token_id or next(iter(self.eos_ids), 0),
             "return_dict_in_generate": True,
-            "output_scores": log_entropies,
             "use_cache": True,
         }
+        if log_entropies:
+            # Prefer raw pre-warper logits (output_logits) so nucleus top_p warping never injects
+            # -inf bins that corrupt Shannon entropy with 0 * (-inf) = NaN.
+            gen_kwargs["output_logits"] = True
+            gen_kwargs["output_scores"] = False
+        else:
+            gen_kwargs["output_scores"] = False
         if past_key_values is not None:
             gen_kwargs["past_key_values"] = past_key_values
         temperature = float(getattr(self, "temperature", 0.0))
@@ -569,11 +606,22 @@ class CBARRDualModeEngine:
         else:
             gen_kwargs["do_sample"] = False
 
-        out = self.model.generate(
-            input_ids=inp_ids,
-            attention_mask=attention_mask,
-            **gen_kwargs,
-        )
+        try:
+            out = self.model.generate(
+                input_ids=inp_ids,
+                attention_mask=attention_mask,
+                **gen_kwargs,
+            )
+        except (TypeError, ValueError):
+            if gen_kwargs.pop("output_logits", False):
+                gen_kwargs["output_scores"] = True
+                out = self.model.generate(
+                    input_ids=inp_ids,
+                    attention_mask=attention_mask,
+                    **gen_kwargs,
+                )
+            else:
+                raise
         gen_ids = out.sequences[0, cur_len:].tolist()
         # Measure wall latency after D2H sequence materialization so async MPS/CUDA work is complete.
         latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -585,11 +633,15 @@ class CBARRDualModeEngine:
             content_len -= 1
 
         step_entropies: list[float] = []
-        if log_entropies and out.scores:
-            for j in range(min(content_len, len(out.scores))):
-                log_p = torch.log_softmax(out.scores[j][0].float(), dim=-1)
+        raw_step_tensors = getattr(out, "logits", None) or getattr(out, "scores", None)
+        if log_entropies and raw_step_tensors:
+            for j in range(min(content_len, len(raw_step_tensors))):
+                log_p = torch.log_softmax(raw_step_tensors[j][0].float(), dim=-1)
                 p = torch.exp(log_p)
-                step_entropies.append(float(-torch.sum(p * log_p).item()))
+                # Guard against 0 * (-inf) = NaN when falling back to post-warper top_p scores
+                terms = torch.where(p > 0.0, -p * log_p, torch.zeros_like(p))
+                h_val = float(torch.sum(terms).item())
+                step_entropies.append(h_val if math.isfinite(h_val) else 0.0)
 
         payload: dict[str, Any] = {
             "raw_text": self.tok.decode(gen_ids, skip_special_tokens=False),

@@ -95,6 +95,7 @@ DEFAULT_SCALE_ORDER: tuple[tuple[str, str, str], ...] = (
     ("Qwen/Qwen3.5-2B", r"\texttt{Qwen3.5-2B}", "18 DeltaNet + 6 Attn"),
     ("Qwen/Qwen3.5-4B", r"\texttt{Qwen3.5-4B}", "24 DeltaNet + 8 Attn"),
     ("Qwen/Qwen3.5-9B", r"\texttt{Qwen3.5-9B}", "24 DeltaNet + 8 Attn"),
+    ("nvidia/NVIDIA-Nemotron-Nano-9B-v2", r"\texttt{Nemotron-Nano-9B-v2}", "Hybrid Mamba-2 + Attn"),
     ("Qwen/Qwen3-4B", r"\texttt{Qwen3-4B}", "36 Full GQA (Same-Family)"),
     ("HuggingFaceTB/SmolLM3-3B", r"\texttt{SmolLM3-3B}", "36 Full GQA (3:1 NoPE)"),
 )
@@ -1135,7 +1136,7 @@ def generate_latex_table_parts(
     # Insert midrule once right before the first dense model (Qwen3-4B or SmolLM3-3B)
     inserted_dense_rule = False
     for model_id, tex_name, mixer in scale_rows:
-        if model_id not in bundles and model_id == "Qwen/Qwen3-4B":
+        if model_id not in bundles and model_id in ("Qwen/Qwen3-4B", "nvidia/NVIDIA-Nemotron-Nano-9B-v2"):
             continue
         is_dense_row = model_id in ("Qwen/Qwen3-4B", dense_model)
         if is_dense_row and not inserted_dense_rule:
@@ -1399,6 +1400,11 @@ def generate_latex_table_parts(
                 if not isinstance(bl, dict):
                     continue
                 m_short = _tex_escape_tt(m_id.split("/")[-1])
+                eff_pref = (
+                    label_pref.replace("DeltaNet", "Mamba-2")
+                    if ("nemotron" in m_id.lower() or "mamba" in m_id.lower())
+                    else label_pref
+                )
                 if "alphas" in bl:
                     for a_k in sorted(bl["alphas"], key=lambda x: float(x)):
                         ad = bl["alphas"][a_k]
@@ -1408,7 +1414,7 @@ def generate_latex_table_parts(
                             else f"$\\alpha = {float(ad['alpha']):.2f}$"
                         )
                         t4_lines.append(
-                            f"{label_pref} (\\texttt{{{m_short}}}) & {cond_str} & "
+                            f"{eff_pref} (\\texttt{{{m_short}}}) & {cond_str} & "
                             f"{float(ad['overall_recovery_pct']):.1f} & "
                             f"{float(ad['inhibition_recovery_pct']):.1f} & "
                             f"{float(ad['structural_recovery_pct']):.1f} & "
@@ -1416,12 +1422,13 @@ def generate_latex_table_parts(
                         )
                 elif "sweep" in bl and bl["sweep"]:
                     t4_lines.append(
-                        f"{label_pref} (\\texttt{{{m_short}}}) & mock sweep ({len(bl['sweep'])} $\\alpha$) & "
+                        f"{eff_pref} (\\texttt{{{m_short}}}) & mock sweep ({len(bl['sweep'])} $\\alpha$) & "
                         f"-- & -- & conv={bool(bl.get('blend_conv_state'))}, kv={bool(bl.get('evict_think_kv'))} & -- \\\\"
                     )
         if has_para or m2v2_models:
             t4_lines.append(r"\midrule")
         emitted_regex_para = False
+        emitted_llm_regex_para = False
         for m_id in mlp_models:
             mlp = bundles[m_id]["prefill_mlp"]
             sem = mlp.get("gate1_semantic_probe") or {}
@@ -1445,6 +1452,28 @@ def generate_latex_table_parts(
                         f"Prefill MLP Probe (\\texttt{{{m_short}}}) & Orig.\\ $\\to$ \\texttt{{IFEval++}} & "
                         f"{float(m_orig.get('prec', {}).get('f1', 0.0)):.1f} $\\to$ {float(m_para.get('prec', {}).get('f1', 0.0)):.1f} & "
                         f"{float(m_orig.get('plan', {}).get('f1', 0.0)):.1f} $\\to$ {float(m_para.get('plan', {}).get('f1', 0.0)):.1f} & "
+                        f"Hidden $L/2$ & {len(bundles[m_id].get('items') or []) or 450} \\\\"
+                    )
+            llm_para = mlp.get("llm_paraphrase_stress") or {}
+            if sem and llm_para:
+                r_orig = sem.get("regex_orig", {})
+                r_lp = llm_para.get("regex_llm_para", {})
+                m_orig = sem.get("mlp_orig", {})
+                m_lp = llm_para.get("mlp_llm_para", {})
+                m_short = _tex_escape_tt(m_id.split("/")[-1])
+                if r_lp and not emitted_llm_regex_para:
+                    t4_lines.append(
+                        f"Gate-1 Regex Screen (LLM-Para) & Orig.\\ $\\to$ LLM Rewrite & "
+                        f"{float(r_orig.get('prec', {}).get('f1', 0.0)):.1f} $\\to$ {float(r_lp.get('prec', {}).get('f1', 0.0)):.1f} & "
+                        f"{float(r_orig.get('plan', {}).get('f1', 0.0)):.1f} $\\to$ {float(r_lp.get('plan', {}).get('f1', 0.0)):.1f} & "
+                        f"Lexical Rules & {len(bundles[m_id].get('items') or []) or 450} \\\\"
+                    )
+                    emitted_llm_regex_para = True
+                if m_orig and m_lp:
+                    t4_lines.append(
+                        f"Prefill MLP Probe (\\texttt{{{m_short}}}) & Orig.\\ $\\to$ LLM Rewrite & "
+                        f"{float(m_orig.get('prec', {}).get('f1', 0.0)):.1f} $\\to$ {float(m_lp.get('prec', {}).get('f1', 0.0)):.1f} & "
+                        f"{float(m_orig.get('plan', {}).get('f1', 0.0)):.1f} $\\to$ {float(m_lp.get('plan', {}).get('f1', 0.0)):.1f} & "
                         f"Hidden $L/2$ & {len(bundles[m_id].get('items') or []) or 450} \\\\"
                     )
         for m_id in m2v2_models:
@@ -1485,14 +1514,29 @@ def generate_latex_table_parts(
                     ("S1_B250", r"\texttt{s1} Budget Force ($B=250$)"),
                     ("PromptRep_B0", r"Prompt Rep.\ ($B=0$)"),
                     ("PromptRep_B250", r"Prompt Rep.\ ($B=250$)"),
+                    ("M2_PromptRep", r"M2 + Prompt Rep.\ ($B=0$ fast)"),
+                    ("M2_Adapt_PromptRep", r"M2-Adapt + Prompt Rep.\ ($B=0$ fast)"),
                 ):
                     if bk in esy:
                         br = esy[bk]
-                        mc_b = ecmp.get(f"M2_vs_{bk}", {})
+                        if bk.startswith("M2_"):
+                            mc_b = ecmp.get(f"{bk}_vs_PromptRep_B0", {})
+                            stat_s = (
+                                f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta\\text{{PR}}_0$ "
+                                f"${float(mc_b.get('delta_macro_pp', 0.0)):+.1f}$\\,pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$)"
+                            )
+                            cond_s = "Composed C-BARR"
+                        else:
+                            mc_b = ecmp.get(f"M2_vs_{bk}", {})
+                            stat_s = (
+                                f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta\\mathbf{{M2}}$ "
+                                f"${float(mc_b.get('delta_macro_pp', 0.0)):+.1f}$\\,pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$)"
+                            )
+                            cond_s = "Published Baseline"
                         t4_lines.append(
-                            f"{blbl} (\\texttt{{{m_short}}}) & Published Baseline & "
+                            f"{blbl} (\\texttt{{{m_short}}}) & {cond_s} & "
                             f"Macro {_fmt_pct(br.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(br.get('oaa_250', 0.0))} & "
-                            f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta\\mathbf{{M2}}$ ${float(mc_b.get('delta_macro_pp', 0.0)):+.1f}$\\,pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$) & {int(eb.get('n_eval', 450))} \\\\"
+                            f"{stat_s} & {int(eb.get('n_eval', 450))} \\\\"
                         )
         if sa_models:
             t4_lines.append(r"\midrule")

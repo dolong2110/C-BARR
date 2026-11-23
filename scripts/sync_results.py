@@ -45,8 +45,11 @@ COMPACT_CACHE_NAMES: tuple[str, ...] = (
     "ext_deltanet_blend_cache.jsonl",
     "ext_ifbench_ood_cache.jsonl",
     "ext_m2_state_adaptive_cache.jsonl",
+    "ext_dev60_state_cache.jsonl",
+    "ext_zerotok_latency_cache.jsonl",
     "ext_math500_cache.jsonl",
     "ext_external_baselines_cache.jsonl",
+    "ext_promptrep_comp_cache.jsonl",
 )
 
 MODEL_SUMMARY_FILES: tuple[str, ...] = (
@@ -74,6 +77,7 @@ PHASE7_FILES: tuple[str, ...] = (
     "paper_tables.tex",
     "PAPER_WRITING_DIGEST.md",
     "PAPER_QUALITATIVE_EXAMPLES.md",
+    "llm_paraphrased_ifeval_450.jsonl",
 )
 
 

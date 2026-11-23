@@ -118,6 +118,43 @@ def _supports_logits_to_keep(model: Any) -> bool:
         return False
 
 
+def is_hybrid_recurrent_model(model_id: str) -> bool:
+    """Returns True for hybrid linear-attention / SSM backbones (Gated DeltaNet, Mamba-2 Nemotron-H, etc.)."""
+    low = str(model_id or "").lower()
+    return any(tok in low for tok in ("qwen3.5", "qwen3_5", "deltanet", "nemotron", "mamba", "granite-4.0-h", "falcon-h1"))
+
+
+def _format_dual_mode_prefixes(
+    tok: Any, prompt_str: str, model_id: str = "", freeze_smollm3_date: str = "01 November 2026"
+) -> tuple[str, str]:
+    """Builds (prompt_no_think, think_prefix) cleanly across Qwen3.5, Qwen3, SmolLM3, and Nemotron-H."""
+    low = str(model_id or "").lower()
+    is_smol = "smollm3" in low
+    is_nem = "nemotron" in low
+    use_sys = is_smol or is_nem
+
+    def _render(en: bool) -> str:
+        msgs: list[dict[str, str]] = []
+        if use_sys:
+            msgs.append({"role": "system", "content": "/think" if en else "/no_think"})
+        msgs.append({"role": "user", "content": prompt_str})
+        try:
+            txt = tok.apply_chat_template(
+                msgs, tokenize=False, add_generation_prompt=True, enable_thinking=en
+            )
+        except TypeError:
+            txt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        if is_smol and freeze_smollm3_date:
+            txt = re.sub(r"Today Date: [^\n]+", f"Today Date: {freeze_smollm3_date}", txt)
+        if en and not txt.rstrip().endswith("<think>"):
+            txt += "<think>\n"
+        elif not en and is_nem and txt.rstrip().endswith("<think>"):
+            txt = txt.rstrip() + "\n</think>\n"
+        return txt
+
+    return _render(False), _render(True)
+
+
 def generate_with_blended_deltanet(
     model: Any,
     tok: Any,
@@ -128,17 +165,12 @@ def generate_with_blended_deltanet(
     max_ans_tokens: int = 1024,
     blend_conv: bool = False,
     evict_think_kv: bool = False,
+    model_id: str = "",
 ) -> dict[str, Any]:
-    """Prefills prompt + t_think, blends DeltaNet/conv states and optionally evicts <think> KV, then decodes."""
-    prompt_msgs = [{"role": "user", "content": prompt_str}]
-    prompt_no_think = tok.apply_chat_template(
-        prompt_msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False
-    )
-    think_prefix = tok.apply_chat_template(
-        prompt_msgs, tokenize=False, add_generation_prompt=True, enable_thinking=True
-    )
-    if not think_prefix.rstrip().endswith("<think>"):
-        think_prefix += "<think>\n"
+    """Prefills prompt + t_think, blends DeltaNet/Mamba-2 recurrent/conv states and optionally evicts <think> KV, then decodes."""
+    t_start = time.perf_counter()
+    inferred_id = model_id or str(getattr(getattr(model, "config", None), "_name_or_path", "") or "")
+    prompt_no_think, think_prefix = _format_dual_mode_prefixes(tok, prompt_str, model_id=inferred_id)
     post_close_ws = "\n\n" if prompt_no_think.endswith("</think>\n\n") else "\n"
     prompt_with_think = f"{think_prefix}{t_think}\n</think>{post_close_ws}"
 
@@ -191,6 +223,7 @@ def generate_with_blended_deltanet(
             last_tok_id = ids_f[-1]
         last_tok = torch.tensor([[last_tok_id]], dtype=torch.long, device=device)
         pos = torch.tensor([start_pos], dtype=torch.long, device=device)
+        t_dec0 = time.perf_counter()
         out = model(
             input_ids=last_tok,
             past_key_values=cache_t,
@@ -219,6 +252,7 @@ def generate_with_blended_deltanet(
             past = out.past_key_values
             cur_pos += 1
             next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())
+        decode_ms = (time.perf_counter() - t_dec0) * 1000.0
         del cache_t, past, out
 
     text = tok.decode(generated, skip_special_tokens=True).strip()
@@ -228,6 +262,180 @@ def generate_with_blended_deltanet(
         "n_blended_conv": mem_stats["n_blended_conv"],
         "n_evicted_kv": mem_stats["n_evicted_kv"],
         "gen_tokens": len(generated),
+        "decode_latency_ms": decode_ms,
+        "total_latency_ms": (time.perf_counter() - t_start) * 1000.0,
+    }
+
+
+def _snapshot_cache_tensors(cache: Any) -> dict[int, dict[str, torch.Tensor]]:
+    """Clones prompt-end recurrent, conv, and KV tensors for single-pass live zero-token surgery."""
+    snap: dict[int, dict[str, torch.Tensor]] = {}
+    for idx, layer in enumerate(getattr(cache, "layers", [])):
+        entry: dict[str, torch.Tensor] = {}
+        if _is_state_initialized(layer, "is_recurrent_states_initialized", "recurrent_states"):
+            entry["rec"] = layer.recurrent_states[0].clone()
+        if _is_state_initialized(layer, "is_conv_states_initialized", "conv_states"):
+            entry["conv"] = layer.conv_states[0].clone()
+        if getattr(layer, "keys", None) is not None and getattr(layer, "values", None) is not None:
+            entry["keys"] = layer.keys.clone()
+            entry["values"] = layer.values.clone()
+        if entry:
+            snap[idx] = entry
+    return snap
+
+
+def _apply_snapshot_surgery(
+    cache_t: Any,
+    snap: dict[int, dict[str, torch.Tensor]],
+    *,
+    alpha: float,
+    blend_conv: bool,
+    evict_think_kv: bool,
+) -> dict[str, int]:
+    """Applies in-place state blending / <think> KV eviction from a single-prefill prompt snapshot."""
+    n_rec = n_conv = n_kv = 0
+    layers_t = getattr(cache_t, "layers", [])
+    for idx, entry in snap.items():
+        if idx >= len(layers_t):
+            continue
+        lt = layers_t[idx]
+        if "rec" in entry and _is_state_initialized(lt, "is_recurrent_states_initialized", "recurrent_states"):
+            s_t = lt.recurrent_states[0]
+            s_p = entry["rec"]
+            if s_t.shape == s_p.shape:
+                s_t.copy_(((1.0 - alpha) * s_t.float() + alpha * s_p.float()).to(s_t.dtype))
+                n_rec += 1
+        if blend_conv and "conv" in entry and _is_state_initialized(lt, "is_conv_states_initialized", "conv_states"):
+            c_t = lt.conv_states[0]
+            c_p = entry["conv"]
+            if c_t.shape == c_p.shape:
+                c_t.copy_(((1.0 - alpha) * c_t.float() + alpha * c_p.float()).to(c_t.dtype))
+                n_conv += 1
+        if evict_think_kv and "keys" in entry and "values" in entry:
+            lt.keys = entry["keys"].clone()
+            lt.values = entry["values"].clone()
+            n_kv += 1
+    return {"n_blended_layers": n_rec, "n_blended_conv": n_conv, "n_evicted_kv": n_kv}
+
+
+def generate_end_to_end_zerotok(
+    model: Any,
+    tok: Any,
+    eos_ids: set[int],
+    prompt_str: str,
+    *,
+    budget_b: int = 128,
+    alpha: float = 0.50,
+    max_ans_tokens: int = 1024,
+    blend_conv: bool = True,
+    evict_think_kv: bool = False,
+    model_id: str = "",
+) -> dict[str, Any]:
+    """True single-pass online M2-ZeroTok: prompt prefill -> snapshot -> Stage-1 <think> -> in-place surgery -> Stage-2."""
+    from src.engine import P_TERM
+
+    t_all0 = time.perf_counter()
+    inferred_id = model_id or str(getattr(getattr(model, "config", None), "_name_or_path", "") or "")
+    _, think_prefix = _format_dual_mode_prefixes(tok, prompt_str, model_id=inferred_id)
+    device = next(model.parameters()).device
+    if device.type != "cuda":
+        ensure_qwen35_device_safe_kernels()
+
+    ids_pref = tok.encode(think_prefix, add_special_tokens=False)
+    close_think_ids = tok.encode("</think>", add_special_tokens=False)
+    close_seq = tok.encode("\n</think>\n", add_special_tokens=False)
+    pterm_close_seq = tok.encode(f"{P_TERM}\n</think>\n", add_special_tokens=False)
+
+    with torch.no_grad():
+        fwd_extra: dict[str, Any] = {"logits_to_keep": 1} if _supports_logits_to_keep(model) else {}
+        cache = DynamicCache(config=model.config)
+        inp_pref = torch.tensor([ids_pref], dtype=torch.long, device=device)
+        out = model(input_ids=inp_pref, past_key_values=cache, use_cache=True, **fwd_extra)
+        prompt_snap = _snapshot_cache_tensors(out.past_key_values)
+        prompt_len = len(ids_pref)
+
+        # Stage 1: Decode <think> up to budget_b tokens
+        think_ids: list[int] = []
+        past = out.past_key_values
+        cur_pos = prompt_len
+        next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())
+        closed_naturally = False
+        for _ in range(max(1, int(budget_b))):
+            think_ids.append(next_tok_id)
+            if next_tok_id in eos_ids:
+                break
+            if close_think_ids and len(think_ids) >= len(close_think_ids) and think_ids[-len(close_think_ids) :] == close_think_ids:
+                closed_naturally = True
+                break
+            if len(think_ids) >= budget_b:
+                break
+            step_in = torch.tensor([[next_tok_id]], dtype=torch.long, device=device)
+            step_pos = torch.tensor([cur_pos], dtype=torch.long, device=device)
+            out = model(input_ids=step_in, past_key_values=past, cache_position=step_pos, use_cache=True)
+            past = out.past_key_values
+            cur_pos += 1
+            next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())
+
+        # Splice P_TERM + </think>\n if unclosed
+        if not closed_naturally:
+            splice_ids = pterm_close_seq
+            if splice_ids:
+                s_in = torch.tensor([splice_ids], dtype=torch.long, device=device)
+                s_pos = torch.arange(cur_pos, cur_pos + len(splice_ids), dtype=torch.long, device=device)
+                out = model(input_ids=s_in, past_key_values=past, cache_position=s_pos, use_cache=True, **fwd_extra)
+                past = out.past_key_values
+                cur_pos += len(splice_ids)
+
+        # In-place zero-token state surgery (no Turn-2 re-prefill!)
+        t_surg0 = time.perf_counter()
+        mem_stats = _apply_snapshot_surgery(
+            past,
+            prompt_snap,
+            alpha=alpha,
+            blend_conv=blend_conv,
+            evict_think_kv=evict_think_kv,
+        )
+        surgery_ms = (time.perf_counter() - t_surg0) * 1000.0
+        del prompt_snap
+
+        # Feed separator token after state surgery to emit step-0 answer logits
+        sep_ids = close_seq[-1:] if close_seq else [ids_pref[-1]]
+        start_pos = prompt_len if mem_stats["n_evicted_kv"] > 0 else cur_pos
+        sep_in = torch.tensor([sep_ids], dtype=torch.long, device=device)
+        sep_pos = torch.tensor([start_pos], dtype=torch.long, device=device)
+        out = model(input_ids=sep_in, past_key_values=past, cache_position=sep_pos, use_cache=True)
+        past = out.past_key_values
+        cur_pos = start_pos + 1
+
+        # Stage 2: Decode final answer
+        ans_ids: list[int] = []
+        next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())
+        for _ in range(max_ans_tokens):
+            ans_ids.append(next_tok_id)
+            if next_tok_id in eos_ids or len(ans_ids) >= max_ans_tokens:
+                break
+            step_in = torch.tensor([[next_tok_id]], dtype=torch.long, device=device)
+            step_pos = torch.tensor([cur_pos], dtype=torch.long, device=device)
+            out = model(input_ids=step_in, past_key_values=past, cache_position=step_pos, use_cache=True)
+            past = out.past_key_values
+            cur_pos += 1
+            next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())
+        del past, out
+
+    total_ms = (time.perf_counter() - t_all0) * 1000.0
+    t_think_txt = tok.decode(think_ids, skip_special_tokens=True).replace("</think>", "").strip()
+    a_final_txt = tok.decode(ans_ids, skip_special_tokens=True).strip()
+    return {
+        "t_think": t_think_txt,
+        "a_final": a_final_txt,
+        "T_think": len(think_ids),
+        "T_final": len(ans_ids),
+        "T_inj": 0,
+        "T_total": len(think_ids) + len(ans_ids),
+        "truncated": not closed_naturally,
+        "latency_ms": total_ms,
+        "surgery_ms": surgery_ms,
+        **mem_stats,
     }
 
 
@@ -904,27 +1112,42 @@ def main() -> None:
     known.update(_load_blend_cache(worker_cache_path))
 
     offline = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes")
+    is_nem = "nemotron" in args.model.lower()
+
+    def _load_tok_model(local_only: bool) -> tuple[Any, Any, Any, Any]:
+        dev, dt = resolve_device_and_dtype("auto", "auto")
+        if not str(dev).lower().startswith("cuda"):
+            ensure_qwen35_device_safe_kernels()
+        for trust_rc in ((False, True) if is_nem else (False,)):
+            try:
+                tk = AutoTokenizer.from_pretrained(args.model, trust_remote_code=trust_rc, local_files_only=local_only)
+                mdl = AutoModelForCausalLM.from_pretrained(
+                    args.model, dtype=dt, trust_remote_code=trust_rc, local_files_only=local_only
+                ).to(dev)
+                return tk, mdl, dev, dt
+            except Exception:
+                if trust_rc or not is_nem:
+                    raise
+        raise RuntimeError(f"Unable to load {args.model}")
+
     try:
-        tok = AutoTokenizer.from_pretrained(args.model, trust_remote_code=False, local_files_only=offline)
-        device, dtype = resolve_device_and_dtype("auto", "auto")
-        model = AutoModelForCausalLM.from_pretrained(
-            args.model, dtype=dtype, trust_remote_code=False, local_files_only=offline
-        ).to(device)
+        tok, model, device, dtype = _load_tok_model(offline)
     except Exception:
         if offline:
             raise
-        tok = AutoTokenizer.from_pretrained(args.model, trust_remote_code=False, local_files_only=True)
-        device, dtype = resolve_device_and_dtype("auto", "auto")
-        model = AutoModelForCausalLM.from_pretrained(
-            args.model, dtype=dtype, trust_remote_code=False, local_files_only=True
-        ).to(device)
+        tok, model, device, dtype = _load_tok_model(True)
     model.eval()
 
     eos_raw = tok.eos_token_id
     eos_ids = set(eos_raw if isinstance(eos_raw, list) else [eos_raw])
-    for special in ("<|im_end|>", "<|endoftext|>"):
+    gen_eos = getattr(getattr(model, "generation_config", None), "eos_token_id", None)
+    if isinstance(gen_eos, int):
+        eos_ids.add(gen_eos)
+    elif isinstance(gen_eos, (list, tuple)):
+        eos_ids.update(int(x) for x in gen_eos if x is not None)
+    for special in ("<|im_end|>", "<|endoftext|>", "<|end_of_text|>", "<|eot_id|>", "<SPECIAL_12>", "</s>"):
         tid = tok.convert_tokens_to_ids(special)
-        if tid is not None and tid != tok.unk_token_id:
+        if isinstance(tid, int) and tid >= 0 and tid != tok.unk_token_id:
             eos_ids.add(int(tid))
 
     print(
@@ -950,6 +1173,7 @@ def main() -> None:
                     alpha=a,
                     blend_conv=args.blend_conv_state,
                     evict_think_kv=args.evict_think_kv,
+                    model_id=args.model,
                 )
                 g = grade_item(row["item"], out["a_final"])
                 rec = {
