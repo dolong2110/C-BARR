@@ -1,7 +1,7 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.6.7` (`0d78b13-dirty`)
-- **Evaluated Backbones (5)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`
+- **Analyzer Code Version**: `v0.6.8` (`b3cef40-dirty`)
+- **Evaluated Backbones (6)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
 ## 1. Cross-Backbone Headline Accuracy, Efficiency & Pathology (`N=450`)
@@ -13,6 +13,7 @@
 | `Qwen/Qwen3.5-4B` | 84.1% (312t) | 30.2% (1735t, 58.4%, 63.8%) | **84.6%** (360t, 2.7%, 0.22%) | 85.4% (91.7%) | 86.1% | 94.2% | 79.2% | +54.3 [+49.2, +59.3] pp | 0.36 pp | PASS |
 | `Qwen/Qwen3.5-9B` | 87.5% (310t) | 38.3% (1668t, 51.3%, 53.1%) | **86.0%** (380t, 2.4%, 0.22%) | 86.3% (88.3%) | -- | 93.9% | 77.2% | +47.7 [+42.4, +52.9] pp | 0.40 pp | PASS |
 | `HuggingFaceTB/SmolLM3-3B` | 67.2% (249t) | 69.4% (977t, 32.0%, 11.3%) | **68.5%** (371t, 9.6%, 0.22%) | 69.9% (83.3%) | 67.9% | 88.2% | 62.0% | -0.9 [-5.7, +3.7] pp | 0.48 pp | PARITY/CHECK |
+| `Qwen/Qwen3-4B` | 82.3% (279t) | 69.6% (1271t, 51.1%, 16.2%) | **82.3%** (344t, 4.7%, 0.22%) | 82.8% (93.3%) | 84.4% | 91.4% | 73.0% | +12.7 [+8.4, +17.0] pp | 0.36 pp | PASS |
 
 ## 2. Pre-Registered 4-Pair Confirmatory Holm-Bonferroni (`M2` vs. `B1b, B0, B2a, M1c`)
 
@@ -38,6 +39,10 @@
 | `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B0` | 30 / 19 | +1.3 [-2.7, +5.2] pp | -0.0 [-3.2, +3.0] pp | -49.2% | 0.152 | 0.61 / 0.476 |
 | `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B2a` | 46 / 36 | +2.9 [-2.0, +7.7] pp | +0.1 [-3.9, +4.0] pp | -39.5% | 0.32 | 0.961 / 0.817 |
 | `HuggingFaceTB/SmolLM3-3B` | `M2_vs_M1c` | 24 / 17 | +1.9 [-1.6, +5.5] pp | +6.7 [+3.6, +9.8] pp | +40.7% | 0.349 | 0.961 / 0.817 |
+| `Qwen/Qwen3-4B` | `M2_vs_B1b` | 79 / 15 | +12.7 [+8.4, +17.0] pp | +32.8 [+28.4, +37.2] pp | +73.0% | 1.15e-11 | 4.6e-11 / 2.73e-11 |
+| `Qwen/Qwen3-4B` | `M2_vs_B0` | 10 / 11 | +0.0 [-3.2, +3.1] pp | -1.5 [-3.6, +0.4] pp | -23.2% | 1 | 1 / 0.832 |
+| `Qwen/Qwen3-4B` | `M2_vs_B2a` | 59 / 28 | +8.1 [+3.2, +12.9] pp | +3.4 [-0.7, +7.3] pp | -104.3% | 0.00117 | 0.00351 / 0.00254 |
+| `Qwen/Qwen3-4B` | `M2_vs_M1c` | 16 / 6 | +2.8 [-0.3, +6.0] pp | +5.9 [+3.5, +8.4] pp | +34.8% | 0.0525 | 0.105 / 0.0694 |
 
 ## 3. Proposition 1 Conformal Degradation Risk & Hindsight `Oracle_UB` Retention
 
@@ -48,22 +53,23 @@
 | `Qwen/Qwen3.5-4B` | 1.7% | 3.3% | 24.7% | 0.67% (3/450) | 1.11% (5/450) | CRC=True, Hoef=True | 89.7% | 1.20x |
 | `Qwen/Qwen3.5-9B` | 1.7% | 3.3% | 24.7% | 1.11% (5/450) | 4.44% (20/450) | CRC=True, Hoef=True | 91.5% | 1.30x |
 | `HuggingFaceTB/SmolLM3-3B` | 11.7% | 13.1% | 34.7% | 10.44% (47/450) | 4.22% (19/450) | CRC=True, Hoef=True | 77.7% | 1.29x |
+| `Qwen/Qwen3-4B` | 0.0% | 1.6% | 23.0% | 3.33% (15/450) | 2.44% (11/450) | CRC=False, Hoef=True | 90.0% | 1.21x |
 
 ## 4. Section 6 Counterfactual Controls & Pooled Exact `k/n` Audit
 
 ### Strict Disjoint Pool (`diag_341_strict`)
 | Stratum | Models | `A1_strip` (`k/n`) | `B2a_post` (`k/n`, 95% CI) | `B1_pre` (`k/n`) | `B2b_raw` (`k/n`) | `A2_swap` (`k/n`) | `B3_cut` (`k/n`) | `p_midp(B2a vs B1b)` | `p_midp(B2a vs A1)` |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `deltanet_models` | 4 | 100.0% (854/854) | **90.3%** (771/854, [88.1, 92.1]) | 88.8% (758/854) | 47.9% (409/854) | 64.9% (554/854) | 83.0% (709/854) | 8.05e-233 | 1.03e-25 |
+| `deltanet_models` | 5 | 100.0% (895/895) | **89.8%** (804/895, [87.7, 91.6]) | 87.9% (787/895) | 47.4% (424/895) | 65.4% (585/895) | 82.5% (738/895) | 9.37e-243 | 4.04e-28 |
 | `dense_models` | 1 | 100.0% (58/58) | **63.8%** (37/58, [50.9, 74.9]) | 62.1% (36/58) | 34.5% (20/58) | 55.2% (32/58) | 60.3% (35/58) | 7.28e-12 | 4.77e-07 |
-| `all_models` | 5 | 100.0% (912/912) | **88.6%** (808/912, [86.4, 90.5]) | 87.1% (794/912) | 47.0% (429/912) | 64.3% (586/912) | 81.6% (744/912) | 5.86e-244 | 4.93e-32 |
+| `all_models` | 6 | 100.0% (953/953) | **88.2%** (841/953, [86.0, 90.1]) | 86.4% (823/953) | 46.6% (444/953) | 64.7% (617/953) | 81.1% (773/953) | 6.82e-254 | 1.93e-34 |
 
 ### Full Calibration-Disjoint Pool (`diag_491`)
 | Stratum | Models | `A1_strip` (`k/n`) | `B2a_post` (`k/n`, 95% CI) | `B1_pre` (`k/n`) | `B2b_raw` (`k/n`) | `A2_swap` (`k/n`) | `B3_cut` (`k/n`) | `p_midp(B2a vs B1b)` | `p_midp(B2a vs A1)` |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `deltanet_models` | 1 | 100.0% (336/336) | **96.1%** (323/336, [93.5, 97.7]) | 95.5% (321/336) | 49.4% (166/336) | 70.2% (236/336) | 86.3% (290/336) | 5.85e-98 | -- |
+| `deltanet_models` | 2 | 100.0% (393/393) | **93.9%** (369/393, [91.1, 95.9]) | 92.4% (363/393) | 47.8% (188/393) | 71.5% (281/393) | 84.5% (332/393) | 8.32e-112 | -- |
 | `dense_models` | 1 | 100.0% (80/80) | **62.5%** (50/80, [51.5, 72.3]) | 58.8% (47/80) | 33.8% (27/80) | 60.0% (48/80) | 62.5% (50/80) | 8.88e-16 | 9.31e-10 |
-| `all_models` | 2 | 100.0% (416/416) | **89.7%** (373/416, [86.4, 92.2]) | 88.5% (368/416) | 46.4% (193/416) | 68.3% (284/416) | 81.7% (340/416) | 5.2e-113 | -- |
+| `all_models` | 3 | 100.0% (473/473) | **88.6%** (419/473, [85.4, 91.1]) | 86.7% (410/473) | 45.5% (215/473) | 69.6% (329/473) | 80.8% (382/473) | 7.39e-127 | -- |
 
 ## 5. Gate-2 Probe Horizon Ablation (`K in {1, 4, 8, 16, 32}`)
 
@@ -74,6 +80,7 @@
 | `Qwen/Qwen3.5-4B` | 84.7% / 78.0% (356t) | 84.4% / 77.5% (369t) | 84.7% / 78.0% (356t) | 84.5% / 78.0% (358t) | 84.6% / 77.7% (360t) |
 | `Qwen/Qwen3.5-9B` | 85.2% / 77.5% (382t) | 85.8% / 78.1% (385t) | 85.3% / 78.0% (379t) | 85.7% / 77.9% (382t) | 86.0% / 78.4% (380t) |
 | `HuggingFaceTB/SmolLM3-3B` | 68.4% / 64.9% (366t) | 68.3% / 64.4% (358t) | 67.2% / 63.5% (335t) | 67.2% / 63.4% (331t) | 68.5% / 64.6% (371t) |
+| `Qwen/Qwen3-4B` | 82.6% / 75.3% (355t) | 82.6% / 75.4% (352t) | 82.7% / 75.4% (354t) | 82.8% / 76.4% (324t) | 82.3% / 75.1% (344t) |
 
 ## 6. Workstream W7 Mechanistic Extensions & Paraphrase Probe
 
@@ -83,6 +90,11 @@
 - **Stage-2 Completion Bridge Replay (`replayed=139`)**: Classic Macro=68.5% (OAA_250=72.0%) vs SolveFirst Macro=67.0% (OAA_250=69.6%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=69.1% (OAA_250=72.2%, 360t) | **`M2_Adapt` Macro=77.2%** (531t, vs B1b `+7.7pp` `p=0.00337`, vs B0 `+10.0pp` `p=3.8e-06`)
 - **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=74.5% (459t) | B1b=61.5% (1657t, exh=35.5%) | M2_250=76.0% (729t) | **M2_Adapt=76.0%** (L1-2=90.0%, L4-5=58.8%, 1377t)
+
+### `Qwen/Qwen3-4B`
+- **Dense Softmax `<think>` KV Cache Eviction (`alpha=0`)** (`n=57`): `alpha=0.00`: **93.0%** (Inhib=92.9%, Struct=100.0%)
+- **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=81.2% (OAA_250=80.9%, 346t) | **`M2_Adapt` Macro=84.4%** (487t, vs B1b `+14.8pp` `p=1.04e-14`, vs B0 `+2.1pp` `p=0.152`)
+- **Published External Baselines (`eval_450`)**: `S1_B250`=81.4% (567t, M2 Δ=`+0.9pp` `p=0.161`) | `PromptRep_B0`=82.8% (265t, M2 Δ=`-0.6pp` `p=1`) | `PromptRep_B250`=80.5% (564t, M2 Δ=`+1.8pp` `p=0.175`)
 
 ### `Qwen/Qwen3.5-0.8B`
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=55.0% (OAA_250=57.6%, 447t) | **`M2_Adapt` Macro=58.5%** (639t, vs B1b `+55.8pp` `p=8.84e-75`, vs B0 `+5.7pp` `p=0.0444`)
@@ -96,6 +108,7 @@
 - **Prefill MLP Probe (`layer_-1`, `tau=0.525`)**: Eval Macro=84.1%, OAA_250=84.9%, U_0.05=77.8%, Tok=357 | Canonical Prec F1: Regex=86.0% vs MLP=81.2% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=82.6% (81.6%)**
 - **Stage-2 Completion Bridge Replay (`replayed=17`)**: Classic Macro=84.6% (OAA_250=84.9%) vs SolveFirst Macro=84.3% (OAA_250=84.4%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=83.7% (OAA_250=84.4%, 361t) | **`M2_Adapt` Macro=86.9%** (621t, vs B1b `+56.7pp` `p=1.29e-67`, vs B0 `+2.8pp` `p=0.111`)
+- **Published External Baselines (`eval_450`)**: `S1_B250`=85.6% (534t, M2 Δ=`-1.0pp` `p=0.652`) | `PromptRep_B0`=85.7% (305t, M2 Δ=`-1.2pp` `p=0.743`) | `PromptRep_B250`=84.2% (535t, M2 Δ=`+0.3pp` `p=1`)
 - **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=70.0% (689t) | B1b=24.5% (1930t, exh=75.5%) | M2_250=70.0% (864t) | **M2_Adapt=75.5%** (L1-2=93.8%, L4-5=58.8%, 1606t)
 
 ### `Qwen/Qwen3.5-9B`
@@ -118,6 +131,7 @@
 | `Qwen/Qwen3.5-4B` | 84.8% (20.0%, 359t) | 84.6% (20.0%, 360t) | 84.6% (20.0%, 358t) | 84.6% (20.0%, 359t) |
 | `Qwen/Qwen3.5-9B` | 85.9% (50.0%, 382t) | 86.0% (43.3%, 380t) | 85.9% (41.7%, 379t) | 86.0% (33.3%, 366t) |
 | `HuggingFaceTB/SmolLM3-3B` | 68.5% (50.0%, 381t) | 68.5% (46.7%, 371t) | 68.7% (46.7%, 377t) | 68.5% (48.3%, 383t) |
+| `Qwen/Qwen3-4B` | 82.6% (20.0%, 342t) | 82.3% (20.0%, 344t) | 82.3% (20.0%, 343t) | 82.4% (21.7%, 344t) |
 
 ## 8. End-to-End Wall-Clock Latency, Compute Footprint & Reproducibility Checklist
 
@@ -128,3 +142,4 @@
 | `Qwen/Qwen3.5-4B` | `torch.bfloat16` | `42` | 11.47s / 29.68s | 63.62s / 77.06s (477.2m) | 12.75s / 35.97s (95.6m) | **4.99x** |
 | `Qwen/Qwen3.5-9B` | `torch.bfloat16` | `42` | 12.16s / 31.09s | 65.31s / 86.08s (489.9m) | 14.22s / 35.46s (106.6m) | **4.59x** |
 | `HuggingFaceTB/SmolLM3-3B` | `torch.bfloat16` | `42` | 6.65s / 20.30s | 26.04s / 55.16s (195.3m) | 9.50s / 28.05s (71.2m) | **2.74x** |
+| `Qwen/Qwen3-4B` | `torch.bfloat16` | `42` | 14.84s / 40.45s | 68.62s / 117.39s (514.6m) | 17.53s / 45.98s (131.5m) | **3.91x** |

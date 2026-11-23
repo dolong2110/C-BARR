@@ -30,6 +30,7 @@ DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.50$ & 89.9 & 95.5 & 93.5 & 
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.75$ & 91.7 & 95.5 & 93.5 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 1.00$ & 95.8 & 98.5 & 98.7 & 336 \\
 Dense KV Evict (\texttt{SmolLM3-3B}) & $\alpha = 0.00$ & 86.2 & 94.9 & 86.0 & 80 \\
+Dense KV Evict (\texttt{Qwen3-4B}) & $\alpha = 0.00$ & 93.0 & 92.9 & 100.0 & 57 \\
 Gate-1 Regex Screen (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\to$ 78.9 & 86.7 $\to$ 76.1 & Lexical Rules & 450 \\
 Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.1 $\to$ 81.7 & 69.2 $\to$ 70.8 & Hidden $L/2$ & 450 \\
 Gate-1 Regex Screen (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\to$ 78.9 & 86.7 $\to$ 76.1 & Lexical Rules & 450 \\
@@ -45,6 +46,11 @@ Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 
 M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 & OAA 72.2 & Tok 360 & 450 \\
 M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B \in \{0..512\}$ (dev-cal) & Macro 77.2 & OAA$_{512}$ 59.8 & Tok 531 ($p=0.0034$) & 450 \\
 MATH-500 L1--L5 (\texttt{SmolLM3-3B}) & B0 / B1b $\to$ M2-Adapt & 74.5 / 61.5 $\to$ 76.0 & L4--5: 58.8 & Tok 1377 (vs 1657) & 200 \\
+M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 & OAA 80.9 & Tok 346 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 84.4 & OAA$_{512}$ 59.3 & Tok 487 ($p=1.04 \times 10^{-14}$) & 450 \\
+Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 81.4 & OAA 79.6 & Tok 567 ($\Delta$M2 +0.9 pp, $p=0.16$) & 450 \\
+Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 82.8 & OAA 82.2 & Tok 265 ($\Delta$M2 -0.6 pp, $p=1.00$) & 450 \\
+Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 80.5 & OAA 79.3 & Tok 564 ($\Delta$M2 +1.8 pp, $p=0.18$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 & OAA 57.6 & Tok 447 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B \in \{0..512\}$ (dev-cal) & Macro 58.5 & OAA$_{512}$ 43.3 & Tok 639 ($p=8.84 \times 10^{-75}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 & OAA 70.4 & Tok 393 & 450 \\
@@ -52,6 +58,9 @@ M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B \in \{0..512\}$ (dev-cal) & Macro 
 M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 & OAA 84.4 & Tok 361 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 86.9 & OAA$_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-4B}) & B0 / B1b $\to$ M2-Adapt & 70.0 / 24.5 $\to$ 75.5 & L4--5: 58.8 & Tok 1606 (vs 1930) & 200 \\
+Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.6 & OAA 85.8 & Tok 534 ($\Delta$M2 -1.0 pp, $p=0.65$) & 450 \\
+Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.7 & OAA 85.6 & Tok 305 ($\Delta$M2 -1.2 pp, $p=0.74$) & 450 \\
+Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 84.2 & OAA 84.7 & Tok 535 ($\Delta$M2 +0.3 pp, $p=1.00$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 & OAA 86.4 & Tok 385 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B \in \{0..512\}$ (dev-cal) & Macro 88.5 & OAA$_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-9B}) & B0 / B1b $\to$ M2-Adapt & 70.5 / 26.5 $\to$ 74.5 & L4--5: 58.8 & Tok 1579 (vs 1872) & 200 \\

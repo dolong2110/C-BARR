@@ -28,6 +28,10 @@ M2-Pre: Tiered $\{64,128,250\}$ + Pre-Anc. & 92.0 & 89.3 & 81.3 & 83.3 & 81.7 & 
 M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 92.0 & 90.7 & 81.3 & 83.3 & 91.7 & 73.3 & 85.4 & 85.8 & 83.6 & 78.1 & 384 / 1.04 \\
 M2-512: C-BARR Aux.\ Cap ($B=512$) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 86.1 & 65.6 & 80.7 & 76.9 & 445 / 1.04 \\
 \midrule
+Ext: s1 Budget Forcing ($B=250$, no anc.) & 93.3 & 90.7 & 82.7 & 81.7 & 85.0 & 80.0 & 85.6 & 85.8 & 75.3 & 75.1 & 534 / 1.00 \\
+Ext: Prompt Repetition ($x \| x$, $B=0$) & 93.3 & 96.0 & 80.0 & 81.7 & 83.3 & 80.0 & 85.7 & 85.6 & 85.6 & 79.5 & 305 / 1.00 \\
+Ext: Prompt Repetition ($x \| x$, $B=250$) & 92.0 & 88.0 & 82.0 & 80.0 & 86.7 & 76.7 & 84.2 & 84.7 & 74.3 & 74.0 & 535 / 1.00 \\
+\midrule
 \textit{Instance-Level Oracle\_UB} & 97.3 & 98.7 & 92.7 & 93.3 & 93.3 & 90.0 & 94.2 & 92.2 & 92.3 & 88.4 & 300 / 1.00 \\
 \bottomrule
 \end{tabular}}
@@ -49,6 +53,7 @@ M2-512: C-BARR Aux.\ Cap ($B=512$) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 8
 \texttt{Qwen3.5-9B} & 24 DeltaNet + 8 Attn & 0.9 & 43.8 & 51.3 & 53.1 & 2.4 & 38.3 & 86.0 & 77.2 \\
 \midrule
 \texttt{SmolLM3-3B} & 36 Full GQA (3:1 NoPE) & 13.6 & 9.6 & 32.0 & 11.3 & 9.6 & 69.4 & 68.5 & 62.0 \\
+\texttt{Qwen3-4B} & 36 Full GQA (Same-Family) & 3.6 & 18.0 & 51.1 & 16.2 & 4.7 & 69.6 & 82.3 & 73.0 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -56,7 +61,7 @@ M2-512: C-BARR Aux.\ Cap ($B=512$) & 92.0 & 90.7 & 82.0 & 86.7 & 81.7 & 83.3 & 8
 % Table 3: Section 6 Causal Diagnostic Control on E_hurt
 \begin{table}[t]
 \centering
-\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring. Pooled (\texttt{diag\_491}): A1=100.0\% (416/416), B2a=89.7\% (373/416), $p_{\text{mid},\text{B2a vs B1b}}=5.20 \times 10^{-113}$.}
+\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring. Pooled (\texttt{diag\_491}): A1=100.0\% (473/473), B2a=88.6\% (419/473), $p_{\text{mid},\text{B2a vs B1b}}=7.39 \times 10^{-127}$.}
 \label{tab:diagnostic_control}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccccc}
@@ -111,6 +116,7 @@ DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.50$ & 89.9 & 95.5 & 93.5 & 
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.75$ & 91.7 & 95.5 & 93.5 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 1.00$ & 95.8 & 98.5 & 98.7 & 336 \\
 Dense KV Evict (\texttt{SmolLM3-3B}) & $\alpha = 0.00$ & 86.2 & 94.9 & 86.0 & 80 \\
+Dense KV Evict (\texttt{Qwen3-4B}) & $\alpha = 0.00$ & 93.0 & 92.9 & 100.0 & 57 \\
 Gate-1 Regex Screen (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\to$ 78.9 & 86.7 $\to$ 76.1 & Lexical Rules & 450 \\
 Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.1 $\to$ 81.7 & 69.2 $\to$ 70.8 & Hidden $L/2$ & 450 \\
 Gate-1 Regex Screen (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\to$ 78.9 & 86.7 $\to$ 76.1 & Lexical Rules & 450 \\
@@ -126,6 +132,11 @@ Sampled M2 (\texttt{Qwen3.5-4B}) & $T=0.6, p=0.95, \text{pp}=1.5, s=44$ & Macro 
 M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 & OAA 72.2 & Tok 360 & 450 \\
 M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B \in \{0..512\}$ (dev-cal) & Macro 77.2 & OAA$_{512}$ 59.8 & Tok 531 ($p=0.0034$) & 450 \\
 MATH-500 L1--L5 (\texttt{SmolLM3-3B}) & B0 / B1b $\to$ M2-Adapt & 74.5 / 61.5 $\to$ 76.0 & L4--5: 58.8 & Tok 1377 (vs 1657) & 200 \\
+M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 & OAA 80.9 & Tok 346 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 84.4 & OAA$_{512}$ 59.3 & Tok 487 ($p=1.04 \times 10^{-14}$) & 450 \\
+Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 81.4 & OAA 79.6 & Tok 567 ($\Delta$M2 +0.9 pp, $p=0.16$) & 450 \\
+Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 82.8 & OAA 82.2 & Tok 265 ($\Delta$M2 -0.6 pp, $p=1.00$) & 450 \\
+Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 80.5 & OAA 79.3 & Tok 564 ($\Delta$M2 +1.8 pp, $p=0.18$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 & OAA 57.6 & Tok 447 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B \in \{0..512\}$ (dev-cal) & Macro 58.5 & OAA$_{512}$ 43.3 & Tok 639 ($p=8.84 \times 10^{-75}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 & OAA 70.4 & Tok 393 & 450 \\
@@ -133,6 +144,9 @@ M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B \in \{0..512\}$ (dev-cal) & Macro 
 M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 & OAA 84.4 & Tok 361 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B \in \{0..512\}$ (dev-cal) & Macro 86.9 & OAA$_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-4B}) & B0 / B1b $\to$ M2-Adapt & 70.0 / 24.5 $\to$ 75.5 & L4--5: 58.8 & Tok 1606 (vs 1930) & 200 \\
+Ext.\ s1 Budget Force ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.6 & OAA 85.8 & Tok 534 ($\Delta$M2 -1.0 pp, $p=0.65$) & 450 \\
+Ext.\ Prompt Rep. ($B=0$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 85.7 & OAA 85.6 & Tok 305 ($\Delta$M2 -1.2 pp, $p=0.74$) & 450 \\
+Ext.\ Prompt Rep. ($B=250$) (\texttt{Qwen3.5-4B}) & Published Baseline & Macro 84.2 & OAA 84.7 & Tok 535 ($\Delta$M2 +0.3 pp, $p=1.00$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 & OAA 86.4 & Tok 385 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B \in \{0..512\}$ (dev-cal) & Macro 88.5 & OAA$_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
 MATH-500 L1--L5 (\texttt{Qwen3.5-9B}) & B0 / B1b $\to$ M2-Adapt & 70.5 / 26.5 $\to$ 74.5 & L4--5: 58.8 & Tok 1579 (vs 1872) & 200 \\
@@ -166,6 +180,10 @@ C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.1$ & 68.5\% & 72.0\% & 64.4\% / 381 & 
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.25$ (prod) & 68.5\% & 72.0\% & 64.6\% / 371 & $\tau^*=0.400$, $\|w\|_2=1.63$ \\
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=0.5$ & 68.7\% & 72.2\% & 64.7\% / 377 & $\tau^*=0.400$, $\|w\|_2=2.21$ \\
 C: Gate-2 L2 (\texttt{SmolLM3-3B}) & $C=1$ & 68.5\% & 72.2\% & 64.6\% / 383 & $\tau^*=0.400$, $\|w\|_2=2.96$ \\
+C: Gate-2 L2 (\texttt{Qwen3-4B}) & $C=0.1$ & 82.6\% & 82.4\% & 75.6\% / 342 & $\tau^*=0.550$, $\|w\|_2=1.28$ \\
+C: Gate-2 L2 (\texttt{Qwen3-4B}) & $C=0.25$ (prod) & 82.3\% & 82.0\% & 75.1\% / 344 & $\tau^*=0.575$, $\|w\|_2=2.13$ \\
+C: Gate-2 L2 (\texttt{Qwen3-4B}) & $C=0.5$ & 82.3\% & 82.0\% & 75.1\% / 343 & $\tau^*=0.600$, $\|w\|_2=2.91$ \\
+C: Gate-2 L2 (\texttt{Qwen3-4B}) & $C=1$ & 82.4\% & 82.2\% & 75.3\% / 344 & $\tau^*=0.625$, $\|w\|_2=3.76$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-0.8B}) & $C=0.1$ & 54.3\% & 56.9\% & 49.0\% / 393 & $\tau^*=0.850$, $\|w\|_2=0.50$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-0.8B}) & $C=0.25$ (prod) & 53.6\% & 56.2\% & 47.5\% / 436 & $\tau^*=0.525$, $\|w\|_2=0.76$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-0.8B}) & $C=0.5$ & 53.6\% & 56.2\% & 47.8\% / 419 & $\tau^*=0.550$, $\|w\|_2=0.92$ \\
