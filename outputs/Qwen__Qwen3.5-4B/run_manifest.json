@@ -4,10 +4,10 @@
   "code_version": "0.6.3",
   "git_rev": "ce6547d-dirty",
   "run_id": "20261121T164216Z",
-  "sync_seq": 10,
-  "result_version": "v0.6.3+m10",
-  "sync_label": "spotlight-u3-math500-Qwen__Qwen3.5-4B",
-  "updated_utc": "2026-11-22T01:40:19Z",
+  "sync_seq": 11,
+  "result_version": "v0.6.3+m11",
+  "sync_label": "option-b-ext-baselines-Qwen__Qwen3.5-4B",
+  "updated_utc": "2026-11-23T02:09:10Z",
   "calibration": {
     "code_version": "0.6.3",
     "git_rev": "ce6547d-dirty",
@@ -45,6 +45,7 @@
     "eval_450_m2v2_comparison.json": "3978f8972bcd132071a529794379f67fbb90fb3080b07036be2fc139bd2ef3cf",
     "ext_deltanet_blend.json": "860a52427057dd258bbb0b2392b2656d9504ab5b571fcef83faed083f7f78d2e",
     "ext_deltanet_blend_conv_kv.json": "d30d016b5b92c866a41dbd512715b73600eaee9e37f46201cf66348c5ccfe749",
+    "ext_external_baselines.json": "ad08eceba21359f79dd9f4ae8858024e7c1fc54719db355b042aa3f46d2af42b",
     "ext_ifbench_ood.json": "f45536655acd29c05ad6c03659d52bf9e630312d82966b335bdf7c8f0e65c8b2",
     "ext_m2_state_adaptive.json": "3fa874ab36da872096dae46536f2d141fcaf01f29ebc8142a2a44b6285207505",
     "ext_math500_eval.json": "a7c6089a088d836a7b5c56b15f1d768140f3f8cbfd58ceabad58862f190b839d",
@@ -63,6 +64,7 @@
     "ext_deltanet_blend_cache.jsonl.gz": "aa02f600a2e4fed47d5ad140085dd9ab83c5f1547e6b6fa267e20050d1494c86",
     "ext_ifbench_ood_cache.jsonl.gz": "8d1c9ddb14fdbabb88f44a0855b7cad7cffe57819dd507cd03e531f82605622f",
     "ext_m2_state_adaptive_cache.jsonl.gz": "c79248a32784e3d4e176796a6bea05ba895fff8ded7674679f9a49e65b67a155",
-    "ext_math500_cache.jsonl.gz": "fc990cc7315402d8bdabfe3a51cb0c34a07cfd1718608e735450d8a87f2eac9a"
+    "ext_math500_cache.jsonl.gz": "fc990cc7315402d8bdabfe3a51cb0c34a07cfd1718608e735450d8a87f2eac9a",
+    "ext_external_baselines_cache.jsonl.gz": "8c6c5d54b383b71d83b7300d5bc2a0b389ef0c74b891e454d726c345b6068b9d"
   }
 }
