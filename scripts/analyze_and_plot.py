@@ -75,18 +75,18 @@ VARIANT_ORDER: tuple[str, ...] = (
 )
 
 VARIANT_LATEX_LABELS: dict[str, str] = {
-    "B0": r"B0: Always Non-Thinking ($B=0$)",
+    "B0": r"B0: Non-Thinking ($B=0$)",
     "B1a": r"B1a: Prompted CoT (\textit{Step-by-step})",
     "B1b": r"B1b: Always Thinking ($B=2048$)",
-    "B2a": r"B2a: Self-Selective Prompting",
+    "B2a": r"B2a: Self-Selective Prompt",
     "B2b": r"B2b: Budget-Matched Random Esc.",
-    "M1a": r"M1a: Regex Constraint Router (Gate 1)",
-    "M1b": r"M1b: Fast Entropy + Inertia Router (Gate 2)",
-    "M1c": r"M1c: Dual-Signal Cascade (Gate 1 + Gate 2)",
-    "M2_B64": r"M2-64: C-BARR Fixed Cap ($B=64$ + Post-Anc.)",
-    "M2_B128": r"M2-128: C-BARR Fixed Cap ($B=128$ + Post-Anc.)",
-    "M2_B256": r"M2-250: C-BARR Fixed Cap ($B=250$ + Post-Anc.)",
-    "M2_Pre": r"M2-Pre: Tiered $\{64,128,250\}$ + Pre-Anc.",
+    "M1a": r"M1a: Gate-1 Regex Only",
+    "M1b": r"M1b: Gate-2 Probe Only",
+    "M1c": r"M1c: Dual-Signal Cascade (Unbudg.)",
+    "M2_B64": r"M2-64: Fixed Cap ($B=64$ + Post-Anc.)",
+    "M2_B128": r"M2-128: Fixed Cap ($B=128$ + Post-Anc.)",
+    "M2_B256": r"M2-250: Fixed Cap ($B=250$ + Post-Anc.)",
+    "M2_Pre": r"M2-Pre: Tiered + Pre-\texttt{</think>} Anc.",
     "M2": r"\textbf{M2: Full C-BARR ($\{64,128,250\}$ + Post-Anc.)}",
 }
 
@@ -95,16 +95,27 @@ DEFAULT_SCALE_ORDER: tuple[tuple[str, str, str], ...] = (
     ("Qwen/Qwen3.5-2B", r"\texttt{Qwen3.5-2B}", "18 DeltaNet + 6 Attn"),
     ("Qwen/Qwen3.5-4B", r"\texttt{Qwen3.5-4B}", "24 DeltaNet + 8 Attn"),
     ("Qwen/Qwen3.5-9B", r"\texttt{Qwen3.5-9B}", "24 DeltaNet + 8 Attn"),
+    ("Qwen/Qwen3-4B", r"\texttt{Qwen3-4B}", "36 Full GQA (Same-Family)"),
     ("HuggingFaceTB/SmolLM3-3B", r"\texttt{SmolLM3-3B}", "36 Full GQA (3:1 NoPE)"),
 )
 
+CANONICAL_MODEL_ORDER: tuple[str, ...] = tuple(m for m, _, _ in DEFAULT_SCALE_ORDER)
+
+
+def _canonical_models(keys: Any) -> list[str]:
+    """Returns model IDs ordered canonically: Qwen3.5 (0.8B->9B), Qwen3-4B, SmolLM3-3B, then extras."""
+    key_list = list(keys)
+    rank = {m: i for i, m in enumerate(CANONICAL_MODEL_ORDER)}
+    return sorted(key_list, key=lambda m: (rank.get(m, len(rank)), str(m)))
+
+
 DIAG_MODES: tuple[tuple[str, str, str], ...] = (
-    ("A1_strip", r"\textbf{Control A1: Trace Stripping} ($0$ toks)", r"Deletes \texttt{<think>}; removes decay + interference"),
-    ("B2a_post_anchor", r"\textbf{Control B2a: Post-Think Constraint Re-Anchor (Stripped)}", r"Keeps \texttt{<think>}; restores post-\texttt{</think>} recency"),
-    ("B1_pre_anchor", r"Control B1: Pre-\texttt{</think>} Clause Re-Anchor", r"Tests pre- vs.\ post-\texttt{</think>} tag locus"),
-    ("B2b_post_raw", r"Control B2b: Post-\texttt{</think>} Unstripped Visible Prefill", r"Quantifies wrapper verifier corruption"),
-    ("A2_math_swap", r"Control A2: Length-Matched Math Filler ($|t_{\text{think}}|$)", r"Keeps distance; removes task priming"),
-    ("B3_early_cut_no_anchor", r"Control B3: Intra-Trace Cut (No Re-Anchor)", r"Halves distance; keeps early priming"),
+    ("A1_strip", r"\textbf{C-Strip: Trace Stripping} ($0$ tok)", r"Deletes \texttt{<think>}; removes decay + interf."),
+    ("B2a_post_anchor", r"\textbf{C-Post: Post-\texttt{</think>} Turn Bridge}", r"Keeps \texttt{<think>}; restores post-\texttt{</think>} recency"),
+    ("B1_pre_anchor", r"C-Pre: Pre-\texttt{</think>} Clause Anchor", r"Tests pre- vs.\ post-\texttt{</think>} tag locus"),
+    ("B2b_post_raw", r"C-Raw: Unstripped Visible Prefill", r"Quantifies wrapper verifier corruption"),
+    ("A2_math_swap", r"C-Swap: Length-Matched Math Filler", r"Keeps distance; removes task priming"),
+    ("B3_early_cut_no_anchor", r"C-Cut: Intra-Trace Cut (No Anchor)", r"Halves distance; keeps early priming"),
 )
 
 # Colorblind-safe Okabe-Ito palette
@@ -245,6 +256,23 @@ def load_model_bundle(model_dir: pathlib.Path) -> dict[str, Any] | None:
         ext_external_baselines = json.loads(
             (model_dir / "ext_external_baselines.json").read_text(encoding="utf-8")
         )
+        eb_cache_p = model_dir / "ext_external_baselines_cache.jsonl"
+        if eb_cache_p.exists() and isinstance(ext_external_baselines.get("systems"), dict):
+            eb_rows = _load_jsonl(eb_cache_p)
+            for sys_k, raw_k in (
+                ("S1_B250", "s1_b250"),
+                ("PromptRep_B0", "promptrep_b0"),
+                ("PromptRep_B250", "promptrep_b250"),
+            ):
+                if sys_k in ext_external_baselines["systems"]:
+                    lats = [
+                        float(row[raw_k]["latency_ms"]) / 1000.0
+                        for row in eb_rows
+                        if isinstance(row.get(raw_k), dict) and "latency_ms" in row[raw_k]
+                    ]
+                    if lats:
+                        ext_external_baselines["systems"][sys_k]["mean_latency_s"] = float(np.mean(lats))
+                        ext_external_baselines["systems"][sys_k]["p95_latency_s"] = float(np.percentile(lats, 95))
 
     eval_cache_path = model_dir / "eval_450_cache.jsonl"
     items: list[dict[str, Any]] = []
@@ -1003,21 +1031,58 @@ def generate_latex_table_parts(
         rf"% Table 1: Main C-BARR Comparison ({t1_key})",
         r"\begin{table}[t]",
         r"\centering",
-        rf"\caption{{Main results across the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Headline evaluation leads with MacroAcc, $U_{{0.05}}$, $\text{{AUC}}_{{\text{{OAA}}}}$, and Token Savings; $\text{{OAA}}_{{250}}$ equals MicroAcc on \textbf{{M2}} by tiered cap design ($\le 250$ SLA). $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}} (exploratory 12-way exact McNemar); $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (pre-registered 4-pair confirmatory family).}}",
+        rf"\caption{{Main results across the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Headline evaluation leads with unconstrained MacroAcc, efficiency-adjusted utility $U_{{0.05}}$, $\text{{AUC}}_{{\text{{OAA}}}}$, and total tokens $\overline{{T}}_{{\text{{tot}}}}$; $\text{{OAA}}_{{250}}$ equals MicroAcc on \textbf{{M2}} by cap design ($T_{{\text{{delib}}}} \le 250$). Best deployable value per column (excluding hindsight \textit{{Oracle (UB)}}) is in \textbf{{bold}}. $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}} across the 12 core systems; $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (pre-registered 4-pair confirmatory family).}}",
         r"\label{tab:main_results}",
         r"\resizebox{\textwidth}{!}{%",
+        r"{\setlength{\tabcolsep}{3.5pt}",
         r"\begin{tabular}{lccccccccccc}",
         r"\toprule",
-        r"\textbf{System Variant} & \textbf{GSM-E} & \textbf{GSM-H} & \textbf{CSQA} & \textbf{IFE-Plan} & \textbf{IFE-Prec} & \textbf{IFE-Conf} & \textbf{MacroAcc} $\uparrow$ & $\textbf{OAA}_{250}$ (SLA) $\uparrow$ & $\textbf{AUC}_{\text{OAA}}$ $\uparrow$ & ${U}_{0.05}$ $\uparrow$ & ${\overline{T}}_{\text{tot}}$ / \textbf{Calls} $\downarrow$ \\",
+        r"\textbf{System Variant} & \textbf{GSM-E} & \textbf{GSM-H} & \textbf{CSQA} & \textbf{IFE-Plan} & \textbf{IFE-Prec} & \textbf{IFE-Conf} & \textbf{MacroAcc} $\uparrow$ & $\mathbf{OAA}_{250}$ (SLA) $\uparrow$ & $\mathbf{AUC}_{\text{OAA}}$ $\uparrow$ & $\mathbf{U}_{0.05}$ $\uparrow$ & $\overline{\mathbf{T}}_{\text{tot}}$ / \textbf{Calls} $\downarrow$ \\",
         r"\midrule",
     ]
 
-    def _row_tex(label: str, row_d: dict[str, Any], sig: str = "") -> str:
-        sc = " & ".join(_fmt_pct(row_d["slice_acc"][s]) for s in SLICE_ORDER)
+    # Collect deployable rows (excluding Oracle_UB) to bold the best deployable value per column objectively
+    deployable_rows: list[dict[str, Any]] = [t1_sys[k] for k in VARIANT_ORDER]
+    if "M2_Prec" in t1_rep.get("auxiliary_systems", {}):
+        deployable_rows.append(t1_rep["auxiliary_systems"]["M2_Prec"])
+    if "M2_B512" in t1_rep.get("auxiliary_systems", {}):
+        deployable_rows.append(t1_rep["auxiliary_systems"]["M2_B512"])
+    t1_ext_b = bundles[t1_key].get("ext_external_baselines")
+    if isinstance(t1_ext_b, dict) and isinstance(t1_ext_b.get("systems"), dict):
+        for bk in ("S1_B250", "PromptRep_B0", "PromptRep_B250"):
+            if bk in t1_ext_b["systems"]:
+                deployable_rows.append(t1_ext_b["systems"][bk])
+
+    best_slice = {
+        s: max(round(100.0 * float(r["slice_acc"][s]), 1) for r in deployable_rows)
+        for s in SLICE_ORDER
+    }
+    best_macro = max(round(100.0 * float(r["macro_acc"]), 1) for r in deployable_rows)
+    best_oaa = max(round(100.0 * float(r["oaa_250"]), 1) for r in deployable_rows)
+    best_auc = max(round(100.0 * float(r["auc_oaa_2048"]), 1) for r in deployable_rows)
+    best_u = max(round(100.0 * float(r["u_005"]), 1) for r in deployable_rows)
+    best_tok = min(round(float(r["mean_t_tot"])) for r in deployable_rows)
+
+    def _fmt_bold(val_str: str, is_best: bool) -> str:
+        return rf"\textbf{{{val_str}}}" if is_best else val_str
+
+    def _row_tex(label: str, row_d: dict[str, Any], sig: str = "", allow_bold: bool = True) -> str:
+        sc_parts = []
+        for s in SLICE_ORDER:
+            v = round(100.0 * float(row_d["slice_acc"][s]), 1)
+            sc_parts.append(_fmt_bold(f"{v:.1f}", allow_bold and v >= best_slice[s]))
+        sc = " & ".join(sc_parts)
+        vm = round(100.0 * float(row_d["macro_acc"]), 1)
+        vo = round(100.0 * float(row_d["oaa_250"]), 1)
+        va = round(100.0 * float(row_d["auc_oaa_2048"]), 1)
+        vu = round(100.0 * float(row_d["u_005"]), 1)
+        vt = round(float(row_d["mean_t_tot"]))
         return (
-            f"{label} & {sc} & {_fmt_pct(row_d['macro_acc'])}{sig} & "
-            f"{_fmt_pct(row_d['oaa_250'])} & {_fmt_pct(row_d['auc_oaa_2048'])} & "
-            f"{_fmt_pct(row_d['u_005'])} & {row_d['mean_t_tot']:.0f} / {row_d['mean_calls']:.2f} \\\\"
+            f"{label} & {sc} & {_fmt_bold(f'{vm:.1f}', allow_bold and vm >= best_macro)}{sig} & "
+            f"{_fmt_bold(f'{vo:.1f}', allow_bold and vo >= best_oaa)} & "
+            f"{_fmt_bold(f'{va:.1f}', allow_bold and va >= best_auc)} & "
+            f"{_fmt_bold(f'{vu:.1f}', allow_bold and vu >= best_u)} & "
+            f"{_fmt_bold(f'{vt:.0f}', allow_bold and vt <= best_tok)} / {row_d['mean_calls']:.2f} \\\\"
         )
 
     for k in VARIANT_ORDER:
@@ -1035,65 +1100,68 @@ def generate_latex_table_parts(
         t1_lines.append(_row_tex(r"M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$)", t1_rep["auxiliary_systems"]["M2_Prec"]))
     if "M2_B512" in t1_rep.get("auxiliary_systems", {}):
         t1_lines.append(_row_tex(r"M2-512: C-BARR Aux.\ Cap ($B=512$)", t1_rep["auxiliary_systems"]["M2_B512"]))
-    t1_ext_b = bundles[t1_key].get("ext_external_baselines")
     if isinstance(t1_ext_b, dict) and isinstance(t1_ext_b.get("systems"), dict):
         t1_lines.append(r"\midrule")
         for bk, blbl in (
-            ("S1_B250", r"Ext: s1 Budget Forcing \cite{muennighoff2025s1} ($B=250$, no anc.)"),
-            ("PromptRep_B0", r"Ext: Prompt Repetition \cite{leviathan2025promptrep} ($x \| x$, $B=0$)"),
-            ("PromptRep_B250", r"Ext: Prompt Repetition \cite{leviathan2025promptrep} ($x \| x$, $B=250$)"),
+            ("S1_B250", r"s1 Budget Forcing \cite{muennighoff2025s1} ($B=250$, no anc.)"),
+            ("PromptRep_B0", r"Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=0$)"),
+            ("PromptRep_B250", r"Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$)"),
         ):
             if bk in t1_ext_b["systems"]:
                 t1_lines.append(_row_tex(blbl, t1_ext_b["systems"][bk]))
     t1_lines.append(r"\midrule")
-    t1_lines.append(_row_tex(r"\textit{Instance-Level Oracle\_UB}", t1_orc))
-    t1_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
+    t1_lines.append(_row_tex(r"\textit{Instance-Level Oracle (UB)}", t1_orc, allow_bold=False))
+    t1_lines.extend([r"\bottomrule", r"\end{tabular}}}", r"\end{table}"])
 
     # Table 2: Cross-Scale 4-Regime Flip Audit & Loop Pathology
     t2_lines = [
         "% Table 2: Cross-Scale 4-Regime Flip Audit, Loop Pathology, and C-BARR Recovery",
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{Cross-scale 4-regime disagreement audit (\textbf{B0} vs.\ \textbf{B1b} on $N=450$), loop rate, budget exhaustion rate ($B=2048$), and \textbf{M2} token savings.}",
+        r"\caption{Cross-scale 4-regime disagreement audit (\textbf{B0} vs.\ \textbf{B1b} on $N=450$), 4-gram loop rate, budget exhaustion rate ($B=2048$), unconstrained slice macro-accuracy (\textbf{B0}, \textbf{B1b}, \textbf{M2}), and \textbf{M2} token savings vs.\ \textbf{B1b} (all rates and accuracies in \%).}",
         r"\label{tab:scale_and_pathology}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{llcccccccc}",
+        r"{\setlength{\tabcolsep}{4pt}",
+        r"\begin{tabular}{llccccccccc}",
         r"\toprule",
-        r"\textbf{Model Backbone} & \textbf{Mixer Architecture} & \textbf{\% Helped} & \textbf{\% Hurt} & \textbf{B1b Loop\%} $\downarrow$ & \textbf{B1b Exh.\%} $\downarrow$ & \textbf{M2 Loop\%} $\downarrow$ & \textbf{B1b Macro} & \textbf{M2 Macro} $\uparrow$ & \textbf{Token Sav.\%} $\uparrow$ \\",
+        r"\textbf{Model Backbone} & \textbf{Mixer Architecture} & \textbf{Helped} & \textbf{Hurt} & \textbf{B1b Loop} $\downarrow$ & \textbf{B1b Exh.} $\downarrow$ & \textbf{M2 Loop} $\downarrow$ & \textbf{B0 Macro} & \textbf{B1b Macro} & \textbf{M2 Macro} $\uparrow$ & \textbf{Tok.\ Sav.} $\uparrow$ \\",
         r"\midrule",
     ]
-    extra_mixer_labels = {
-        "Qwen/Qwen3-4B": (r"\texttt{Qwen3-4B}", "36 Full GQA (Same-Family)"),
-    }
     known_ids = {m for m, _, _ in DEFAULT_SCALE_ORDER}
     scale_rows = list(DEFAULT_SCALE_ORDER)
     for extra_m in bundles:
         if extra_m not in known_ids:
-            if extra_m in extra_mixer_labels:
-                ex_tex, ex_mix = extra_mixer_labels[extra_m]
-                scale_rows.append((extra_m, ex_tex, ex_mix))
-            else:
-                scale_rows.append((extra_m, rf"\texttt{{{_tex_escape_tt(extra_m)}}}", "Evaluated Backbone"))
+            scale_rows.append((extra_m, rf"\texttt{{{_tex_escape_tt(extra_m)}}}", "Evaluated Backbone"))
+    # Insert midrule once right before the first dense model (Qwen3-4B or SmolLM3-3B)
+    inserted_dense_rule = False
     for model_id, tex_name, mixer in scale_rows:
-        if model_id == dense_model:
+        if model_id not in bundles and model_id == "Qwen/Qwen3-4B":
+            continue
+        is_dense_row = model_id in ("Qwen/Qwen3-4B", dense_model)
+        if is_dense_row and not inserted_dense_rule:
             t2_lines.append(r"\midrule")
+            inserted_dense_rule = True
         if model_id not in bundles:
-            t2_lines.append(f"{tex_name} & {mixer} & -- & -- & -- & -- & -- & -- & -- & -- \\\\")
+            t2_lines.append(f"{tex_name} & {mixer} & -- & -- & -- & -- & -- & -- & -- & -- & -- \\\\")
             continue
         rep = bundles[model_id]["report"]
         o4 = rep["oracle_and_4regime"]
+        b0_s = rep["systems"]["B0"]
         b1b_s = rep["systems"]["B1b"]
         m2_s = rep["systems"]["M2"]
         sav = 100.0 * (1.0 - float(m2_s["mean_t_tot"]) / max(1e-6, float(b1b_s["mean_t_tot"])))
+        m2_macro_str = _fmt_pct(m2_s["macro_acc"])
+        if float(m2_s["macro_acc"]) >= float(b1b_s["macro_acc"]):
+            m2_macro_str = rf"\textbf{{{m2_macro_str}}}"
         t2_lines.append(
             f"{tex_name} & {mixer} & {_fmt_pct(o4['helped_rate'])} & {_fmt_pct(o4['hurt_rate'])} & "
             f"{_fmt_pct(b1b_s['loop_rate'])} & {_fmt_pct(b1b_s['exhaust_rate'])} & "
-            f"{_fmt_pct(m2_s['loop_rate'])} & {_fmt_pct(b1b_s['macro_acc'])} & "
-            f"{_fmt_pct(m2_s['macro_acc'])} & {sav:.1f} \\\\"
+            f"{_fmt_pct(m2_s['loop_rate'])} & {_fmt_pct(b0_s['macro_acc'])} & "
+            f"{_fmt_pct(b1b_s['macro_acc'])} & {m2_macro_str} & {sav:.1f} \\\\"
         )
-    t2_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
+    t2_lines.extend([r"\bottomrule", r"\end{tabular}}}", r"\end{table}"])
 
-    # Table 3: Section 6 Causal Diagnostic Control on E_hurt
+    # Table 3: Section 7 Causal Diagnostic Control on E_hurt
     same_fam_dense = "Qwen/Qwen3-4B"
     has_qwen3_dense = same_fam_dense in bundles and bool(
         bundles[same_fam_dense].get("full_diag") or bundles[same_fam_dense].get("strict_diag")
@@ -1150,23 +1218,27 @@ def generate_latex_table_parts(
         mc_b = (pooled_all_341.get("b2a_vs_b1b_all_fail") or {}).get("p_midp")
         pooled_footer = (
             f" Pooled (\\texttt{{{_tex_escape_tt(str(pooled_all_341.get('pool_label', 'diag')))}}}): "
-            f"A1={pa1.get('pct', 0.0):.1f}\\% ({pa1.get('k', 0)}/{pa1.get('n', 0)}), "
-            f"B2a={pb2a.get('pct', 0.0):.1f}\\% ({pb2a.get('k', 0)}/{pb2a.get('n', 0)}), "
-            + (f"$p_{{\\text{{mid}},\\text{{B2a vs A1}}}}={_fmt_p_tex(mc_p)}$, " if mc_p is not None else "")
-            + (f"$p_{{\\text{{mid}},\\text{{B2a vs B1b}}}}={_fmt_p_tex(mc_b)}$." if mc_b is not None else "")
+            f"\\textbf{{C-Strip}} $= {pa1.get('pct', 0.0):.1f}\\%$ ({pa1.get('k', 0)}/{pa1.get('n', 0)}), "
+            f"\\textbf{{C-Post}} $= {pb2a.get('pct', 0.0):.1f}\\%$ ({pb2a.get('k', 0)}/{pb2a.get('n', 0)}), "
+            + (f"$p_{{\\text{{mid}},\\text{{Post vs Strip}}}}={_fmt_p_tex(mc_p)}$, " if mc_p is not None else "")
+            + (f"$p_{{\\text{{mid}},\\text{{Post vs B1b}}}}={_fmt_p_tex(mc_b)}$." if mc_b is not None else "")
         )
+
+    def _d_cell_fmt(s: str, bold: bool) -> str:
+        return rf"\textbf{{{s}}}" if bold and s != "--" else s
 
     if has_qwen3_dense:
         t3_lines = [
-            r"% Table 3: Section 6 Causal Diagnostic Control on E_hurt",
+            r"% Table 3: Section 7 Causal Diagnostic Control on E_hurt",
             r"\begin{table}[t]",
             r"\centering",
-            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}), same-family dense GQA (\texttt{{Qwen3-4B}}), and cross-family dense GQA (\texttt{{SmolLM3-3B}}).{pooled_footer}}}",
+            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts ($E_{{\text{{hurt}}}}$) comparing Trace Stripping (\textbf{{C-Strip}}) vs.\ Post-\texttt{{</think>}} Turn-Bridge Re-Anchoring (\textbf{{C-Post}}) across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}), same-family dense GQA (\texttt{{Qwen3-4B}}), and cross-family dense GQA (\texttt{{SmolLM3-3B}}).{pooled_footer}}}",
             r"\label{tab:diagnostic_control}",
             r"\resizebox{\textwidth}{!}{%",
+            r"{\setlength{\tabcolsep}{3.2pt}",
             r"\begin{tabular}{llccccccccc}",
             r"\toprule",
-            rf"\textbf{{Intervention Condition (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3.5-4B (DeltaNet, $n={p_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3-4B (Same-Fam.\ Dense, $n={q3_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{SmolLM3-3B (Dense, $n={d_ehurt_n}$)}}}} \\",
+            rf"\textbf{{Intervention (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3.5-4B (DeltaNet, $n={p_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3-4B (Same-Fam.\ Dense, $n={q3_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{SmolLM3-3B (Dense, $n={d_ehurt_n}$)}}}} \\",
             r"\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11}",
             r" & & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} \\",
             r"\midrule",
@@ -1175,31 +1247,33 @@ def generate_latex_table_parts(
         for m_key, m_lbl, m_desc in DIAG_MODES:
             if m_key == "B1_pre_anchor":
                 t3_lines.append(r"\midrule")
+            is_hi = m_key == "B2a_post_anchor"
             t3_lines.append(
                 f"{m_lbl} & {m_desc} & "
-                f"{_d_all_kn(p_diag, m_key)} & {_d_val(p_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(p_diag, m_key, 'structural_recovery_pct')} & "
-                f"{_d_all_kn(q3_diag, m_key)} & {_d_val(q3_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(q3_diag, m_key, 'structural_recovery_pct')} & "
-                f"{_d_all_kn(d_diag, m_key)} & {_d_val(d_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(d_diag, m_key, 'structural_recovery_pct')} \\\\"
+                f"{_d_cell_fmt(_d_all_kn(p_diag, m_key), is_hi)} & {_d_cell_fmt(_d_val(p_diag, m_key, 'inhibition_recovery_pct'), is_hi)} & {_d_cell_fmt(_d_val(p_diag, m_key, 'structural_recovery_pct'), is_hi)} & "
+                f"{_d_cell_fmt(_d_all_kn(q3_diag, m_key), is_hi)} & {_d_cell_fmt(_d_val(q3_diag, m_key, 'inhibition_recovery_pct'), is_hi)} & {_d_cell_fmt(_d_val(q3_diag, m_key, 'structural_recovery_pct'), is_hi)} & "
+                f"{_d_cell_fmt(_d_all_kn(d_diag, m_key), is_hi)} & {_d_cell_fmt(_d_val(d_diag, m_key, 'inhibition_recovery_pct'), is_hi)} & {_d_cell_fmt(_d_val(d_diag, m_key, 'structural_recovery_pct'), is_hi)} \\\\"
             )
         t3_lines.extend([
             r"\midrule",
-            rf"\textit{{Derived Recency-Decay Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_recency')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(q3_diag, 'rho_recency')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_recency')}}} \\",
-            rf"\textit{{Residual Semantic Interference ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_interference')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(q3_diag, 'rho_interference')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_interference')}}} \\",
+            rf"\textit{{Derived Recency-Decay Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(p_diag, 'rho_recency')}}}}} & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(q3_diag, 'rho_recency')}}}}} & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(d_diag, 'rho_recency')}}}}} \\",
+            rf"\textit{{Residual Semantic Interference ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(p_diag, 'rho_interference')}}}}} & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(q3_diag, 'rho_interference')}}}}} & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(d_diag, 'rho_interference')}}}}} \\",
             r"\bottomrule",
-            r"\end{tabular}}",
+            r"\end{tabular}}}",
             r"\end{table}",
         ])
     else:
         t3_lines = [
-            r"% Table 3: Section 6 Causal Diagnostic Control on E_hurt",
+            r"% Table 3: Section 7 Causal Diagnostic Control on E_hurt",
             r"\begin{table}[t]",
             r"\centering",
-            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts comparing Trace Stripping vs.\ Post-Think Constraint Re-Anchoring.{pooled_footer}}}",
+            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts ($E_{{\text{{hurt}}}}$) comparing Trace Stripping (\textbf{{C-Strip}}) vs.\ Post-\texttt{{</think>}} Turn-Bridge Re-Anchoring (\textbf{{C-Post}}).{pooled_footer}}}",
             r"\label{tab:diagnostic_control}",
             r"\resizebox{\textwidth}{!}{%",
+            r"{\setlength{\tabcolsep}{3.5pt}",
             r"\begin{tabular}{llcccccc}",
             r"\toprule",
-            rf"\textbf{{Intervention Condition (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3.5-4B (DeltaNet, $n={p_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{SmolLM3-3B (Dense, $n={d_ehurt_n}$)}}}} \\",
+            rf"\textbf{{Intervention (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{3}}{{c}}{{\textbf{{Qwen3.5-4B (DeltaNet, $n={p_ehurt_n}$)}}}} & \multicolumn{{3}}{{c}}{{\textbf{{SmolLM3-3B (Dense, $n={d_ehurt_n}$)}}}} \\",
             r"\cmidrule(lr){3-5} \cmidrule(lr){6-8}",
             r" & & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} & \textbf{All ($k/n$)} & \textbf{Inhib.} & \textbf{Struct.} \\",
             r"\midrule",
@@ -1208,31 +1282,33 @@ def generate_latex_table_parts(
         for m_key, m_lbl, m_desc in DIAG_MODES:
             if m_key == "B1_pre_anchor":
                 t3_lines.append(r"\midrule")
+            is_hi = m_key == "B2a_post_anchor"
             t3_lines.append(
                 f"{m_lbl} & {m_desc} & "
-                f"{_d_all_kn(p_diag, m_key)} & {_d_val(p_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(p_diag, m_key, 'structural_recovery_pct')} & "
-                f"{_d_all_kn(d_diag, m_key)} & {_d_val(d_diag, m_key, 'inhibition_recovery_pct')} & {_d_val(d_diag, m_key, 'structural_recovery_pct')} \\\\"
+                f"{_d_cell_fmt(_d_all_kn(p_diag, m_key), is_hi)} & {_d_cell_fmt(_d_val(p_diag, m_key, 'inhibition_recovery_pct'), is_hi)} & {_d_cell_fmt(_d_val(p_diag, m_key, 'structural_recovery_pct'), is_hi)} & "
+                f"{_d_cell_fmt(_d_all_kn(d_diag, m_key), is_hi)} & {_d_cell_fmt(_d_val(d_diag, m_key, 'inhibition_recovery_pct'), is_hi)} & {_d_cell_fmt(_d_val(d_diag, m_key, 'structural_recovery_pct'), is_hi)} \\\\"
             )
         t3_lines.extend([
             r"\midrule",
-            rf"\textit{{Derived Recency-Decay Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_recency')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_recency')}}} \\",
-            rf"\textit{{Residual Semantic Interference ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{{_rho_val(p_diag, 'rho_interference')}}} & \multicolumn{{3}}{{c}}{{{_rho_val(d_diag, 'rho_interference')}}} \\",
+            rf"\textit{{Derived Recency-Decay Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(p_diag, 'rho_recency')}}}}} & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(d_diag, 'rho_recency')}}}}} \\",
+            rf"\textit{{Residual Semantic Interference ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(p_diag, 'rho_interference')}}}}} & \multicolumn{{3}}{{c}}{{\textbf{{{_rho_val(d_diag, 'rho_interference')}}}}} \\",
             r"\bottomrule",
-            r"\end{tabular}}",
+            r"\end{tabular}}}",
             r"\end{table}",
         ])
 
-    # Table 4: Probe-Horizon Ablation (K=1..32) + Optional W7 Extensions (DeltaNet Blend & Prefill MLP)
+    # Table 4 (Appendix B): Probe-Horizon Ablation (K=1..32) + Extended Mechanistic & External Ablations
+    canon_bundles = _canonical_models(bundles.keys())
     t4_lines = [
         rf"% Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions ({t1_key})",
-        r"\begin{table}[t]",
+        r"\begin{table}[t!]",
         r"\centering",
-        rf"\caption{{Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and extended mechanistic/robustness ablations across backbones: DeltaNet recurrent+conv state blending, dense \texttt{{<think>}} KV eviction, prefill MLP probing under \texttt{{IFEval++}} paraphrase shift, Stage-2 completion bridge replays, $T=0.6$ stochastic runs, \textbf{{M2-ZeroTok}}, \textbf{{M2-Adapt}}, and \texttt{{MATH-500}}.}}",
+        rf"\caption{{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{{\text{{hurt}}}}$ (with $\alpha=0.00$ isolating clean \texttt{{</think>}} closure on DeltaNet Blend), \texttt{{IFEval++}}-style paraphrase F1, Stage-2 \texttt{{solve\_first}} bridge replays, \texttt{{Qwen3-4B}} published external baselines (complementary to Table~\ref{{tab:main_results}}), and full \textbf{{M2-ZeroTok}} / \textbf{{M2-Adapt}} auxiliary metrics (where $\text{{OAA}}_{{512}}$ reflects $T_{{\text{{delib}}}} = T_{{\text{{probe}}}} + T_{{\text{{think}}}} \le 544$ on symbolic escalations).}}",
         r"\label{tab:extensions_w7}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{llcccc}",
         r"\toprule",
-        r"\textbf{Routing / Probe Variant} & \textbf{Configuration} & \textbf{MacroAcc (\%)} $\uparrow$ & $\textbf{OAA}_{250}$ (\%) $\uparrow$ & ${U}_{0.05}$ (\%) $\uparrow$ & ${\overline{T}}_{\text{tot}}$ $\downarrow$ \\",
+        r"\textbf{Routing / Probe Variant} & \textbf{Configuration} & \textbf{MacroAcc (\%)} $\uparrow$ & $\mathbf{OAA}_{250}$ (\%) $\uparrow$ & $\mathbf{U}_{0.05}$ (\%) $\uparrow$ & $\overline{\mathbf{T}}_{\text{tot}}$ $\downarrow$ \\",
         r"\midrule",
     ]
     ph_map = (stats_models or {}).get(t1_key, {}).get("probe_horizon_ablation", {})
@@ -1250,7 +1326,7 @@ def generate_latex_table_parts(
     else:
         t4_lines.append(r"Gate-2 Probe Horizon Sweep & $K \in \{1,4,8,16,32\}$ & -- & -- & -- & -- \\")
 
-    mlp_models = [m for m in bundles if isinstance(bundles[m].get("prefill_mlp"), dict)]
+    mlp_models = [m for m in canon_bundles if isinstance(bundles[m].get("prefill_mlp"), dict)]
     for m_id in mlp_models:
         mlp = bundles[m_id]["prefill_mlp"]
         et = mlp.get("eval_table", {})
@@ -1263,46 +1339,54 @@ def generate_latex_table_parts(
             )
 
     blend_models = [
-        m for m in bundles
+        m for m in canon_bundles
         if isinstance(bundles[m].get("ext_deltanet_blend"), dict)
         and ("alphas" in bundles[m]["ext_deltanet_blend"] or "sweep" in bundles[m]["ext_deltanet_blend"])
     ]
     blend_conv_kv_models = [
-        m for m in bundles
+        m for m in canon_bundles
         if isinstance(bundles[m].get("ext_deltanet_blend_conv_kv"), dict)
         and ("alphas" in bundles[m]["ext_deltanet_blend_conv_kv"] or "sweep" in bundles[m]["ext_deltanet_blend_conv_kv"])
     ]
     blend_evict_kv_models = [
-        m for m in bundles
+        m for m in canon_bundles
         if isinstance(bundles[m].get("ext_deltanet_blend_evict_kv"), dict)
         and ("alphas" in bundles[m]["ext_deltanet_blend_evict_kv"] or "sweep" in bundles[m]["ext_deltanet_blend_evict_kv"])
     ]
     m2v2_models = [
-        m for m in bundles
+        m for m in canon_bundles
         if isinstance(bundles[m].get("m2v2_comparison"), dict)
         and isinstance(bundles[m]["m2v2_comparison"].get("systems"), dict)
     ]
     has_para = any(
         isinstance((bundles[m].get("prefill_mlp") or {}).get("ifevalpp_paraphrase_stress"), dict)
-        for m in bundles
+        for m in canon_bundles
     )
-    has_ext_extra = any(
-        isinstance(bundles[m].get(ek), dict)
-        for m in bundles
-        for ek in ("ext_m2_state_adaptive", "ext_math500_eval", "ext_external_baselines")
-    )
+    eb_models = [
+        m for m in canon_bundles
+        if isinstance(bundles[m].get("ext_external_baselines"), dict)
+        and isinstance(bundles[m]["ext_external_baselines"].get("systems"), dict)
+    ]
+    sa_models = [
+        m for m in canon_bundles
+        if isinstance(bundles[m].get("ext_m2_state_adaptive"), dict)
+        and isinstance(bundles[m]["ext_m2_state_adaptive"].get("systems"), dict)
+    ]
+    has_multiseed_r6 = any(int(s.get("n_seeds", 1)) >= 2 for s in (r6_summary or []))
+    emit_r6_in_t4 = bool(r6_sampled) and not has_multiseed_r6
     if (
         blend_models
         or blend_conv_kv_models
         or blend_evict_kv_models
         or m2v2_models
         or has_para
-        or has_ext_extra
-        or (r6_sampled or [])
+        or eb_models
+        or sa_models
+        or emit_r6_in_t4
     ):
         t4_lines.extend([
             r"\midrule",
-            r"\textbf{Mechanistic / Robustness Test} & \textbf{Condition} & \textbf{Overall / Prec F1} & \textbf{Inhib.\ / Plan F1} & \textbf{Struct.\ / Scope} & \textbf{$N$} \\",
+            r"\textbf{Mechanistic / Robustness Test} & \textbf{Condition} & \textbf{Overall / Prec F1} & \textbf{Inhib.\ / Plan F1} & \textbf{Struct.\ / Scope} & $\mathbf{N}$ \\",
             r"\midrule",
         ])
         for label_pref, b_key in (
@@ -1310,7 +1394,7 @@ def generate_latex_table_parts(
             ("DeltaNet Conv+KV", "ext_deltanet_blend_conv_kv"),
             ("Dense KV Evict", "ext_deltanet_blend_evict_kv"),
         ):
-            for m_id in bundles:
+            for m_id in canon_bundles:
                 bl = bundles[m_id].get(b_key)
                 if not isinstance(bl, dict):
                     continue
@@ -1318,8 +1402,13 @@ def generate_latex_table_parts(
                 if "alphas" in bl:
                     for a_k in sorted(bl["alphas"], key=lambda x: float(x)):
                         ad = bl["alphas"][a_k]
+                        cond_str = (
+                            r"KV evict (all 36L)"
+                            if b_key == "ext_deltanet_blend_evict_kv"
+                            else f"$\\alpha = {float(ad['alpha']):.2f}$"
+                        )
                         t4_lines.append(
-                            f"{label_pref} (\\texttt{{{m_short}}}) & $\\alpha = {float(ad['alpha']):.2f}$ & "
+                            f"{label_pref} (\\texttt{{{m_short}}}) & {cond_str} & "
                             f"{float(ad['overall_recovery_pct']):.1f} & "
                             f"{float(ad['inhibition_recovery_pct']):.1f} & "
                             f"{float(ad['structural_recovery_pct']):.1f} & "
@@ -1330,6 +1419,9 @@ def generate_latex_table_parts(
                         f"{label_pref} (\\texttt{{{m_short}}}) & mock sweep ({len(bl['sweep'])} $\\alpha$) & "
                         f"-- & -- & conv={bool(bl.get('blend_conv_state'))}, kv={bool(bl.get('evict_think_kv'))} & -- \\\\"
                     )
+        if has_para or m2v2_models:
+            t4_lines.append(r"\midrule")
+        emitted_regex_para = False
         for m_id in mlp_models:
             mlp = bundles[m_id]["prefill_mlp"]
             sem = mlp.get("gate1_semantic_probe") or {}
@@ -1340,12 +1432,14 @@ def generate_latex_table_parts(
                 m_orig = sem.get("mlp_orig", {})
                 m_para = para.get("mlp_para", {})
                 m_short = _tex_escape_tt(m_id.split("/")[-1])
-                t4_lines.append(
-                    f"Gate-1 Regex Screen (\\texttt{{{m_short}}}) & Orig.\\ $\\to$ \\texttt{{IFEval++}} & "
-                    f"{float(r_orig.get('prec', {}).get('f1', 0.0)):.1f} $\\to$ {float(r_para.get('prec', {}).get('f1', 0.0)):.1f} & "
-                    f"{float(r_orig.get('plan', {}).get('f1', 0.0)):.1f} $\\to$ {float(r_para.get('plan', {}).get('f1', 0.0)):.1f} & "
-                    f"Lexical Rules & {len(bundles[m_id].get('items') or []) or 450} \\\\"
-                )
+                if not emitted_regex_para:
+                    t4_lines.append(
+                        f"Gate-1 Regex Screen (Model-Agnostic) & Orig.\\ $\\to$ \\texttt{{IFEval++}} & "
+                        f"{float(r_orig.get('prec', {}).get('f1', 0.0)):.1f} $\\to$ {float(r_para.get('prec', {}).get('f1', 0.0)):.1f} & "
+                        f"{float(r_orig.get('plan', {}).get('f1', 0.0)):.1f} $\\to$ {float(r_para.get('plan', {}).get('f1', 0.0)):.1f} & "
+                        f"Lexical Rules & {len(bundles[m_id].get('items') or []) or 450} \\\\"
+                    )
+                    emitted_regex_para = True
                 if m_orig and m_para:
                     t4_lines.append(
                         f"Prefill MLP Probe (\\texttt{{{m_short}}}) & Orig.\\ $\\to$ \\texttt{{IFEval++}} & "
@@ -1363,97 +1457,94 @@ def generate_latex_table_parts(
             t4_lines.append(
                 f"Stage-2 Bridge (\\texttt{{{m_short}}}) & Classic $\\to$ \\texttt{{solve\\_first}} & "
                 f"{_fmt_pct(c_s.get('macro_acc', 0.0))} $\\to$ {_fmt_pct(s_s.get('macro_acc', 0.0))} & "
-                f"OAA {_fmt_pct(c_s.get('oaa_250', 0.0))} $\\to$ {_fmt_pct(s_s.get('oaa_250', 0.0))} & "
+                f"$\\text{{OAA}}_{{250}}$ {_fmt_pct(c_s.get('oaa_250', 0.0))} $\\to$ {_fmt_pct(s_s.get('oaa_250', 0.0))} & "
                 f"$p={_fmt_p_tex(float(p_mcn))}$ ({int(comp.get('stage2_items_replayed', 0))} rep.) & "
                 f"{int(comp.get('n_eval', 450))} \\\\"
             )
-        for r6 in r6_sampled or []:
-            m_short = _tex_escape_tt(str(r6["model"]).split("/")[-1])
-            n_eval_r6 = int(r6.get("n_eval") or 450)
-            seed_r6 = int(r6.get("seed", 42))
-            t4_lines.append(
-                f"Sampled M2 (\\texttt{{{m_short}}}) & $T={float(r6['temperature']):g}, p={float(r6['top_p']):g}, \\text{{pp}}={float(r6['presence_penalty']):g}, s={seed_r6}$ & "
-                f"Macro {_fmt_pct(r6['sampled_m2_macro'])} & OAA {_fmt_pct(r6['sampled_m2_oaa250'])} & "
-                f"Tok {float(r6['sampled_m2_tok']):.0f} (vs B1b {_fmt_pct(r6['sampled_b1b_macro'])}) & {n_eval_r6} \\\\"
-            )
-        for m_id, bnd in bundles.items():
-            sa = bnd.get("ext_m2_state_adaptive")
-            if isinstance(sa, dict) and isinstance(sa.get("systems"), dict):
+        if emit_r6_in_t4:
+            t4_lines.append(r"\midrule")
+            for r6 in r6_sampled or []:
+                m_short = _tex_escape_tt(str(r6["model"]).split("/")[-1])
+                n_eval_r6 = int(r6.get("n_eval") or 450)
+                seed_r6 = int(r6.get("seed", 42))
+                t4_lines.append(
+                    f"R6 Sampled M2 (\\texttt{{{m_short}}}) & $T={float(r6['temperature']):g}, p={float(r6['top_p']):g}, \\text{{pen.}}={float(r6['presence_penalty']):g}, s={seed_r6}$ & "
+                    f"Macro {_fmt_pct(r6['sampled_m2_macro'])} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(r6['sampled_m2_oaa250'])} & "
+                    f"Tok {float(r6['sampled_m2_tok']):.0f} (vs.\\ B1b {_fmt_pct(r6['sampled_b1b_macro'])}) & {n_eval_r6} \\\\"
+                )
+        # Emit non-primary external baselines (always keep if only 1 external-baseline model exists)
+        eb_to_emit = [m for m in eb_models if m != t1_key] if len(eb_models) > 1 else eb_models
+        if eb_to_emit:
+            t4_lines.append(r"\midrule")
+            for m_id in eb_to_emit:
+                eb = bundles[m_id]["ext_external_baselines"]
+                m_short = _tex_escape_tt(m_id.split("/")[-1])
+                esy = eb["systems"]
+                ecmp = eb.get("comparisons") or {}
+                for bk, blbl in (
+                    ("S1_B250", r"\texttt{s1} Budget Force ($B=250$)"),
+                    ("PromptRep_B0", r"Prompt Rep.\ ($B=0$)"),
+                    ("PromptRep_B250", r"Prompt Rep.\ ($B=250$)"),
+                ):
+                    if bk in esy:
+                        br = esy[bk]
+                        mc_b = ecmp.get(f"M2_vs_{bk}", {})
+                        t4_lines.append(
+                            f"{blbl} (\\texttt{{{m_short}}}) & Published Baseline & "
+                            f"Macro {_fmt_pct(br.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(br.get('oaa_250', 0.0))} & "
+                            f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta\\mathbf{{M2}}$ ${float(mc_b.get('delta_macro_pp', 0.0)):+.1f}$\\,pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$) & {int(eb.get('n_eval', 450))} \\\\"
+                        )
+        if sa_models:
+            t4_lines.append(r"\midrule")
+            for m_id in sa_models:
+                sa = bundles[m_id]["ext_m2_state_adaptive"]
                 m_short = _tex_escape_tt(m_id.split("/")[-1])
                 zt = sa["systems"].get("M2_ZeroTok", {})
                 ad = sa["systems"].get("M2_Adapt", {})
                 mc_ad = (sa.get("comparisons") or {}).get("M2_Adapt_vs_B1b", {})
                 t4_lines.append(
                     f"M2-ZeroTok State (\\texttt{{{m_short}}}) & Zero-Token ($T_{{\\text{{inj}}}}=0$) & "
-                    f"Macro {_fmt_pct(zt.get('macro_acc', 0.0))} & OAA {_fmt_pct(zt.get('oaa_250', 0.0))} & "
+                    f"Macro {_fmt_pct(zt.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(zt.get('oaa_250', 0.0))} & "
                     f"Tok {float(zt.get('mean_t_tot', 0.0)):.0f} & {int(sa.get('n_eval', 450))} \\\\"
                 )
                 t4_lines.append(
-                    f"M2-Adapt Multi-Cap (\\texttt{{{m_short}}}) & $B \\in \\{{0..512\\}}$ (dev-cal) & "
-                    f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))} & OAA$_{{512}}$ {_fmt_pct(ad.get('oaa_512', 0.0))} & "
+                    f"M2-Adapt Multi-Cap (\\texttt{{{m_short}}}) & $B_{{\\text{{think}}}} \\in \\{{0,\\dots,512\\}}$ (dev-cal.) & "
+                    f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{512}}$ {_fmt_pct(ad.get('oaa_512', 0.0))} & "
                     f"Tok {float(ad.get('mean_t_tot', 0.0)):.0f} ($p={_fmt_p_tex(float(mc_ad.get('p_exact', 1.0)))}$) & {int(sa.get('n_eval', 450))} \\\\"
                 )
-            m5 = bnd.get("ext_math500_eval")
-            if isinstance(m5, dict) and isinstance(m5.get("systems"), dict):
-                m_short = _tex_escape_tt(m_id.split("/")[-1])
-                msy = m5["systems"]
-                b0m, b1m, adm = msy.get("B0", {}), msy.get("B1b", {}), msy.get("M2_Adapt", {})
-                t4_lines.append(
-                    f"MATH-500 L1--L5 (\\texttt{{{m_short}}}) & B0 / B1b $\\to$ M2-Adapt & "
-                    f"{float(b0m.get('acc_pct', 0.0)):.1f} / {float(b1m.get('acc_pct', 0.0)):.1f} $\\to$ {float(adm.get('acc_pct', 0.0)):.1f} & "
-                    f"L4--5: {float(adm.get('hard_l4_l5_pct', 0.0)):.1f} & "
-                    f"Tok {float(adm.get('mean_t_tot', 0.0)):.0f} (vs {float(b1m.get('mean_t_tot', 0.0)):.0f}) & {int(m5.get('n_problems', 200))} \\\\"
-                )
-            eb = bnd.get("ext_external_baselines")
-            if isinstance(eb, dict) and isinstance(eb.get("systems"), dict):
-                m_short = _tex_escape_tt(m_id.split("/")[-1])
-                esy = eb["systems"]
-                ecmp = eb.get("comparisons") or {}
-                for bk, blbl in (
-                    ("S1_B250", "s1 Budget Force ($B=250$)"),
-                    ("PromptRep_B0", "Prompt Rep. ($B=0$)"),
-                    ("PromptRep_B250", "Prompt Rep. ($B=250$)"),
-                ):
-                    if bk in esy:
-                        br = esy[bk]
-                        mc_b = ecmp.get(f"M2_vs_{bk}", {})
-                        t4_lines.append(
-                            f"Ext.\\ {blbl} (\\texttt{{{m_short}}}) & Published Baseline & "
-                            f"Macro {_fmt_pct(br.get('macro_acc', 0.0))} & OAA {_fmt_pct(br.get('oaa_250', 0.0))} & "
-                            f"Tok {float(br.get('mean_t_tot', 0.0)):.0f} ($\\Delta$M2 ${float(mc_b.get('delta_macro_pp', 0.0)):+.1f}$ pp, $p={_fmt_p_tex(float(mc_b.get('p_exact', 1.0)))}$) & {int(eb.get('n_eval', 450))} \\\\"
-                        )
 
     t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
 
     # Table 5 (Appendix B): OOD IFBench_test, 3-Seed Sampled Validation (T=0.6), and L2 C Sensitivity
     ood_map = ifbench_ood or {
         m: bundles[m]["ext_ifbench_ood"]
-        for m in bundles
+        for m in canon_bundles
         if isinstance(bundles[m].get("ext_ifbench_ood"), dict)
     }
     l2_models = [
-        m for m in bundles
+        m for m in canon_bundles
         if (stats_models or {}).get(m, {}).get("l2_regularization_sensitivity")
     ]
     t5_caption = (
-        r"\caption{Appendix B Robustness Checks: (A) Zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen constraints); (B) 3-seed sampled validation ($T=0.6, p=0.95, \text{pp}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (prod)}, 0.5, 1.0\}$.}"
+        r"\caption{Robustness checks: (A) zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen rules); (B) $k$-seed stochastic anti-repetition validation ($T=0.6, p=0.95, \text{pen.}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (default)}, 0.5, 1.0\}$ across all six backbones.}"
         if (r6_summary or r6_sampled)
-        else rf"\caption{{Appendix B Robustness Checks: (A) Zero-refit OOD generalization on \texttt{{allenai/IFBench\_test}} ($N=300$ prompts, 58 unseen constraints); (B) Gate-2 L2 inverse regularization sensitivity $C \in \{{0.1, 0.25\text{{ (prod)}}, 0.5, 1.0\}}$ across all {len(l2_models)} backbones.}}"
+        else rf"\caption{{Robustness checks: (A) zero-refit OOD generalization on \texttt{{allenai/IFBench\_test}} ($N=300$ prompts, 58 unseen rules); (B) Gate-2 L2 inverse regularization sensitivity $C \in \{{0.1, 0.25\text{{ (default)}}, 0.5, 1.0\}}$ across all {len(l2_models)} backbones.}}"
     )
     t5_lines = [
         r"% Table 5 (Appendix B): OOD IFBench_test, Optional Sampled Regime, and L2 C Sensitivity",
-        r"\begin{table}[t]",
+        r"\begin{table}[t!]",
         r"\centering",
         t5_caption,
         r"\label{tab:appendix_b_robustness}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{llcccc}",
         r"\toprule",
-        r"\textbf{Robustness Suite} & \textbf{Backbone / Variant} & \textbf{Primary Acc.\ / Macro} & \textbf{Instr.\ / OAA$_{250}$} & \textbf{$U_{0.05}$ / Mean Tok} & \textbf{Stat.\ / Delta} \\",
+        r"\textbf{Robustness Suite} & \textbf{Backbone / Variant} & \textbf{Primary Acc.\ / Macro} & \textbf{Instr.\ / $\mathbf{OAA}_{250}$} & $\mathbf{U}_{0.05}$ \textbf{/ Mean Tok} & \textbf{Stat.\ / Delta} \\",
         r"\midrule",
     ]
     if ood_map:
-        for m_id, ood in ood_map.items():
+        for m_id in _canonical_models(ood_map.keys()):
+            ood = ood_map[m_id]
             m_short = _tex_escape_tt(str(m_id).split("/")[-1])
             syss = ood.get("systems", {})
             mc_b1b = ood.get("mcnemar", {}).get("M2_vs_B1b", {})
@@ -1462,28 +1553,35 @@ def generate_latex_table_parts(
                 if not isinstance(vs, dict) or not vs.get("n"):
                     continue
                 stat_col = (
-                    f"$p_{{\\text{{exact}}}}={_fmt_p_tex(float(mc_b1b.get('p_exact', 1.0)))}$ (vs B1b)"
+                    f"$p_{{\\text{{exact}}}}={_fmt_p_tex(float(mc_b1b.get('p_exact', 1.0)))}$ (vs.\\ B1b)"
                     if v_k == "M2" and mc_b1b
                     else f"$N={int(vs.get('n', 0))}$"
                 )
+                # Compute exact unrounded U_0.05 (%) from pass count & mean tokens to avoid double-rounding drift
+                n_ifb = int(vs.get("n", 0))
+                if n_ifb > 0 and "prompt_pass" in vs and "mean_t_tot" in vs:
+                    u_pct = 100.0 * (float(vs["prompt_pass"]) / n_ifb - 0.05 * float(vs["mean_t_tot"]) / 250.0)
+                else:
+                    u_pct = float(vs.get("u_005_pct", 0.0))
                 t5_lines.append(
                     f"A: IFBench OOD (\\texttt{{{m_short}}}) & \\textbf{{{v_k}}} & "
-                    f"{float(vs.get('prompt_strict_pct', 0.0)):.1f}\\% ({int(vs.get('prompt_pass', 0))}/{int(vs.get('n', 0))}) & "
+                    f"{float(vs.get('prompt_strict_pct', 0.0)):.1f}\\% ({int(vs.get('prompt_pass', 0))}/{n_ifb}) & "
                     f"{float(vs.get('inst_strict_pct', 0.0)):.1f}\\% / {float(vs.get('oaa_250_pct', 0.0)):.1f}\\% & "
-                    f"{_fmt_signed_pct_tex(float(vs.get('u_005_pct', 0.0)))} / {float(vs.get('mean_t_tot', 0.0)):.0f} & {stat_col} \\\\"
+                    f"{_fmt_signed_pct_tex(u_pct)} / {float(vs.get('mean_t_tot', 0.0)):.0f} & {stat_col} \\\\"
                 )
 
     if r6_summary:
         t5_lines.append(r"\midrule")
-        for rs in r6_summary:
+        r6_rank = {m: i for i, m in enumerate(CANONICAL_MODEL_ORDER)}
+        for rs in sorted(r6_summary, key=lambda x: (r6_rank.get(str(x["model"]), len(r6_rank)), str(x["model"]))):
             m_short = _tex_escape_tt(str(rs["model"]).split("/")[-1])
             seeds_str = ",".join(str(s) for s in rs["seeds"])
             t5_lines.append(
-                f"B: Sampled ($k={rs['n_seeds']}$: {seeds_str}) & \\texttt{{{m_short}}} ($T={rs['temperature']:g}, \\text{{pp}}={rs['presence_penalty']:g}$) & "
+                f"B: Sampled ($k={rs['n_seeds']}$: {seeds_str}) & \\texttt{{{m_short}}} ($T={rs['temperature']:g}, \\text{{pen.}}={rs['presence_penalty']:g}$) & "
                 f"M2 ${100*rs['m2_macro_mean']:.1f} \\pm {100*rs['m2_macro_std']:.1f}$\\% & "
-                f"OAA ${100*rs['m2_oaa250_mean']:.1f} \\pm {100*rs['m2_oaa250_std']:.1f}$\\% & "
-                f"${100*rs['m2_u005_mean']:.1f}$ / ${rs['m2_tok_mean']:.0f} \\pm {rs['m2_tok_std']:.0f}$ & "
-                f"$\\Delta$B1b ${rs['delta_m2_minus_b1b_pp']:+.1f}$ pp ({rs['delta_tok_savings_pct']:.1f}\\% saved) \\\\"
+                f"$\\text{{OAA}}_{{250}}$ ${100*rs['m2_oaa250_mean']:.1f} \\pm {100*rs['m2_oaa250_std']:.1f}$\\% & "
+                f"${100*rs['m2_u005_mean']:.1f}$\\% / ${rs['m2_tok_mean']:.0f} \\pm {rs['m2_tok_std']:.0f}$ & "
+                f"$\\Delta$B1b ${rs['delta_m2_minus_b1b_pp']:+.1f}$\\,pp ({rs['delta_tok_savings_pct']:.1f}\\% saved) \\\\"
             )
             if "m2_adapt_macro_mean" in rs:
                 t5_lines.append(
@@ -1491,7 +1589,7 @@ def generate_latex_table_parts(
                     f"M2-Adapt ${100*rs['m2_adapt_macro_mean']:.1f} \\pm {100*rs['m2_adapt_macro_std']:.1f}$\\% & "
                     f"B0 ${100*rs['b0_macro_mean']:.1f}$\\% / B1b ${100*rs['b1b_macro_mean']:.1f}$\\% & "
                     f"Tok ${rs['m2_adapt_tok_mean']:.0f} \\pm {rs['m2_adapt_tok_std']:.0f}$ & "
-                    f"$\\Delta$B1b ${rs['delta_m2_adapt_minus_b1b_pp']:+.1f}$ pp \\\\"
+                    f"$\\Delta$B1b ${rs['delta_m2_adapt_minus_b1b_pp']:+.1f}$\\,pp \\\\"
                 )
     elif r6_sampled:
         t5_lines.append(r"\midrule")
@@ -1499,7 +1597,7 @@ def generate_latex_table_parts(
             m_short = _tex_escape_tt(str(r6["model"]).split("/")[-1])
             t5_lines.append(
                 f"B: Sampled (seed {int(r6.get('seed', 42))}) & \\texttt{{{m_short}}} ($T={float(r6['temperature']):g}$) & "
-                f"M2 {_fmt_pct(r6['sampled_m2_macro'])}\\% & OAA {_fmt_pct(r6['sampled_m2_oaa250'])}\\% & "
+                f"M2 {_fmt_pct(r6['sampled_m2_macro'])}\\% & $\\text{{OAA}}_{{250}}$ {_fmt_pct(r6['sampled_m2_oaa250'])}\\% & "
                 f"Tok {float(r6['sampled_m2_tok']):.0f} & B1b {_fmt_pct(r6['sampled_b1b_macro'])}\\% \\\\"
             )
 
@@ -1510,9 +1608,11 @@ def generate_latex_table_parts(
         for m_id in l2_models:
             m_short = _tex_escape_tt(str(m_id).split("/")[-1])
             for crow in (stats_models or {})[m_id]["l2_regularization_sensitivity"]:
-                tag = " (prod)" if crow.get("is_prod_effective_c") else ""
+                tag = " (default)" if crow.get("is_prod_effective_c") else ""
+                c_val = float(crow["reg_c"])
+                c_str = f"{c_val:.1f}" if abs(c_val * 10 - round(c_val * 10)) < 1e-6 else f"{c_val:g}"
                 t5_lines.append(
-                    f"{l2_prefix}: Gate-2 L2 (\\texttt{{{m_short}}}) & $C={float(crow['reg_c']):g}${tag} & "
+                    f"{l2_prefix}: Gate-2 L2 (\\texttt{{{m_short}}}) & $C={c_str}${tag} & "
                     f"{_fmt_pct(crow['eval_m2_macro'])}\\% & {_fmt_pct(crow['eval_m2_oaa250'])}\\% & "
                     f"{_fmt_pct(crow['eval_m2_u005'])}\\% / {float(crow['eval_m2_tok']):.0f} & "
                     f"$\\tau^*={float(crow['tau_prob']):.3f}$, $\\|w\\|_2={float(crow['coef_l2_norm']):.2f}$ \\\\"
@@ -1565,9 +1665,9 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     """Generates Figure 0: Vector schematic of the 3-stage C-BARR inference & state-bridging pipeline."""
     from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-    fig, ax = plt.subplots(figsize=(11.8, 2.95))
-    ax.set_xlim(0.0, 11.8)
-    ax.set_ylim(0.0, 3.05)
+    fig, ax = plt.subplots(figsize=(12.2, 3.25))
+    ax.set_xlim(0.0, 12.25)
+    ax.set_ylim(0.0, 3.35)
     ax.axis("off")
 
     def _box(x: float, y: float, w: float, h: float, title: str, body: str, fc: str, ec: str) -> None:
@@ -1584,7 +1684,7 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
         ax.add_patch(patch)
         ax.text(
             x + w / 2,
-            y + h - 0.16,
+            y + h - 0.14,
             title,
             ha="center",
             va="top",
@@ -1599,7 +1699,7 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
             body,
             ha="center",
             va="center",
-            fontsize=7.4,
+            fontsize=7.35,
             color="#222222",
             zorder=3,
         )
@@ -1618,7 +1718,7 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
             (x0, y0),
             (x1, y1),
             arrowstyle="-|>,head_length=5.5,head_width=3.5",
-            linewidth=1.3,
+            linewidth=1.35,
             color=col,
             zorder=4,
         )
@@ -1635,20 +1735,20 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
                 fontsize=7.1,
                 color=col,
                 fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.13", fc="white", ec="none", alpha=0.92),
+                bbox=dict(boxstyle="round,pad=0.13", fc="white", ec="none", alpha=0.94),
                 zorder=5,
             )
 
     # Column 1: User Prompt
-    _box(0.08, 1.00, 1.38, 1.02, "User Prompt $x$", "Frozen weights\n$\\mathcal{M}_\\theta$ (no FT)", "#F4F6F8", "#4A5568")
-    _arrow(1.52, 1.51, 1.92, 1.51)
+    _box(0.08, 1.06, 1.38, 1.04, "User Prompt $x$", "Frozen weights\n$\\mathcal{M}_\\theta$ (no FT)", "#F4F6F8", "#4A5568")
+    _arrow(1.52, 1.58, 1.92, 1.58)
 
     # Column 2: Gate 1
     _box(
         1.98,
-        0.88,
+        0.94,
         2.22,
-        1.26,
+        1.28,
         "Gate 1: Lexical Screen",
         "25 numeral-masked rules\n$\\phi_{\\mathrm{plan}}, \\phi_{\\mathrm{prec}}, \\phi_{\\mathrm{sym}}$\nConflict clause $c_{\\mathrm{anc}}(x)$",
         "#EBF8FF",
@@ -1656,10 +1756,10 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     )
 
     # Branch A (Top): Pure precision -> Direct Non-Thinking
-    _arrow(4.26, 1.82, 5.22, 2.38, "Pure $\\phi_{\\mathrm{prec}}$", OKABE_ITO["green"], lx=4.72, ly=2.24)
+    _arrow(4.26, 1.90, 5.22, 2.66, "Pure $\\phi_{\\mathrm{prec}}$", OKABE_ITO["green"], lx=4.68, ly=2.48)
     _box(
         5.28,
-        2.06,
+        2.36,
         2.68,
         0.82,
         "Direct Non-Thinking ($B=0$)",
@@ -1669,10 +1769,10 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     )
 
     # Branch B (Middle): Planning hit -> straight to Method M2
-    _arrow(4.26, 1.51, 8.88, 1.51, "$\\phi_{\\mathrm{plan}}=1$ (planning tier)", OKABE_ITO["purple"], lx=6.62, ly=1.67)
+    _arrow(4.26, 1.58, 8.88, 1.58, "$\\phi_{\\mathrm{plan}}=1$ (planning tier)", OKABE_ITO["purple"], lx=6.62, ly=1.74)
 
     # Branch C (Bottom): Remaining -> Gate 2 Fast Probe
-    _arrow(4.26, 1.16, 5.22, 0.68, "Remaining", OKABE_ITO["sky"], lx=4.72, ly=0.76)
+    _arrow(4.26, 1.24, 5.22, 0.72, "Remaining", OKABE_ITO["sky"], lx=4.62, ly=0.72)
     _box(
         5.28,
         0.14,
@@ -1685,14 +1785,14 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     )
 
     # Gate 2 -> Escalate to Method M2 vs Fast Continuation
-    _arrow(8.02, 0.92, 8.88, 1.24, "$p_{\\mathrm{slow}} \\geq \\tau^*$", OKABE_ITO["orange"], lx=8.43, ly=1.18)
-    _arrow(8.02, 0.44, 8.88, 0.44, "$p_{\\mathrm{slow}} < \\tau^*$", OKABE_ITO["green"], lx=8.45, ly=0.60)
+    _arrow(8.02, 0.96, 8.88, 1.32, "$p_{\\mathrm{slow}} \\geq \\tau^*$", OKABE_ITO["orange"], lx=8.42, ly=1.28)
+    _arrow(8.02, 0.44, 8.88, 0.44, "$p_{\\mathrm{slow}} < \\tau^*$", OKABE_ITO["green"], lx=8.45, ly=0.61)
 
     # Column 4 Top: Compliant Answer
-    _arrow(8.02, 2.47, 8.88, 2.47, "", OKABE_ITO["green"])
+    _arrow(8.02, 2.77, 8.88, 2.77, "", OKABE_ITO["green"])
     _box(
         8.94,
-        2.16,
+        2.44,
         2.74,
         0.68,
         "Compliant Answer $a_{\\mathrm{final}}$",
@@ -1701,23 +1801,23 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
         OKABE_ITO["green"],
     )
 
-    # Column 4 Middle: Method M2
+    # Column 4 Middle: Method M2 (clear vertical gap below Compliant Answer so purple shaft is visible)
     _box(
         8.94,
-        0.86,
+        0.98,
         2.74,
-        1.08,
+        1.04,
         "Method M2: Capped Bridge",
         "Cap $B \\in \\{64,128,250-T_{\\mathrm{probe}}\\}$\nSplice P_TERM + </think>\nTurn-delimited user $c_{\\mathrm{anc}}(x)$",
         "#FAF5FF",
         OKABE_ITO["purple"],
     )
-    _arrow(10.31, 1.98, 10.31, 2.14, "", OKABE_ITO["purple"])
+    _arrow(10.31, 2.08, 10.31, 2.38, "", OKABE_ITO["purple"])
 
-    # Column 4 Bottom: Stateful Fast Continuation
+    # Column 4 Bottom: Stateful Fast Continuation -> right-side return bus into Compliant Answer
     _box(
         8.94,
-        0.12,
+        0.14,
         2.74,
         0.58,
         "Stateful Continuation ($\\mathcal{C}_1$)",
@@ -1725,6 +1825,16 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
         "#F0FFF4",
         OKABE_ITO["green"],
     )
+    # Orthogonal green return path from Stateful Continuation right edge up to Compliant Answer right edge
+    bus_x = 12.04
+    ax.plot(
+        [11.73, bus_x, bus_x],
+        [0.43, 0.43, 2.78],
+        color=OKABE_ITO["green"],
+        linewidth=1.35,
+        zorder=4,
+    )
+    _arrow(bus_x, 2.78, 11.74, 2.78, "", OKABE_ITO["green"])
 
     fig.tight_layout(pad=0.12)
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
@@ -1745,21 +1855,22 @@ def plot_fig1_pareto_frontier(
     fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.5, 4.0))
 
     style_groups = [
-        (["B0", "B1a", "B1b", "B2a", "B2b"], OKABE_ITO["grey"], "o", "Baselines (B0-B2b)"),
-        (["M1a", "M1b", "M1c"], OKABE_ITO["sky"], "s", "Unbudgeted Routers (M1a-M1c)"),
+        (["B0", "B1a", "B1b", "B2a", "B2b"], OKABE_ITO["grey"], "o", "Baselines (B0\u2013B2b)"),
+        (["M1a", "M1b", "M1c"], OKABE_ITO["sky"], "s", "Unbudgeted Routers (M1a\u2013M1c)"),
         (["M2_B64", "M2_B128", "M2_B256", "M2_Pre"], OKABE_ITO["orange"], "^", "C-BARR Caps / Pre-Anc."),
     ]
     custom_offsets: dict[str, tuple[int, int]] = {
-        "B0": (-20, 7),
-        "B2a": (-24, -12),
-        "B1a": (9, -2),
+        "B0": (-34, 8),
+        "B2a": (-36, -13),
+        "B1a": (14, -1),
         "B2b": (6, 4),
         "B1b": (-26, 6),
         "M1a": (6, 4),
-        "M1b": (9, -8),
+        "M1b": (12, -5),
         "M1c": (6, 4),
-        "M2_Pre": (-44, -3),
+        "M2_Pre": (-46, -24),
     }
+    leader_keys = {"B0", "B2a", "M2_Pre"}
     for keys, col, mk, grp_lbl in style_groups:
         xs = [float(sys_d[k]["mean_t_tot"]) for k in keys]
         ys = [100.0 * float(sys_d[k]["macro_acc"]) for k in keys]
@@ -1769,7 +1880,15 @@ def plot_fig1_pareto_frontier(
                 continue
             ann_k = "M2-Pre" if k == "M2_Pre" else k
             dx, dy = custom_offsets.get(k, (5, 4))
-            ax_l.annotate(ann_k, (x, y), xytext=(dx, dy), textcoords="offset points", fontsize=7.6)
+            ap = dict(arrowstyle="-", color="#666666", lw=0.6) if k in leader_keys else None
+            ax_l.annotate(
+                ann_k,
+                (x, y),
+                xytext=(dx, dy),
+                textcoords="offset points",
+                fontsize=7.5,
+                arrowprops=ap,
+            )
 
     ax_l.scatter(
         [float(sys_d["M2"]["mean_t_tot"])],
@@ -1785,10 +1904,11 @@ def plot_fig1_pareto_frontier(
     ax_l.annotate(
         "M2",
         (float(sys_d["M2"]["mean_t_tot"]), 100.0 * float(sys_d["M2"]["macro_acc"])),
-        xytext=(-14, 10),
+        xytext=(-16, 13),
         textcoords="offset points",
         fontsize=8.5,
         fontweight="bold",
+        arrowprops=dict(arrowstyle="-", color="#222222", lw=0.7),
     )
     ax_l.scatter(
         [float(oracle_s["mean_t_tot"])],
@@ -1796,20 +1916,20 @@ def plot_fig1_pareto_frontier(
         color=OKABE_ITO["purple"],
         marker="*",
         s=120,
-        label="Oracle_UB",
+        label="Oracle (UB)",
         zorder=4,
     )
     ax_l.annotate(
-        "Oracle_UB",
+        "Oracle (UB)",
         (float(oracle_s["mean_t_tot"]), 100.0 * float(oracle_s["macro_acc"])),
-        xytext=(7, -3),
+        xytext=(8, -3),
         textcoords="offset points",
         fontsize=7.6,
     )
     aux_d = rep.get("auxiliary_systems") if isinstance(rep.get("auxiliary_systems"), dict) else {}
     for aux_k, aux_lbl, aux_mk, aux_col, aux_off in (
-        ("M2_Prec", "M2-Prec", "X", OKABE_ITO["blue"], (-4, 12)),
-        ("M2_B512", "M2-512", "P", OKABE_ITO["yellow"], (9, 2)),
+        ("M2_Prec", "M2-Prec", "X", OKABE_ITO["blue"], (4, 15)),
+        ("M2_B512", "M2-512", "P", OKABE_ITO["yellow"], (11, 2)),
     ):
         if aux_k in aux_d:
             ax_l.scatter(
@@ -1829,8 +1949,9 @@ def plot_fig1_pareto_frontier(
                 xytext=aux_off,
                 textcoords="offset points",
                 fontsize=7.5,
+                arrowprops=dict(arrowstyle="-", color="#666666", lw=0.6) if aux_k == "M2_Prec" else None,
             )
-    ax_l.set_xlim(175, 1840)
+    ax_l.set_xlim(95, 1850)
     ax_l.set_ylim(25, 99)
     ax_l.set_xlabel(r"Mean Total Tokens ($\overline{T}_{\mathrm{tot}}$)")
     ax_l.set_ylabel("Macro Accuracy (%)")
@@ -1876,10 +1997,10 @@ def plot_fig2_bsr_sla(
     budgets = ["64", "128", "256", "512", "1024", "2048"]
     x_idx = np.arange(len(budgets))
     curve_specs = [
-        ("B0", OKABE_ITO["grey"], "--", "o", "B0"),
+        ("B0", OKABE_ITO["grey"], "--", "o", "B0 (Non-Thinking)"),
         ("B1b", OKABE_ITO["blue"], "-.", "s", "B1b (Always Think)"),
         ("M1c", OKABE_ITO["sky"], ":", "^", "M1c (Unbudgeted)"),
-        ("M2_Pre", OKABE_ITO["orange"], "--", "v", "M2-Pre (Pre-Think Anc.)"),
+        ("M2_Pre", OKABE_ITO["orange"], "--", "v", "M2-Pre (Pre-</think> Anc.)"),
         ("M2", OKABE_ITO["green"], "-", "D", "M2 (Full C-BARR)"),
     ]
 
@@ -1889,15 +2010,15 @@ def plot_fig2_bsr_sla(
             bsr_dict = sys_d[vk]["bsr"]
             ys = [100.0 * float(bsr_dict.get(b, 0.0)) for b in budgets]
             ax.plot(x_idx, ys, color=col, linestyle=ls, marker=mk, linewidth=1.8, markersize=5, label=lbl)
-        # Mark index 2 (B=256), highlighting C-BARR's B<=250 SLA operating point
+        # Mark index 2 (B=256), the closest power-of-two total-token threshold to C-BARR's B<=250 SLA
         ax.axvline(x=2.0, color=OKABE_ITO["black"], linestyle=":", linewidth=1.1, alpha=0.8)
         ax.set_xticks(x_idx)
         ax.set_xticklabels(budgets)
-        ax.set_xlabel("Budget SLA Threshold $B$ (Tokens)")
-        ax.set_ylabel("Budget Survival Rate BSR($B$) (%)")
+        ax.set_xlabel("Total-Token SLA Threshold $B$ (Tokens)")
+        ax.set_ylabel("Budget-Constrained Success BSR($B$) (%)")
         ax.set_ylim(0, 105)
         ax.set_title(f"{m_key.split('/')[-1]}")
-        ax.legend(loc="lower right", frameon=True, framealpha=0.9)
+        ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=7.6)
 
     fig.tight_layout()
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
@@ -1910,19 +2031,19 @@ def plot_fig3_ehurt_recovery(
     dense_model: str,
     fig_path: pathlib.Path,
 ) -> None:
-    """Generates Figure 3: Section 6 Causal Diagnostic recovery (%) with Wilson 95% CIs on E_hurt."""
+    """Generates Figure 3: Section 7 Causal Diagnostic recovery (%) with Wilson 95% CIs on E_hurt."""
     same_fam_dense = "Qwen/Qwen3-4B"
     panel_models = [m for m in (primary_model, same_fam_dense, dense_model) if m in bundles]
     if not panel_models:
         panel_models = [next(iter(bundles))]
 
     mode_order = [
-        ("A1_strip", "A1\nStrip"),
-        ("B2a_post_anchor", "B2a\nPost-Anc"),
-        ("B1_pre_anchor", "B1\nPre-Anc"),
-        ("B2b_post_raw", "B2b\nRaw"),
-        ("A2_math_swap", "A2\nMathSwap"),
-        ("B3_early_cut_no_anchor", "B3\nEarlyCut"),
+        ("A1_strip", "C-Strip\n(0 tok)"),
+        ("B2a_post_anchor", "C-Post\n(Bridge)"),
+        ("B1_pre_anchor", "C-Pre\n(Inside)"),
+        ("B2b_post_raw", "C-Raw\n(Visible)"),
+        ("A2_math_swap", "C-Swap\n(Filler)"),
+        ("B3_early_cut_no_anchor", "C-Cut\n(Half)"),
     ]
     role_tags = {
         primary_model: "DeltaNet",
@@ -1973,7 +2094,7 @@ def plot_fig3_ehurt_recovery(
         rho_r = 100.0 * rho_r_frac
         rho_i = 100.0 * rho_i_frac
         ax.set_xticks(x_pos)
-        ax.set_xticklabels([lbl for _, lbl in mode_order], fontsize=8.0)
+        ax.set_xticklabels([lbl for _, lbl in mode_order], fontsize=7.9)
         ax.set_ylim(0, 108 if n_panels >= 3 else 118)
         if idx_ax == 0 or n_panels < 3:
             ax.set_ylabel("Strict Recovery Rate (%)")
@@ -1981,8 +2102,8 @@ def plot_fig3_ehurt_recovery(
         tag_s = f" ({tag})" if tag else ""
         ax.set_title(
             f"{m_key.split('/')[-1]}{tag_s}\n"
-            f"$|E_{{hurt}}|={n_ehurt}$; $\\rho_{{rec}}={rho_r:.1f}\\%$, $\\rho_{{int}}={rho_i:.1f}\\%$",
-            fontsize=9.2,
+            f"$|E_{{\\mathrm{{hurt}}}}|={n_ehurt}$; $\\rho_{{\\mathrm{{rec}}}}={rho_r:.1f}\\%$, $\\rho_{{\\mathrm{{interf}}}}={rho_i:.1f}\\%$",
+            fontsize=9.1,
         )
         if n_panels < 3:
             ax.legend(loc="upper center", ncol=3, frameon=True, framealpha=0.95, fontsize=7.8)
@@ -2013,12 +2134,13 @@ def plot_fig4_horizons_and_w7(
     stats_models: dict[str, Any],
     fig_path: pathlib.Path,
 ) -> None:
-    """Generates Figure 4: (a) Gate-2 Probe Horizon K=1..32 vs Prefill MLP & (b) W7 Blending / Loop Pathology."""
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.5, 3.9))
+    """Generates Figure 4: (a) Gate-2 Probe Horizon K=1..32 vs Prefill MLP & (b) W7 Blending / KV Eviction."""
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.5, 3.95))
 
-    # Panel (a): Multi-backbone Probe-Horizon Ablation K in {1,4,8,16,32} + Zero-Generation Prefill MLP
+    # Panel (a): Multi-backbone Probe-Horizon Ablation K in {1,4,8,16,32} + Zero-Gen Prefill MLP (even categorical spacing)
     t_key = primary_model if primary_model in bundles else next(iter(bundles))
     ks = [1, 4, 8, 16, 32]
+    k_to_x = {1: 1, 4: 2, 8: 3, 16: 4, 32: 5}
     horizon_specs = [
         ("Qwen/Qwen3.5-9B", OKABE_ITO["purple"], "-", "s", "Qwen3.5-9B"),
         (t_key, OKABE_ITO["blue"], "-", "o", f"{t_key.split('/')[-1]} (Primary)"),
@@ -2035,27 +2157,29 @@ def plot_fig4_horizons_and_w7(
         ph_m = (stats_models.get(m_h, {}) or {}).get("probe_horizon_ablation", {})
         xs_k = [k for k in ks if f"K_{k}" in ph_m]
         if xs_k:
+            xs_pos = [k_to_x[k] for k in xs_k]
             ys_k = [100.0 * float(ph_m[f"K_{k}"]["macro_acc"]) for k in xs_k]
             plotted_vals.extend(ys_k)
-            ax_l.plot(xs_k, ys_k, color=col_h, linestyle=ls_h, marker=mk_h, linewidth=1.9, markersize=5, label=lbl_h)
+            ax_l.plot(xs_pos, ys_k, color=col_h, linestyle=ls_h, marker=mk_h, linewidth=1.9, markersize=5, label=lbl_h)
         mlp_m = bundles[m_h].get("prefill_mlp")
         if isinstance(mlp_m, dict) and isinstance(mlp_m.get("eval_table"), dict):
             mv = 100.0 * float(mlp_m["eval_table"].get("macro_acc", 0.0))
             plotted_vals.append(mv)
-            ax_l.scatter([0], [mv], color=col_h, marker="*", s=105, edgecolor="#111111", linewidth=0.6, zorder=5)
+            ax_l.scatter([0], [mv], color=col_h, marker="*", s=110, edgecolor="#111111", linewidth=0.6, zorder=5)
     if any(isinstance(bundles[m].get("prefill_mlp"), dict) for m in seen_h):
         ax_l.scatter([], [], color="#555555", marker="*", s=95, label="$K=0$ Prefill MLP")
-    ax_l.set_xticks([0, 1, 4, 8, 16, 32])
+    ax_l.set_xticks([0, 1, 2, 3, 4, 5])
     ax_l.set_xticklabels(["0\n(MLP)", "1", "4", "8", "16", "32"])
+    ax_l.set_xlim(-0.4, 5.3)
     ax_l.set_xlabel("Gate-2 Non-Thinking Probe Horizon $K$ (Tokens)")
     ax_l.set_ylabel("Eval-450 Macro Accuracy (%)")
     if plotted_vals:
-        ax_l.set_ylim(max(0.0, min(plotted_vals) - 6.0), min(100.0, max(plotted_vals) + 5.0))
+        ax_l.set_ylim(max(0.0, min(plotted_vals) - 5.5), min(100.0, max(plotted_vals) + 4.5))
     else:
         ax_l.set_ylim(0, 105)
     ax_l.set_title("(a) Probe Horizon vs. Zero-Gen Prefill ($K=0$)")
     if ax_l.get_legend_handles_labels()[0]:
-        ax_l.legend(loc="center right", frameon=True, framealpha=0.92, fontsize=7.5)
+        ax_l.legend(loc="center right", frameon=True, framealpha=0.93, fontsize=7.4)
 
     # Panel (b): W7 State Restoration (DeltaNet alpha-blend / conv+KV & Dense KV eviction)
     bl = bundles[t_key].get("ext_deltanet_blend")
@@ -2083,7 +2207,7 @@ def plot_fig4_horizons_and_w7(
                 color=OKABE_ITO["green"],
                 linestyle="--",
                 linewidth=1.3,
-                label="Qwen3.5-4B B2a Text Anchor (96.1%)",
+                label="Qwen3.5-4B C-Post Text (96.1%)",
             )
         same_fam_dense = "Qwen/Qwen3-4B"
         if same_fam_dense in bundles:
@@ -2106,7 +2230,7 @@ def plot_fig4_horizons_and_w7(
                     color=OKABE_ITO["blue"],
                     linestyle=":",
                     linewidth=1.35,
-                    label=f"Qwen3-4B B2a Text ({q3_b2a_v:.1f}%)",
+                    label=f"Qwen3-4B C-Post Text ({q3_b2a_v:.1f}%)",
                 )
         if dense_model in bundles:
             d_diag = bundles[dense_model].get("full_diag") or bundles[dense_model].get("strict_diag") or {}
@@ -2128,13 +2252,13 @@ def plot_fig4_horizons_and_w7(
                     color=OKABE_ITO["grey"],
                     linestyle=":",
                     linewidth=1.35,
-                    label=f"{dense_model.split('/')[-1]} B2a Text ({d_b2a_v:.1f}%)",
+                    label=f"{dense_model.split('/')[-1]} C-Post Text ({d_b2a_v:.1f}%)",
                 )
         ax_r.set_xlabel(r"State Blend Weight $\alpha$ (Prompt State Retention)")
         ax_r.set_ylabel(r"Strict $E_{\mathrm{hurt}}$ Recovery (%)")
-        ax_r.set_ylim(44, 102)
+        ax_r.set_ylim(28, 102)
         ax_r.set_title(r"(b) Zero-Token State Restoration on $E_{\mathrm{hurt}}$")
-        ax_r.legend(loc="lower right", frameon=True, framealpha=0.94, fontsize=6.7)
+        ax_r.legend(loc="lower right", frameon=True, framealpha=0.95, fontsize=6.6)
     else:
         m_list = list(bundles.keys())
         x_m = np.arange(len(m_list))
@@ -2621,8 +2745,9 @@ def generate_paper_writing_digest(
                     if bk in esy:
                         br = esy[bk]
                         mc = ecmp.get(f"M2_vs_{bk}", {})
+                        lat_str = f", {br['mean_latency_s']:.2f}s" if "mean_latency_s" in br else ""
                         parts.append(
-                            f"`{bk}`={100*br.get('macro_acc',0):.1f}% ({br.get('mean_t_tot',0):.0f}t, M2 Δ=`{mc.get('delta_macro_pp',0):+.1f}pp` `p={mc.get('p_exact',1.0):.3g}`)"
+                            f"`{bk}`={100*br.get('macro_acc',0):.1f}% ({br.get('mean_t_tot',0):.0f}t{lat_str}, M2 Δ=`{mc.get('delta_macro_pp',0):+.1f}pp` `p={mc.get('p_exact',1.0):.3g}`)"
                         )
                 if parts:
                     lines.append("- **Published External Baselines (`eval_450`)**: " + " | ".join(parts))

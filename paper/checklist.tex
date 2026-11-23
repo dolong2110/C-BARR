@@ -5,7 +5,7 @@
 \item {\bf Claims}
     \item[] Question: Do the main claims made in the abstract and introduction accurately reflect the paper's contributions and scope?
     \item[] Answer: \answerYes{}
-    \item[] Justification: The abstract and Section~\ref{sec:intro} match our theoretical guarantee (Proposition~\ref{prop:conformal} in Section~\ref{sec:method}) and empirical findings across six frozen backbones (0.8B--9B, including same-family dense \texttt{Qwen3-4B}, Sections~\ref{sec:main_results}--\ref{sec:mechanistic}) and out-of-distribution suites (\texttt{IFBench} and \texttt{MATH-500}, Section~\ref{sec:mechanistic} and Appendix~\ref{app:robustness}), while explicitly bounding our scope to bounded deliberation horizons ($B \le 250$--$1024$) and verifiable evaluation suites (Section~\ref{sec:limitations}).
+    \item[] Justification: The abstract and Section~\ref{sec:intro} match our theoretical guarantee (Proposition~\ref{prop:conformal} in Section~\ref{sec:method}) and empirical findings across six frozen backbones (0.8B--9B, including matched-scale same-family dense \texttt{Qwen3-4B}, Sections~\ref{sec:main_results}--\ref{sec:mechanistic}), out-of-distribution suites (\texttt{IFBench} and \texttt{MATH-500}), and 3-seed $T=0.6$ sampling (with transparent reporting of \texttt{SmolLM3-3B}'s sampled trade-off and nucleus-warped entropy masking in Section~\ref{sec:mechanistic} and Appendix~\ref{app:robustness}), while explicitly bounding our scope to bounded interactive deliberation horizons ($B \le 250$--$1024$) and verifiable evaluation suites (Section~\ref{sec:limitations}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the abstract and introduction do not include the claims made in the paper.
@@ -17,7 +17,7 @@
 \item {\bf Limitations}
     \item[] Question: Does the paper discuss the limitations of the work performed by the authors?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Section~\ref{sec:limitations} explicitly analyzes three core limitations: (i) multi-hundred-token deliberation ceilings under strict $B \le 250$ SLAs (resolved up to $B \le 512$--$1024$ via \textbf{M2-Adapt}, leaving ultra-long $B \ge 8192$ horizons open), (ii) lexical Gate-1 sensitivity under surface-form paraphrasing (quantified via \texttt{IFEval++} and \texttt{IFBench} in Section~\ref{sec:mechanistic}), and (iii) residual semantic interference in deeply entangled traces.
+    \item[] Justification: Section~\ref{sec:limitations} explicitly analyzes four core limitations: (i) scoping to verifiable suites and interactive deliberation ceilings ($B \le 250$--$1024$, leaving offline $B \ge 8192$--$32768$ horizons and open-ended tasks open), (ii) lexical Gate-1 recall loss under paraphrasing ($69.0\%$ on \texttt{IFEval++}-style rewrites vs.\ $81.6\%$ prefill MLP), (iii) $4.2\%$--$13.8\%$ residual interference persisting after state surgery, and (iv) generation/recipe differences between \texttt{Qwen3-4B} and \texttt{Qwen3.5-4B} relative to identical-data scratch training.
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper has no limitation while the answer \answerNo{} means that the paper has limitations, but those are not discussed in the paper. 
@@ -33,7 +33,7 @@
 \item {\bf Theory assumptions and proofs}
     \item[] Question: For each theoretical result, does the paper provide the full set of assumptions and a complete (and correct) proof?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Proposition~\ref{prop:conformal} (Section~\ref{sec:method}) explicitly states all assumptions (exchangeability for split conformal expectation risk control and bounded $[0,1]$ binary loss over a finite $M$-point threshold grid for uniform concentration), and Appendix~\ref{app:proof} provides the complete step-by-step proof alongside empirical verification across all six models (Table~\ref{tab:conformal_audit}).
+    \item[] Justification: Proposition~\ref{prop:conformal} (Section~\ref{sec:method}) explicitly states all assumptions (exchangeability and pointwise monotonicity of $\ell_{\mathrm{deg}}^{\mathrm{B0}}$ for split conformal risk control in Part~i; i.i.d.\ validation draws and finite $M$-point threshold grid for uniform exact Clopper-Pearson and Hoeffding bounds in Part~ii), and Appendix~\ref{app:proof} provides the complete step-by-step proof alongside empirical verification across all six models (Table~\ref{tab:conformal_audit}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not include theoretical results. 
@@ -47,7 +47,7 @@
     \item {\bf Experimental result reproducibility}
     \item[] Question: Does the paper fully disclose all the information needed to reproduce the main experimental results of the paper to the extent that it affects the main claims and/or conclusions of the paper (regardless of whether the code and data are provided or not)?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Sections~\ref{sec:method}--\ref{sec:setup}, Algorithm~1 (Table~\ref{alg:cbarr} in Appendix~\ref{app:proof}), and Appendix~\ref{app:repro} specify deterministic split construction ($\text{seed}=42$ with SHA-256 verification), exact chat-template normalization, seeded deterministic verifiers (\texttt{DetectorFactory.seed = 0}), calibration equations, and all evaluation hyperparameters.
+    \item[] Justification: Sections~\ref{sec:method}--\ref{sec:setup}, Algorithm~\ref{alg:cbarr} and Appendix~\ref{app:proof} (including exact \textbf{M2-Adapt} equations), and Appendix~\ref{app:repro} specify deterministic split construction ($\text{seed}=42$ with SHA-256 verification), exact chat-template normalization, seeded deterministic verifiers (\texttt{DetectorFactory.seed = 0}), calibration equations, verbatim \texttt{P\_TERM}, and all evaluation hyperparameters.
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not include experiments.
@@ -67,7 +67,7 @@
 \item {\bf Open access to data and code}
     \item[] Question: Does the paper provide open access to the data and code, with sufficient instructions to faithfully reproduce the main experimental results, as described in supplemental material?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Anonymized source code, frozen SHA-256 dataset splits, automated single-command GPU/CPU reproduction scripts, unit tests, and compressed item-level generation caches enabling 15-second CPU verification of all tables and figures are provided in the supplementary material (documented in Appendix~\ref{app:repro}).
+    \item[] Justification: Anonymized source code, frozen SHA-256 dataset splits, GPU reproduction scripts covering both the core 5-backbone matrix and standalone extension runs (\texttt{Qwen3-4B}, \textbf{M2-ZeroTok}/\textbf{M2-Adapt}, \texttt{MATH-500}, \texttt{IFBench}, external baselines, and 3-seed \texttt{R6}), unit tests, and compressed item-level generation caches enabling 15-second CPU verification of all statistics, tables, and figures are provided in the supplementary archive (Appendix~\ref{app:repro}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that paper does not include experiments requiring code.
@@ -84,7 +84,7 @@
 \item {\bf Experimental setting/details}
     \item[] Question: Does the paper specify all the training and test details (e.g., data splits, hyperparameters, how they were chosen, type of optimizer) necessary to understand the results?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Section~\ref{sec:setup} and Appendix~\ref{app:repro} detail all frozen split sizes ($\texttt{seed\_60}$, $\texttt{dev\_60}$, $\texttt{eval\_450}$, $\texttt{diag\_341\_strict}$, $\texttt{diag\_491}$, \texttt{IFBench} $N=300$, and stratified \texttt{MATH-500} $N=200$), standardized L2 logistic calibration ($C=0.25$ plus sensitivity over $C \in \{0.1, 0.25, 0.5, 1.0\}$ in Table~\ref{tab:appendix_b_robustness}), threshold grid ($M=29$ over $[0.15, 0.85]$), utility penalty $\lambda=0.05$, and answer token cap ($1024$).
+    \item[] Justification: Sections~\ref{sec:method}--\ref{sec:setup} and Appendices~\ref{app:proof}--\ref{app:repro} detail all frozen split sizes ($\texttt{seed\_60}$, $\texttt{dev\_60}$, $\texttt{eval\_450}$, $\texttt{diag\_341\_strict}$, $\texttt{diag\_491}$, \texttt{IFBench} $N=300$, and stratified \texttt{MATH-500} $N=200$), standardized L2 logistic calibration ($C=0.25$ plus sensitivity over $C \in \{0.1, 0.25, 0.5, 1.0\}$ in Table~\ref{tab:appendix_b_robustness}), threshold grid ($M=29$ over $[0.15, 0.85]$), utility penalty $\lambda=0.05$, and answer token cap ($1024$).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not include experiments.
@@ -95,7 +95,7 @@
 \item {\bf Experiment statistical significance}
     \item[] Question: Does the paper report error bars suitably and correctly defined or other appropriate information about the statistical significance of the experiments?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Sections~\ref{sec:setup}--\ref{sec:mechanistic} and Appendix~\ref{app:robustness} report 10,000-resample paired bootstrap 95\% confidence intervals over prompts, 3-seed mean $\pm$ sample standard deviation under stochastic anti-repetition decoding ($T=0.6$, Tables~\ref{tab:appendix_b_robustness} and~\ref{tab:r6_sampled_breakdown}), asymmetric Wilson score 95\% confidence intervals on binary recovery proportions (Figure~\ref{fig:ehurt}), and exact plus Lancaster mid-$p$ McNemar tests under both a pre-registered 4-pair confirmatory Holm-Bonferroni family and a 12-way exploratory family.
+    \item[] Justification: Sections~\ref{sec:setup}--\ref{sec:mechanistic} and Appendix~\ref{app:robustness} report 10,000-resample paired bootstrap 95\% confidence intervals over prompts, 3-seed mean $\pm$ sample standard deviation under stochastic anti-repetition decoding ($T=0.6$, Tables~\ref{tab:appendix_b_robustness} and~\ref{tab:r6_sampled_breakdown}), asymmetric Wilson score 95\% confidence intervals on binary recovery proportions (Figure~\ref{fig:ehurt}), and exact plus Lancaster mid-$p$ McNemar tests under both a pre-registered 4-pair confirmatory Holm-Bonferroni family (all four pairs reported in Section~\ref{sec:main_results}) and a 12-way exploratory family.
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not include experiments.
@@ -112,7 +112,7 @@
 \item {\bf Experiments compute resources}
     \item[] Question: For each experiment, does the paper provide sufficient information on the computer resources (type of compute workers, memory, time of execution) needed to reproduce the experiments?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Appendix~\ref{app:repro} (Table~\ref{tab:latency_compute}) reports exact hardware specifications (8$\times$ NVIDIA L40 46\,GB GPUs, SM 8.9, \texttt{bfloat16}, \texttt{fla} Triton and \texttt{causal-conv1d} CUDA kernels, 256 CPU cores, 975\,GB RAM), per-backbone mean/P95 latencies, single-GPU cumulative runtimes, total final evaluation GPU-hours, and preliminary/bring-up compute overhead.
+    \item[] Justification: Appendix~\ref{app:repro} (Table~\ref{tab:latency_compute}) reports exact hardware specifications ($8\times$ NVIDIA L40 46\,GB GPUs, SM 8.9, \texttt{bfloat16}, \texttt{fla} Triton and \texttt{causal-conv1d} CUDA kernels, 256 CPU cores, $975$\,GiB RAM), per-backbone mean/P95 latencies, single-GPU cumulative runtimes, total final evaluation GPU-hours, and preliminary/bring-up compute overhead.
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not include experiments.
@@ -128,7 +128,7 @@
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the authors have not reviewed the NeurIPS Code of Ethics.
-        \item If the authors answer \answerNo, they should explain the special circumstances that require a deviation from the Code of Ethics.
+        \item If the authors answer \answerNo{} or \answerNA{}, they should explain the special circumstances that require a deviation from the Code of Ethics.
         \item The authors should make sure to preserve anonymity (e.g., if there is a special consideration due to laws or regulations in their jurisdiction).
     \end{itemize}
 
@@ -136,11 +136,11 @@
 \item {\bf Broader impacts}
     \item[] Question: Does the paper discuss both potential positive societal impacts and negative societal impacts of the work performed?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Appendix~\ref{app:qualitative_impacts} discusses both positive impacts (62--80\% inference token savings, 2.7--5.1$\times$ lower serving energy/latency, and improved adherence to user-specified constraints) and potential negative risks (over-reliance on surface-form formatting proxies vs.\ factual correctness, or bypassing safety deliberation if safety-critical refusals are misrouted without separate alignment guardrails).
+    \item[] Justification: Appendix~\ref{app:qualitative_impacts} discusses both positive impacts ($62\%$--$80\%$ inference token savings, $2.7\times$--$5.1\times$ lower serving energy/latency, and improved adherence to user-specified constraints) and potential negative risks (over-reliance on surface-form formatting proxies vs.\ factual correctness, or bypassing safety deliberation if safety-critical refusals are misrouted without separate alignment guardrails).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that there is no societal impact of the work performed.
-        \item If the authors answer \answerNA{} or \answerNo, they should explain why their work has no societal impact or why the paper does not address societal impact.
+        \item If the authors answer \answerNA{} or \answerNo{}, they should explain why their work has no societal impact or why the paper does not address societal impact.
         \item Examples of negative societal impacts include potential malicious or unintended uses (e.g., disinformation, generating fake profiles, surveillance), fairness considerations (e.g., deployment of technologies that could make decisions that unfairly impact specific groups), privacy considerations, and security considerations.
         \item The conference expects that many papers will be foundational research and not tied to particular applications, let alone deployments. However, if there is a direct path to any negative applications, the authors should point it out. For example, it is legitimate to point out that an improvement in the quality of generative models could be used to generate Deepfakes for disinformation. On the other hand, it is not needed to point out that a generic algorithm for optimizing neural networks could enable people to train models that generate Deepfakes faster.
         \item The authors should consider possible harms that could arise when the technology is being used as intended and functioning correctly, harms that could arise when the technology is being used as intended but gives incorrect results, and harms following from (intentional or unintentional) misuse of the technology.
@@ -162,7 +162,7 @@
 \item {\bf Licenses for existing assets}
     \item[] Question: Are the creators or original owners of assets (e.g., code, data, models), used in the paper, properly credited and are the license and terms of use explicitly mentioned and properly respected?
     \item[] Answer: \answerYes{}
-    \item[] Justification: All datasets (\texttt{GSM8K}, \texttt{CommonsenseQA}, \texttt{IFEval}, \texttt{IFBench}, \texttt{MATH-500}) and model checkpoints (\texttt{Qwen3.5-0.8B/2B/4B/9B}, \texttt{Qwen3-4B}, \texttt{SmolLM3-3B}) are cited in Section~\ref{sec:setup} and listed with exact versions, repositories, and permissive open-source licenses (MIT, Apache-2.0, and ODC-BY) in Appendix~\ref{app:repro} (Table~\ref{tab:asset_licenses}).
+    \item[] Justification: All datasets (\texttt{openai/\allowbreak gsm8k}, \texttt{tau/\allowbreak commonsense\_qa}, \texttt{google/\allowbreak IFEval}, \texttt{allenai/\allowbreak IFBench\_test}, \texttt{HuggingFaceH4/\allowbreak MATH-500}) and model checkpoints (\texttt{Qwen3.5-0.8B/2B/4B/9B}, \texttt{Qwen3-4B}, \texttt{SmolLM3-3B}) are cited in Section~\ref{sec:setup} and listed with exact repositories and permissive open-source licenses (MIT, Apache-2.0, and ODC-BY) in Appendix~\ref{app:repro} (Table~\ref{tab:asset_licenses}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not use existing assets.
@@ -178,7 +178,7 @@
 \item {\bf New assets}
     \item[] Question: Are new assets introduced in the paper well documented and is the documentation provided alongside the assets?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Our anonymized C-BARR codebase, deterministic split-freezing pipeline (\texttt{seed=42}), and verification suite are documented via structured \texttt{README} instructions and released under the permissive MIT License in the supplementary package (Appendix~\ref{app:repro}).
+    \item[] Justification: Our anonymized C-BARR codebase, deterministic split-freezing pipeline (\texttt{seed=42}), and verification suite are documented via structured \texttt{README} instructions and released under the permissive MIT License (anonymized in the supplementary archive; Appendix~\ref{app:repro}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that the paper does not release new assets.

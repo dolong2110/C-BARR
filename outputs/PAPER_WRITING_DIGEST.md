@@ -1,6 +1,6 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.6.9` (`e1c39b6-dirty`)
+- **Analyzer Code Version**: `v0.6.10` (`7ee573e-dirty`)
 - **Evaluated Backbones (6)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
@@ -12,8 +12,8 @@
 | `Qwen/Qwen3.5-2B` | 67.7% (333t) | 13.7% (1879t, 82.4%, 80.2%) | **69.6%** (382t, 7.6%, 0.22%) | 69.6% (75.0%) | -- | 87.2% | 79.7% | +55.9 [+50.6, +61.2] pp | 0.08 pp | PASS |
 | `Qwen/Qwen3.5-4B` | 84.1% (312t) | 30.2% (1735t, 58.4%, 63.8%) | **84.6%** (360t, 2.7%, 0.22%) | 85.4% (91.7%) | 86.1% | 94.2% | 79.2% | +54.3 [+49.2, +59.3] pp | 0.36 pp | PASS |
 | `Qwen/Qwen3.5-9B` | 87.5% (310t) | 38.3% (1668t, 51.3%, 53.1%) | **86.0%** (380t, 2.4%, 0.22%) | 86.3% (88.3%) | -- | 93.9% | 77.2% | +47.7 [+42.4, +52.9] pp | 0.40 pp | PASS |
-| `HuggingFaceTB/SmolLM3-3B` | 67.2% (249t) | 69.4% (977t, 32.0%, 11.3%) | **68.5%** (371t, 9.6%, 0.22%) | 69.9% (83.3%) | 67.9% | 88.2% | 62.0% | -0.9 [-5.7, +3.7] pp | 0.48 pp | PARITY/CHECK |
 | `Qwen/Qwen3-4B` | 82.3% (279t) | 69.6% (1271t, 51.1%, 16.2%) | **82.3%** (344t, 4.7%, 0.22%) | 82.8% (93.3%) | 84.4% | 91.4% | 73.0% | +12.7 [+8.4, +17.0] pp | 0.36 pp | PASS |
+| `HuggingFaceTB/SmolLM3-3B` | 67.2% (249t) | 69.4% (977t, 32.0%, 11.3%) | **68.5%** (371t, 9.6%, 0.22%) | 69.9% (83.3%) | 67.9% | 88.2% | 62.0% | -0.9 [-5.7, +3.7] pp | 0.48 pp | PARITY/CHECK |
 
 ## 2. Pre-Registered 4-Pair Confirmatory Holm-Bonferroni (`M2` vs. `B1b, B0, B2a, M1c`)
 
@@ -35,14 +35,14 @@
 | `Qwen/Qwen3.5-9B` | `M2_vs_B0` | 16 / 20 | -1.5 [-4.5, +1.4] pp | -2.3 [-5.0, +0.4] pp | -22.5% | 0.618 | 0.618 / 0.511 |
 | `Qwen/Qwen3.5-9B` | `M2_vs_B2a` | 52 / 24 | +7.6 [+3.1, +12.1] pp | +3.8 [-0.1, +7.5] pp | -48.1% | 0.00176 | 0.00352 / 0.00253 |
 | `Qwen/Qwen3.5-9B` | `M2_vs_M1c` | 106 / 3 | +27.2 [+23.0, +31.4] pp | +36.5 [+31.7, +41.5] pp | +64.3% | 6.65e-28 | 2e-27 / 1.03e-27 |
-| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B1b` | 40 / 47 | -0.9 [-5.7, +3.7] pp | +10.6 [+6.1, +15.0] pp | +62.0% | 0.52 | 0.961 / 0.817 |
-| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B0` | 30 / 19 | +1.3 [-2.7, +5.2] pp | -0.0 [-3.2, +3.0] pp | -49.2% | 0.152 | 0.61 / 0.476 |
-| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B2a` | 46 / 36 | +2.9 [-2.0, +7.7] pp | +0.1 [-3.9, +4.0] pp | -39.5% | 0.32 | 0.961 / 0.817 |
-| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_M1c` | 24 / 17 | +1.9 [-1.6, +5.5] pp | +6.7 [+3.6, +9.8] pp | +40.7% | 0.349 | 0.961 / 0.817 |
 | `Qwen/Qwen3-4B` | `M2_vs_B1b` | 79 / 15 | +12.7 [+8.4, +17.0] pp | +32.8 [+28.4, +37.2] pp | +73.0% | 1.15e-11 | 4.6e-11 / 2.73e-11 |
 | `Qwen/Qwen3-4B` | `M2_vs_B0` | 10 / 11 | +0.0 [-3.2, +3.1] pp | -1.5 [-3.6, +0.4] pp | -23.2% | 1 | 1 / 0.832 |
 | `Qwen/Qwen3-4B` | `M2_vs_B2a` | 59 / 28 | +8.1 [+3.2, +12.9] pp | +3.4 [-0.7, +7.3] pp | -104.3% | 0.00117 | 0.00351 / 0.00254 |
 | `Qwen/Qwen3-4B` | `M2_vs_M1c` | 16 / 6 | +2.8 [-0.3, +6.0] pp | +5.9 [+3.5, +8.4] pp | +34.8% | 0.0525 | 0.105 / 0.0694 |
+| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B1b` | 40 / 47 | -0.9 [-5.7, +3.7] pp | +10.6 [+6.1, +15.0] pp | +62.0% | 0.52 | 0.961 / 0.817 |
+| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B0` | 30 / 19 | +1.3 [-2.7, +5.2] pp | -0.0 [-3.2, +3.0] pp | -49.2% | 0.152 | 0.61 / 0.476 |
+| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_B2a` | 46 / 36 | +2.9 [-2.0, +7.7] pp | +0.1 [-3.9, +4.0] pp | -39.5% | 0.32 | 0.961 / 0.817 |
+| `HuggingFaceTB/SmolLM3-3B` | `M2_vs_M1c` | 24 / 17 | +1.9 [-1.6, +5.5] pp | +6.7 [+3.6, +9.8] pp | +40.7% | 0.349 | 0.961 / 0.817 |
 
 ## 3. Proposition 1 Conformal Degradation Risk & Hindsight `Oracle_UB` Retention
 
@@ -52,8 +52,8 @@
 | `Qwen/Qwen3.5-2B` | 0.0% | 1.6% | 23.0% | 1.11% (5/450) | 1.56% (7/450) | CRC=True, Hoef=True | 79.8% | 1.24x |
 | `Qwen/Qwen3.5-4B` | 1.7% | 3.3% | 24.7% | 0.67% (3/450) | 1.11% (5/450) | CRC=True, Hoef=True | 89.7% | 1.20x |
 | `Qwen/Qwen3.5-9B` | 1.7% | 3.3% | 24.7% | 1.11% (5/450) | 4.44% (20/450) | CRC=True, Hoef=True | 91.5% | 1.30x |
-| `HuggingFaceTB/SmolLM3-3B` | 11.7% | 13.1% | 34.7% | 10.44% (47/450) | 4.22% (19/450) | CRC=True, Hoef=True | 77.7% | 1.29x |
 | `Qwen/Qwen3-4B` | 0.0% | 1.6% | 23.0% | 3.33% (15/450) | 2.44% (11/450) | CRC=False, Hoef=True | 90.0% | 1.21x |
+| `HuggingFaceTB/SmolLM3-3B` | 11.7% | 13.1% | 34.7% | 10.44% (47/450) | 4.22% (19/450) | CRC=True, Hoef=True | 77.7% | 1.29x |
 
 ## 4. Section 6 Counterfactual Controls & Pooled Exact `k/n` Audit
 
@@ -79,8 +79,8 @@
 | `Qwen/Qwen3.5-2B` | 69.8% / 63.4% (410t) | 69.6% / 63.7% (381t) | 69.6% / 63.7% (381t) | 70.3% / 63.9% (403t) | 69.6% / 63.7% (382t) |
 | `Qwen/Qwen3.5-4B` | 84.7% / 78.0% (356t) | 84.4% / 77.5% (369t) | 84.7% / 78.0% (356t) | 84.5% / 78.0% (358t) | 84.6% / 77.7% (360t) |
 | `Qwen/Qwen3.5-9B` | 85.2% / 77.5% (382t) | 85.8% / 78.1% (385t) | 85.3% / 78.0% (379t) | 85.7% / 77.9% (382t) | 86.0% / 78.4% (380t) |
-| `HuggingFaceTB/SmolLM3-3B` | 68.4% / 64.9% (366t) | 68.3% / 64.4% (358t) | 67.2% / 63.5% (335t) | 67.2% / 63.4% (331t) | 68.5% / 64.6% (371t) |
 | `Qwen/Qwen3-4B` | 82.6% / 75.3% (355t) | 82.6% / 75.4% (352t) | 82.7% / 75.4% (354t) | 82.8% / 76.4% (324t) | 82.3% / 75.1% (344t) |
+| `HuggingFaceTB/SmolLM3-3B` | 68.4% / 64.9% (366t) | 68.3% / 64.4% (358t) | 67.2% / 63.5% (335t) | 67.2% / 63.4% (331t) | 68.5% / 64.6% (371t) |
 
 ## 6. Workstream W7 Mechanistic Extensions & Paraphrase Probe
 
@@ -94,7 +94,7 @@
 ### `Qwen/Qwen3-4B`
 - **Dense Softmax `<think>` KV Cache Eviction (`alpha=0`)** (`n=57`): `alpha=0.00`: **93.0%** (Inhib=92.9%, Struct=100.0%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=81.2% (OAA_250=80.9%, 346t) | **`M2_Adapt` Macro=84.4%** (487t, vs B1b `+14.8pp` `p=1.04e-14`, vs B0 `+2.1pp` `p=0.152`)
-- **Published External Baselines (`eval_450`)**: `S1_B250`=81.4% (567t, M2 Δ=`+0.9pp` `p=0.161`) | `PromptRep_B0`=82.8% (265t, M2 Δ=`-0.6pp` `p=1`) | `PromptRep_B250`=80.5% (564t, M2 Δ=`+1.8pp` `p=0.175`)
+- **Published External Baselines (`eval_450`)**: `S1_B250`=81.4% (567t, 28.09s, M2 Δ=`+0.9pp` `p=0.161`) | `PromptRep_B0`=82.8% (265t, 12.74s, M2 Δ=`-0.6pp` `p=1`) | `PromptRep_B250`=80.5% (564t, 26.84s, M2 Δ=`+1.8pp` `p=0.175`)
 
 ### `Qwen/Qwen3.5-0.8B`
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=55.0% (OAA_250=57.6%, 447t) | **`M2_Adapt` Macro=58.5%** (639t, vs B1b `+55.8pp` `p=8.84e-75`, vs B0 `+5.7pp` `p=0.0444`)
@@ -108,7 +108,7 @@
 - **Prefill MLP Probe (`layer_-1`, `tau=0.525`)**: Eval Macro=84.1%, OAA_250=84.9%, U_0.05=77.8%, Tok=357 | Canonical Prec F1: Regex=86.0% vs MLP=81.2% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=82.6% (81.6%)**
 - **Stage-2 Completion Bridge Replay (`replayed=17`)**: Classic Macro=84.6% (OAA_250=84.9%) vs SolveFirst Macro=84.3% (OAA_250=84.4%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=83.7% (OAA_250=84.4%, 361t) | **`M2_Adapt` Macro=86.9%** (621t, vs B1b `+56.7pp` `p=1.29e-67`, vs B0 `+2.8pp` `p=0.111`)
-- **Published External Baselines (`eval_450`)**: `S1_B250`=85.6% (534t, M2 Δ=`-1.0pp` `p=0.652`) | `PromptRep_B0`=85.7% (305t, M2 Δ=`-1.2pp` `p=0.743`) | `PromptRep_B250`=84.2% (535t, M2 Δ=`+0.3pp` `p=1`)
+- **Published External Baselines (`eval_450`)**: `S1_B250`=85.6% (534t, 20.94s, M2 Δ=`-1.0pp` `p=0.652`) | `PromptRep_B0`=85.7% (305t, 15.68s, M2 Δ=`-1.2pp` `p=0.743`) | `PromptRep_B250`=84.2% (535t, 26.55s, M2 Δ=`+0.3pp` `p=1`)
 - **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=70.0% (689t) | B1b=24.5% (1930t, exh=75.5%) | M2_250=70.0% (864t) | **M2_Adapt=75.5%** (L1-2=93.8%, L4-5=58.8%, 1606t)
 
 ### `Qwen/Qwen3.5-9B`
@@ -130,8 +130,8 @@
 | `Qwen/Qwen3.5-2B` | 70.5% (28.3%, 398t) | 69.6% (16.7%, 382t) | 70.9% (31.7%, 393t) | 71.3% (43.3%, 395t) |
 | `Qwen/Qwen3.5-4B` | 84.8% (20.0%, 359t) | 84.6% (20.0%, 360t) | 84.6% (20.0%, 358t) | 84.6% (20.0%, 359t) |
 | `Qwen/Qwen3.5-9B` | 85.9% (50.0%, 382t) | 86.0% (43.3%, 380t) | 85.9% (41.7%, 379t) | 86.0% (33.3%, 366t) |
-| `HuggingFaceTB/SmolLM3-3B` | 68.5% (50.0%, 381t) | 68.5% (46.7%, 371t) | 68.7% (46.7%, 377t) | 68.5% (48.3%, 383t) |
 | `Qwen/Qwen3-4B` | 82.6% (20.0%, 342t) | 82.3% (20.0%, 344t) | 82.3% (20.0%, 343t) | 82.4% (21.7%, 344t) |
+| `HuggingFaceTB/SmolLM3-3B` | 68.5% (50.0%, 381t) | 68.5% (46.7%, 371t) | 68.7% (46.7%, 377t) | 68.5% (48.3%, 383t) |
 
 ## 8. End-to-End Wall-Clock Latency, Compute Footprint & Reproducibility Checklist
 
@@ -141,5 +141,5 @@
 | `Qwen/Qwen3.5-2B` | `torch.bfloat16` | `42` | 9.90s / 30.26s | 55.82s / 62.94s (418.6m) | 10.99s / 30.94s (82.4m) | **5.08x** |
 | `Qwen/Qwen3.5-4B` | `torch.bfloat16` | `42` | 11.47s / 29.68s | 63.62s / 77.06s (477.2m) | 12.75s / 35.97s (95.6m) | **4.99x** |
 | `Qwen/Qwen3.5-9B` | `torch.bfloat16` | `42` | 12.16s / 31.09s | 65.31s / 86.08s (489.9m) | 14.22s / 35.46s (106.6m) | **4.59x** |
-| `HuggingFaceTB/SmolLM3-3B` | `torch.bfloat16` | `42` | 6.65s / 20.30s | 26.04s / 55.16s (195.3m) | 9.50s / 28.05s (71.2m) | **2.74x** |
 | `Qwen/Qwen3-4B` | `torch.bfloat16` | `42` | 14.84s / 40.45s | 68.62s / 117.39s (514.6m) | 17.53s / 45.98s (131.5m) | **3.91x** |
+| `HuggingFaceTB/SmolLM3-3B` | `torch.bfloat16` | `42` | 6.65s / 20.30s | 26.04s / 55.16s (195.3m) | 9.50s / 28.05s (71.2m) | **2.74x** |
