@@ -124,6 +124,31 @@ def _mock_llm_paraphrase(prompt: str) -> str:
     )
 
 
+def _pick_freest_device(model_id: str, stage: str = "mlp") -> str:
+    """Picks the freest CUDA GPU with enough free VRAM for single-process runs (avoids busy cuda:0)."""
+    try:
+        from scripts.gpu_pool import select_worker_gpu_slots
+
+        vis = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+        cands = [x.strip() for x in vis.split(",") if x.strip()] or None
+        slots = select_worker_gpu_slots(
+            model_id,
+            candidate_ids=cands,
+            workers_per_gpu="1",
+            max_gpus=1,
+            wait_timeout_sec=1800,
+            stage=stage,
+        )
+        if slots and slots[0].isdigit():
+            # If CUDA_VISIBLE_DEVICES is set, PyTorch indexes relative to visible list.
+            if cands and slots[0] in cands:
+                return f"cuda:{cands.index(slots[0])}"
+            return f"cuda:{slots[0]}"
+    except Exception:
+        pass
+    return "auto"
+
+
 def generate_or_load_llm_paraphrases(
     eval_rows: list[dict[str, Any]],
     cache_path: pathlib.Path,
@@ -157,8 +182,13 @@ def generate_or_load_llm_paraphrases(
             from scripts.run_matrix import _build_engine, _release_accelerator_cache
 
             offline = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes")
+            eff_dev = _pick_freest_device(paraphraser_model, stage="matrix")
+            print(
+                f"[llm_paraphrase] Loading {paraphraser_model} on {eff_dev} to rewrite {len(todo)}/{len(eval_rows)} prompts...",
+                flush=True,
+            )
             engine = _build_engine(
-                paraphraser_model, "auto", use_mock=False, dtype_arg="auto", local_files_only=offline
+                paraphraser_model, eff_dev, use_mock=False, dtype_arg="auto", local_files_only=offline
             )
             try:
                 with cache_path.open("a", encoding="utf-8") as fh:
@@ -191,9 +221,11 @@ def generate_or_load_llm_paraphrases(
                         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                         fh.flush()
                         existing[rec["uid"]] = rec
-                        if idx % 25 == 0 or idx == len(todo):
+                        if idx == 1 or idx % 10 == 0 or idx == len(todo):
+                            el = time.perf_counter() - t0
+                            eta = (el / idx) * (len(todo) - idx)
                             print(
-                                f"[llm_paraphrase] {idx}/{len(todo)} rewritten ({time.perf_counter()-t0:.1f}s)",
+                                f"[llm_paraphrase] {idx}/{len(todo)} rewritten (elapsed={el:.0f}s, eta={eta:.0f}s)",
                                 flush=True,
                             )
                         if idx % 32 == 0:
@@ -323,7 +355,8 @@ def _extract_hf_prefill_features(
     use_sys = ("smollm3" in low_id) or is_nem
 
     def _load_pair(local_only: bool) -> tuple[Any, Any, Any]:
-        dev, dt = resolve_device_and_dtype("auto", "auto")
+        req_dev = _pick_freest_device(model_id, stage="mlp")
+        dev, dt = resolve_device_and_dtype(req_dev, "auto")
         if not str(dev).lower().startswith("cuda"):
             ensure_qwen35_device_safe_kernels()
         for trust_rc in ((False, True) if is_nem else (False,)):

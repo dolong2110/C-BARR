@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# C-BARR v0.7.1 Spotlight Upgrade Suite (Tracks E -> C -> D -> F -> B -> A -> analyze)
+# C-BARR v0.7 Spotlight Upgrade Suite (Tracks E -> C -> D -> F -> B -> A -> analyze)
 # Hardened for 8x NVIDIA L40 servers (e.g., laozhi with cramped $HOME and roomy ~/maplecg_nfs).
 #
 # Tracks:
@@ -114,7 +114,9 @@ if [ "$OFFLINE" = "1" ]; then
   export TRANSFORMERS_OFFLINE=1
 fi
 
-# Auto-relocate HF_HOME & compiler/pip/tmp caches onto a roomy mount (e.g. ~/maplecg_nfs) on live GPU nodes
+# Auto-relocate HF_HOME onto a roomy mount (e.g. ~/maplecg_nfs) on live GPU nodes.
+# Keep TRITON_CACHE_DIR and TMPDIR local so flash-linear-attention (fla) reuses local
+# compiled CUDA/Triton kernels without NFS JIT lock stalls.
 if [ "$IS_MOCK" = "0" ]; then
   if [ -z "${HF_HOME:-}" ]; then
     RESOLVED_HF_HOME="$("$PYTHON_BIN" -c 'from scripts.gpu_pool import resolve_roomy_hf_home; print(resolve_roomy_hf_home(min_free_gb=20.0) or "")' 2>/dev/null || true)"
@@ -123,15 +125,14 @@ if [ "$IS_MOCK" = "0" ]; then
     fi
   fi
   if [ -n "${HF_HOME:-}" ]; then
-    mkdir -p "${HF_HOME}/hub" "${HF_HOME}/.tmp" "${HF_HOME}/.triton" "${HF_HOME}/.torchinductor" "${HF_HOME}/.pip_cache" 2>/dev/null || true
+    mkdir -p "${HF_HOME}/hub" 2>/dev/null || true
     export HF_HUB_CACHE="${HF_HOME}/hub"
-    export TMPDIR="${HF_HOME}/.tmp"
-    export TRITON_CACHE_DIR="${HF_HOME}/.triton"
-    export TORCHINDUCTOR_CACHE_DIR="${HF_HOME}/.torchinductor"
-    export PIP_CACHE_DIR="${HF_HOME}/.pip_cache"
-    echo "[spotlight-v07] Using roomy HF_HOME=${HF_HOME}"
+    echo "[spotlight-v07] Using roomy HF_HOME=${HF_HOME} (local Triton/TMPDIR preserved)"
   fi
 fi
+
+REPO_VERSION="$(cat "$ROOT/VERSION" 2>/dev/null | tr -d '[:space:]' || echo "0.7.2")"
+mkdir -p "$ROOT/logs" 2>/dev/null || true
 
 slug_of() {
   echo "${1//\//__}"
@@ -140,7 +141,7 @@ slug_of() {
 banner() {
   echo ""
   echo "================================================================================"
-  echo ">>> [C-BARR v0.7.1 Spotlight] $1"
+  echo ">>> [C-BARR v${REPO_VERSION} Spotlight] $1"
   echo "================================================================================"
 }
 
@@ -229,6 +230,7 @@ if should_run "E"; then
     )
   fi
   for M_E in "${E_MODELS[@]}"; do
+    echo "[spotlight-v${REPO_VERSION}] Track E -> ${M_E}"
     EXTRA_LAT=()
     if [[ "$M_E" == "Qwen/Qwen3.5-4B" || "$M_E" == "Qwen/Qwen3-4B" || "$M_E" == "HuggingFaceTB/SmolLM3-3B" ]]; then
       EXTRA_LAT=(--benchmark-latency --latency-limit "$LATENCY_LIMIT")

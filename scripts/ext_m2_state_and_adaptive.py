@@ -81,10 +81,10 @@ def _ensure_unpacked_jsonl(model_dir: pathlib.Path, stem: str) -> pathlib.Path:
 
 
 def _contiguous_slice(items: list[dict[str, Any]], shard_id: int, num_shards: int) -> list[dict[str, Any]]:
-    n = len(items)
-    lo = (shard_id * n) // num_shards
-    hi = ((shard_id + 1) * n) // num_shards
-    return items[lo:hi]
+    """Strided slice so tail-grouped IFEval-Conflict items distribute evenly across all GPU shards."""
+    if num_shards <= 1:
+        return list(items)
+    return list(items[shard_id::num_shards])
 
 
 def _is_hybrid_deltanet_model(model_id: str) -> bool:
@@ -599,6 +599,29 @@ def _needs_gpu_work(
     return (not has_orig_512) or need_st or need_ckv
 
 
+def _pick_single_device(args: argparse.Namespace) -> str:
+    """Picks the freest CUDA GPU when --device auto runs single-process steps (avoids slamming busy cuda:0)."""
+    dev = str(getattr(args, "device", "auto"))
+    if bool(getattr(args, "mock", False)) or dev != "auto":
+        return dev
+    vis_env = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    vis_list = [x.strip() for x in vis_env.split(",") if x.strip()] if vis_env else []
+    cands = [x.strip() for x in str(getattr(args, "gpu_ids", "")).split(",") if x.strip()] or vis_list or None
+    slots = select_worker_gpu_slots(
+        args.model,
+        candidate_ids=cands,
+        workers_per_gpu="1",
+        max_gpus=1,
+        wait_timeout_sec=int(getattr(args, "wait_gpu_min", 30)) * 60,
+        stage="w7_blend",
+    )
+    if slots and slots[0].isdigit():
+        if vis_list and slots[0] in vis_list:
+            return f"cuda:{vis_list.index(slots[0])}"
+        return f"cuda:{slots[0]}"
+    return dev
+
+
 def _benchmark_zerotok_e2e_latency(
     args: argparse.Namespace,
     eval_rows: list[dict[str, Any]],
@@ -619,9 +642,16 @@ def _benchmark_zerotok_e2e_latency(
     is_hyb = _is_hybrid_deltanet_model(args.model)
 
     if todo:
+        eff_dev = _pick_single_device(args)
+        print(
+            f"[ext_state_adapt] Live E2E M2-ZeroTok latency benchmark ({args.model}): "
+            f"{len(todo)}/{len(plan_rows)} phi_plan items on {eff_dev}...",
+            flush=True,
+        )
+        t_lat0 = time.perf_counter()
         engine = _build_engine(
             args.model,
-            args.device,
+            eff_dev,
             use_mock=bool(args.mock),
             dtype_arg=args.dtype,
             local_files_only=bool(args.offline),
@@ -669,6 +699,14 @@ def _benchmark_zerotok_e2e_latency(
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     fh.flush()
                     cached_lat[rec["uid"]] = rec
+                    if idx == 1 or idx % 5 == 0 or idx == len(todo):
+                        el = time.perf_counter() - t_lat0
+                        eta = (el / idx) * (len(todo) - idx)
+                        print(
+                            f"[ext_state_adapt | latency] {idx}/{len(todo)} items "
+                            f"(last={zt_ms/1000:.1f}s vs M2={m2_ms/1000:.1f}s, elapsed={el:.0f}s, eta={eta:.0f}s)",
+                            flush=True,
+                        )
                     if idx % 16 == 0:
                         _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
         finally:
@@ -742,9 +780,16 @@ def _ensure_dev60_state_cache(
     ]
     if todo:
         scfg = _read_dir_sampling_cfg(model_dir, default_seed=int(args.seed))
+        eff_dev = _pick_single_device(args)
+        print(
+            f"[ext_state_adapt] dev_60 state calibration ({args.model}): "
+            f"{len(todo)}/{len(ifeval_dev)} IFEval items on {eff_dev}...",
+            flush=True,
+        )
+        t_dev0 = time.perf_counter()
         engine = _build_engine(
             args.model,
-            args.device,
+            eff_dev,
             use_mock=bool(args.mock),
             dtype_arg=args.dtype,
             temperature=float(scfg["temperature"]),
@@ -755,7 +800,7 @@ def _ensure_dev60_state_cache(
         )
         try:
             with dev_cache.open("a", encoding="utf-8") as fh:
-                for r in todo:
+                for idx, r in enumerate(todo, start=1):
                     rec = _run_item_extensions(
                         engine,
                         r,
@@ -769,6 +814,14 @@ def _ensure_dev60_state_cache(
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     fh.flush()
                     existing[rec["uid"]] = rec
+                    if idx == 1 or idx % 3 == 0 or idx == len(todo):
+                        el = time.perf_counter() - t_dev0
+                        eta = (el / idx) * (len(todo) - idx)
+                        print(
+                            f"[ext_state_adapt | dev_60] {idx}/{len(todo)} items "
+                            f"(elapsed={el:.0f}s, eta={eta:.0f}s)",
+                            flush=True,
+                        )
         finally:
             dev_s = str(getattr(engine, "device", "cpu"))
             del engine
@@ -847,9 +900,15 @@ def _run_worker(
 
         if todo_gpu:
             t0 = time.perf_counter()
+            eff_dev = _pick_single_device(args) if int(args.num_shards) == 1 else args.device
+            print(
+                f"[ext_state_adapt] Shard {args.shard_id}/{args.num_shards} ({args.model}): "
+                f"running {len(todo_gpu)} GPU items on {eff_dev}...",
+                flush=True,
+            )
             engine = _build_engine(
                 args.model,
-                args.device,
+                eff_dev,
                 use_mock=bool(args.mock),
                 dtype_arg=args.dtype,
                 temperature=float(scfg["temperature"]),
@@ -875,9 +934,12 @@ def _run_worker(
                     existing[rec["uid"]] = rec
                     if idx % 16 == 0:
                         _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-                    if idx == len(todo_gpu) or idx % 25 == 0:
+                    if idx == 1 or idx % 5 == 0 or idx == len(todo_gpu):
+                        el = time.perf_counter() - t0
+                        eta = (el / idx) * (len(todo_gpu) - idx)
                         print(
-                            f"[ext_state_adapt] Shard {args.shard_id}: {idx}/{len(todo_gpu)} GPU items ({time.perf_counter()-t0:.1f}s)",
+                            f"[ext_state_adapt] Shard {args.shard_id}: {idx}/{len(todo_gpu)} GPU items "
+                            f"(elapsed={el:.0f}s, eta={eta:.0f}s)",
                             flush=True,
                         )
             finally:
@@ -997,6 +1059,12 @@ def main() -> None:
             is_hybrid=is_hyb_main,
         )
     ]
+    print(
+        f"{hl('[ext_state_adapt]', 'cyan')} {args.model}: "
+        f"{len(remaining_gpu)}/{len(eval_rows)} eval_450 GPU items remaining "
+        f"(upgrade_v07={bool(args.upgrade_v07)}, latency_bench={bool(args.benchmark_latency)})",
+        flush=True,
+    )
     if not remaining_gpu or args.mock or str(args.shards).strip() == "1":
         args.num_shards = 1
         args.shard_id = 0
@@ -1027,13 +1095,16 @@ def main() -> None:
         ) or (cands or ["0"])
         n_slots = min(n_slots, max(1, len(worker_map)))
 
+    # Avoid spawning dozens of workers for a small incremental backfill (e.g., 28 IFE-Conf items).
+    max_useful_slots = max(1, (len(remaining_gpu) + 1) // 2)
+    n_slots = min(n_slots, max_useful_slots)
     if n_slots <= 1:
         args.num_shards = 1
         args.shard_id = 0
         _run_worker(args, seed_rows, dev_rows, eval_rows, model_dir)
         return
 
-    num_shards = min(len(eval_rows), n_slots * 2)
+    num_shards = n_slots if len(remaining_gpu) <= n_slots * 3 else min(len(eval_rows), n_slots * 2)
     prewarmed = prewarm_hf_model_weights(args.model, offline=bool(args.offline))
     shard_dir = model_dir / "shards" / "state_adapt"
     shard_dir.mkdir(parents=True, exist_ok=True)
