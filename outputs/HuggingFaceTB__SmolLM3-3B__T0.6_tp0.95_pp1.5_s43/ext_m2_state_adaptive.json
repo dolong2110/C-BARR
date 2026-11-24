@@ -1,7 +1,7 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
-  "code_version": "0.6.5",
-  "git_rev": "f509509-dirty",
+  "code_version": "0.7.2",
+  "git_rev": "f31c69b-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.025,
@@ -9,6 +9,9 @@
     "b1b_sym_gain_cal": 0.10810810810810811,
     "use_prec_bridge": false,
     "best_g2_tier": "m2_b64",
+    "use_state_plan": false,
+    "use_state_conf": false,
+    "use_state_prec": false,
     "base_tau_prob": 0.15,
     "base_tau_h_high": 0.85
   },
@@ -134,29 +137,58 @@
         "gsm8k_easy": 0.88,
         "gsm8k_hard": 0.84,
         "csqa": 0.7066666666666667,
-        "ifeval_planning": 0.6333333333333333,
+        "ifeval_planning": 0.65,
         "ifeval_precision": 0.8,
-        "ifeval_conflict": 0.3
+        "ifeval_conflict": 0.43333333333333335
       },
-      "micro_acc": 0.7333333333333333,
-      "macro_acc": 0.6933333333333334,
-      "oaa_250": 0.7333333333333333,
-      "auc_oaa_2048": 0.67912109375,
-      "u_005": 0.6448608888888889,
-      "mean_t_tot": 442.3622222222222,
+      "micro_acc": 0.7444444444444445,
+      "macro_acc": 0.7183333333333334,
+      "oaa_250": 0.7444444444444445,
+      "auc_oaa_2048": 0.6829730902777778,
+      "u_005": 0.6542004444444446,
+      "mean_t_tot": 451.22,
       "mean_calls": 1.6777777777777778,
-      "loop_rate": 0.024444444444444446,
+      "loop_rate": 0.06444444444444444,
+      "exhaust_rate": 0.0,
+      "spillover_rate": 0.0022222222222222222,
+      "bsr": {
+        "64": 0.0,
+        "128": 0.0044444444444444444,
+        "256": 0.14222222222222222,
+        "512": 0.5444444444444444,
+        "1024": 0.7266666666666667,
+        "2048": 0.7444444444444445
+      },
+      "oaa_512": 0.7444444444444445
+    },
+    "M2_ZeroTok_Strict": {
+      "slice_acc": {
+        "gsm8k_easy": 0.88,
+        "gsm8k_hard": 0.84,
+        "csqa": 0.7066666666666667,
+        "ifeval_planning": 0.65,
+        "ifeval_precision": 0.7833333333333333,
+        "ifeval_conflict": 0.4666666666666667
+      },
+      "micro_acc": 0.7444444444444445,
+      "macro_acc": 0.721111111111111,
+      "oaa_250": 0.7444444444444445,
+      "auc_oaa_2048": 0.6889453125,
+      "u_005": 0.6573635555555557,
+      "mean_t_tot": 435.40444444444444,
+      "mean_calls": 1.6777777777777778,
+      "loop_rate": 0.051111111111111114,
       "exhaust_rate": 0.0,
       "spillover_rate": 0.0022222222222222222,
       "bsr": {
         "64": 0.024444444444444446,
-        "128": 0.03777777777777778,
-        "256": 0.13555555555555557,
+        "128": 0.04,
+        "256": 0.15333333333333332,
         "512": 0.5511111111111111,
-        "1024": 0.7244444444444444,
-        "2048": 0.7333333333333333
+        "1024": 0.7377777777777778,
+        "2048": 0.7444444444444445
       },
-      "oaa_512": 0.7333333333333333
+      "oaa_512": 0.7444444444444445
     },
     "M2_Adapt": {
       "slice_acc": {
@@ -219,43 +251,82 @@
   },
   "comparisons": {
     "M2_ZeroTok_vs_B1b": {
-      "base_wins": 56,
-      "method_wins": 32,
-      "discordant_n": 88,
-      "p_exact": 0.01375038573850291,
-      "p_midp": 0.010546897231105518,
-      "delta_macro_pp": -6.777777777777779,
+      "base_wins": 53,
+      "method_wins": 34,
+      "discordant_n": 87,
+      "p_exact": 0.05300311301096222,
+      "p_midp": 0.042210611622404165,
+      "delta_macro_pp": -4.277777777777779,
       "ci95_macro_pp": [
-        -11.688141696306117,
-        -1.5612474958896658
+        -9.641901624131096,
+        0.6184785218868276
       ],
-      "tok_savings_vs_base_pct": 50.44818993993434
+      "tok_savings_vs_base_pct": 49.45597383297612
     },
     "M2_ZeroTok_vs_B0": {
-      "base_wins": 37,
-      "method_wins": 50,
-      "discordant_n": 87,
-      "p_exact": 0.1979791406725175,
-      "p_midp": 0.1654405129339897,
-      "delta_macro_pp": 0.05555555555555545,
+      "base_wins": 36,
+      "method_wins": 54,
+      "discordant_n": 90,
+      "p_exact": 0.07254953219246181,
+      "p_midp": 0.058573528410188876,
+      "delta_macro_pp": 2.5555555555555554,
       "ci95_macro_pp": [
-        -4.618916225617232,
-        4.800129289524522
+        -2.6068608015424735,
+        7.269207102875523
       ],
-      "tok_savings_vs_base_pct": -79.30857436248502
+      "tok_savings_vs_base_pct": -82.8990154660998
     },
     "M2_ZeroTok_vs_M2": {
-      "base_wins": 0,
-      "method_wins": 0,
-      "discordant_n": 0,
-      "p_exact": 1.0,
-      "p_midp": 1.0,
-      "delta_macro_pp": 0.0,
+      "base_wins": 14,
+      "method_wins": 19,
+      "discordant_n": 33,
+      "p_exact": 0.48685024166479707,
+      "p_midp": 0.39152830513194203,
+      "delta_macro_pp": 2.5,
       "ci95_macro_pp": [
-        0.0,
-        0.0
+        -2.0051507726281654,
+        6.785502857274552
       ],
-      "tok_savings_vs_base_pct": 0.0
+      "tok_savings_vs_base_pct": -2.002381155714539
+    },
+    "M2_ZeroTok_Strict_vs_B1b": {
+      "base_wins": 55,
+      "method_wins": 36,
+      "discordant_n": 91,
+      "p_exact": 0.05857352841018888,
+      "p_midp": 0.047011561644854,
+      "delta_macro_pp": -4.0,
+      "ci95_macro_pp": [
+        -9.577483190455224,
+        1.135901151821719
+      ],
+      "tok_savings_vs_base_pct": 51.22757494517421
+    },
+    "M2_ZeroTok_Strict_vs_B0": {
+      "base_wins": 32,
+      "method_wins": 50,
+      "discordant_n": 82,
+      "p_exact": 0.05980833833431617,
+      "p_midp": 0.04752488925653181,
+      "delta_macro_pp": 2.8333333333333335,
+      "ci95_macro_pp": [
+        -1.9782498478449022,
+        7.222093450875475
+      ],
+      "tok_savings_vs_base_pct": -76.48828557788445
+    },
+    "M2_ZeroTok_Strict_vs_M2": {
+      "base_wins": 10,
+      "method_wins": 15,
+      "discordant_n": 25,
+      "p_exact": 0.42435622215270996,
+      "p_midp": 0.32693958282470703,
+      "delta_macro_pp": 2.7777777777777777,
+      "ci95_macro_pp": [
+        -1.1160153544905316,
+        6.543116671460067
+      ],
+      "tok_savings_vs_base_pct": 1.5728688907531763
     },
     "M2_Adapt_vs_B1b": {
       "base_wins": 52,

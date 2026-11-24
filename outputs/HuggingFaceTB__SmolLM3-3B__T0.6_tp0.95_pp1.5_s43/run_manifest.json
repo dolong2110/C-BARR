@@ -1,42 +1,42 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
   "slug": "HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s43",
-  "code_version": "0.6.5",
-  "git_rev": "fbefadd",
-  "run_id": "20261121T230554Z_pr6",
-  "sync_seq": 3,
-  "result_version": "v0.6.5+m3",
-  "sync_label": "spotlight-u1b-HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s43",
-  "updated_utc": "2026-11-22T00:42:57Z",
+  "code_version": "0.7.2",
+  "git_rev": "f31c69b-dirty",
+  "run_id": "20261124T052429Z_pr6",
+  "sync_seq": 4,
+  "result_version": "v0.7.2+m4",
+  "sync_label": "spotlight-v07-track-B-HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s43",
+  "updated_utc": "2026-11-24T05:49:41Z",
   "calibration": {
-    "code_version": "0.6.5",
-    "git_rev": "fbefadd",
-    "run_id": "20261121T230554Z_pr6",
+    "code_version": "0.7.2",
+    "git_rev": "f31c69b-dirty",
+    "run_id": "20261124T052429Z_pr6",
     "tau_prob": 0.15
   },
   "diag_pools": {
     "default": {
-      "code_version": "0.6.5",
-      "git_rev": "fbefadd",
-      "run_id": "20261121T230554Z_pr6",
+      "code_version": "0.7.2",
+      "git_rev": "f31c69b-dirty",
+      "run_id": "20261124T052429Z_pr6",
       "seed": 43,
       "lam_utility": 0.05,
       "dtype": "torch.bfloat16"
     },
     "strict341": {
-      "code_version": "0.6.5",
-      "git_rev": "fbefadd",
-      "run_id": "20261121T230554Z_pr6",
+      "code_version": "0.7.2",
+      "git_rev": "f31c69b-dirty",
+      "run_id": "20261124T052429Z_pr6",
       "seed": 43,
       "lam_utility": 0.05,
       "dtype": "torch.bfloat16"
     }
   },
   "artifact_sha256": {
-    "calibration_summary.json": "265540711e471fed87c143175af3eb1f3ed73c7c84995aec63671aae7233cdc2",
-    "ext_m2_state_adaptive.json": "15534a8e80ed4c3706106e9c0cbf6b6143bc8fca0d86ff95483746cf1c2be319",
-    "matrix_summary.json": "07cdf7e732d2982d83317d1a2336acae15f2e7264ec248b389714a06a54ee34c",
-    "matrix_summary_strict341.json": "07cdf7e732d2982d83317d1a2336acae15f2e7264ec248b389714a06a54ee34c",
+    "calibration_summary.json": "455390deab9d1f1e85d83e8485a6bdfe64ca9449ee546667fbec07eaf705c301",
+    "ext_m2_state_adaptive.json": "1f3cd81fbb51e1d2fd69b0a015c4fc1dad8153e759dad21a46a0ef0e10668fd9",
+    "matrix_summary.json": "f7839f4e9842ab742bb46f7725b1588917aec91823ce84b35346b97b307cab21",
+    "matrix_summary_strict341.json": "f7839f4e9842ab742bb46f7725b1588917aec91823ce84b35346b97b307cab21",
     "tables_rows.tex": "74e355c1cd1f33266fec186075503fcbb76eb85bad20be4e088ef95d0382c798",
     "tables_rows_strict341.tex": "74e355c1cd1f33266fec186075503fcbb76eb85bad20be4e088ef95d0382c798",
     "seed_60_cache.jsonl.gz": "982d14b99217db22e8a73e8fcd7d801f6cd2df894d8e7ccb8212e25d3033f88f",
@@ -44,6 +44,7 @@
     "eval_450_cache.jsonl.gz": "9451b0eeb33da7087bdea9b1a702a343fbeaf3f7c1c06c1a2f6408aa7fc0f994",
     "diag_ehurt_cache.jsonl.gz": "4ed74522d9296704064e46664c89d3ab572d588d3fdca307390029af757b7bc9",
     "diag_controls_cache.jsonl.gz": "8fd6c29cdff8afcda8de8e9e3ff2dbf61f459115b1ed02c196646092d24e4438",
-    "ext_m2_state_adaptive_cache.jsonl.gz": "30731a235f9b1b668e153a094a5bd13c3d825e518e227019c117a47e3d07f24c"
+    "ext_m2_state_adaptive_cache.jsonl.gz": "b998d3950b9300298224bb6ab896e542b432065ee9a28eb4f2bbd5364830424d",
+    "ext_dev60_state_cache.jsonl.gz": "f98745e1e373dde2862727cde8e773e564a5ad0579bcfcefd762e313bf9362f7"
   }
 }
