@@ -4,10 +4,10 @@
   "code_version": "0.6.3",
   "git_rev": "b3c156f-dirty",
   "run_id": "20261121T164216Z",
-  "sync_seq": 7,
-  "result_version": "v0.6.3+m7",
-  "sync_label": "spotlight-u1-Qwen__Qwen3.5-0.8B",
-  "updated_utc": "2026-11-21T22:59:39Z",
+  "sync_seq": 8,
+  "result_version": "v0.6.3+m8",
+  "sync_label": "spotlight-v07-track-E-state-adapt",
+  "updated_utc": "2026-11-24T02:59:03Z",
   "calibration": {
     "code_version": "0.6.3",
     "git_rev": "b3c156f-dirty",
@@ -34,7 +34,7 @@
   },
   "artifact_sha256": {
     "calibration_summary.json": "e3dc79008cb8f79017314acd74c347f807a20f439f77e3a03beef6cfa26f7c4c",
-    "ext_m2_state_adaptive.json": "52255aa4ebae3bae7c026518eb7d9a4b37bd2c12abb2664ba87fbe6c188630b5",
+    "ext_m2_state_adaptive.json": "e1faa16b72636944548c9d5d4250fd2f1616c754ee17ac25e68f26b15693613f",
     "matrix_summary.json": "f50db74ca6af11e06524d1dfd2ab4d1f9d3ee830aa383c14c2ede9cb88315361",
     "matrix_summary_strict341.json": "f50db74ca6af11e06524d1dfd2ab4d1f9d3ee830aa383c14c2ede9cb88315361",
     "tables_rows.tex": "e868b6a918e2d701765a405db120e9d0091dd327b2386f464a8f9be29d4c2847",
@@ -44,6 +44,7 @@
     "eval_450_cache.jsonl.gz": "3c0ec36ed37c3fa8674b85f59ee16d016c1eccb6070c25d49aadfb19c5a2a395",
     "diag_ehurt_cache.jsonl.gz": "1e97d21301dfd3de354975b92c13eb3d0e8145330fb1536f3284573f62cb456c",
     "diag_controls_cache.jsonl.gz": "16214c5f3aa9e52870740162fbeae6b3d32b43ca9050c025ece98acbe7d01454",
-    "ext_m2_state_adaptive_cache.jsonl.gz": "16742bc12091e7f87baea182b471877f5349728ff682032e02fdf5bcfcdfa6aa"
+    "ext_m2_state_adaptive_cache.jsonl.gz": "6c14d2904555eb22c6e7af9022d20e1fbedec03048319a2975923da114bb78a2",
+    "ext_dev60_state_cache.jsonl.gz": "1382d7dd67cbb8a46f10f16df263060f248f3e353099a8825c4b7df4f366ab8b"
   }
 }
