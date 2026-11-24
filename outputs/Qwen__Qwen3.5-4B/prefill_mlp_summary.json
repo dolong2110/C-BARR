@@ -91,6 +91,44 @@
       }
     }
   },
+  "llm_paraphrase_stress": {
+    "regex_llm_para": {
+      "prec": {
+        "precision": 71.875,
+        "recall": 52.87356321839081,
+        "f1": 60.9271523178808,
+        "n_pos": 87
+      },
+      "plan": {
+        "precision": 82.75862068965517,
+        "recall": 52.17391304347826,
+        "f1": 64.0,
+        "n_pos": 92
+      }
+    },
+    "mlp_llm_para": {
+      "prec": {
+        "precision": 80.23255813953489,
+        "recall": 79.3103448275862,
+        "f1": 79.76878612716763,
+        "n_pos": 87
+      },
+      "plan": {
+        "precision": 78.37837837837837,
+        "recall": 63.04347826086957,
+        "f1": 69.87951807228914,
+        "n_pos": 92
+      }
+    },
+    "meta": {
+      "paraphraser_model": "Qwen/Qwen3.5-9B",
+      "cache_path": "outputs/llm_paraphrased_ifeval_450.jsonl",
+      "n_total": 450,
+      "n_ifeval": 150,
+      "n_ifeval_verified_preserved": 96,
+      "verified_preservation_pct": 64.0
+    }
+  },
   "model": "Qwen/Qwen3.5-4B",
   "mode": "layer_-1",
   "feature_cache_path": "outputs/Qwen__Qwen3.5-4B/prefill_hidden_L-1.npz"
