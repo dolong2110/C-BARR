@@ -1304,7 +1304,7 @@ def generate_latex_table_parts(
         rf"% Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions ({t1_key})",
         r"\begin{table}[t!]",
         r"\centering",
-        rf"\caption{{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{{\text{{hurt}}}}$ (with $\alpha=0.00$ isolating clean \texttt{{</think>}} closure on DeltaNet Blend), \texttt{{IFEval++}}-style paraphrase F1, Stage-2 \texttt{{solve\_first}} bridge replays, \texttt{{Qwen3-4B}} published external baselines (complementary to Table~\ref{{tab:main_results}}), and full \textbf{{M2-ZeroTok}} / \textbf{{M2-Adapt}} auxiliary metrics (where $\text{{OAA}}_{{512}}$ reflects $T_{{\text{{delib}}}} = T_{{\text{{probe}}}} + T_{{\text{{think}}}} \le 544$ on symbolic escalations).}}",
+        rf"\caption{{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{{\text{{hurt}}}}$ (with $\alpha=0.00$ isolating clean \texttt{{</think>}} closure on DeltaNet Blend), \texttt{{IFEval++}} and \texttt{{Qwen3.5-9B}} LLM-rewrite paraphrase F1, Stage-2 \texttt{{solve\_first}} bridge replays, published external baselines and empirical \textbf{{C-BARR + PromptRep}} composition across all three anchors (complementary to Table~\ref{{tab:main_results}}), and \textbf{{M2-ZeroTok}} (regular / Strict-$B\!=\!0$) and \textbf{{M2-Adapt}} (plus $\texttt{{dev\_60}}$-calibrated \textbf{{Adapt+State}}) auxiliary metrics.}}",
         r"\label{tab:extensions_w7}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{llcccc}",
@@ -1501,22 +1501,29 @@ def generate_latex_table_parts(
                     f"Macro {_fmt_pct(r6['sampled_m2_macro'])} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(r6['sampled_m2_oaa250'])} & "
                     f"Tok {float(r6['sampled_m2_tok']):.0f} (vs.\\ B1b {_fmt_pct(r6['sampled_b1b_macro'])}) & {n_eval_r6} \\\\"
                 )
-        # Emit non-primary external baselines (always keep if only 1 external-baseline model exists)
-        eb_to_emit = [m for m in eb_models if m != t1_key] if len(eb_models) > 1 else eb_models
-        if eb_to_emit:
+        # Emit composed C-BARR+PromptRep for primary model (base s1/PromptRep are in Table 1) and full rows for other anchors
+        if eb_models:
             t4_lines.append(r"\midrule")
-            for m_id in eb_to_emit:
+            for m_id in eb_models:
                 eb = bundles[m_id]["ext_external_baselines"]
                 m_short = _tex_escape_tt(m_id.split("/")[-1])
                 esy = eb["systems"]
                 ecmp = eb.get("comparisons") or {}
-                for bk, blbl in (
-                    ("S1_B250", r"\texttt{s1} Budget Force ($B=250$)"),
-                    ("PromptRep_B0", r"Prompt Rep.\ ($B=0$)"),
-                    ("PromptRep_B250", r"Prompt Rep.\ ($B=250$)"),
-                    ("M2_PromptRep", r"M2 + Prompt Rep.\ ($B=0$ fast)"),
-                    ("M2_Adapt_PromptRep", r"M2-Adapt + Prompt Rep.\ ($B=0$ fast)"),
-                ):
+                row_specs = (
+                    (
+                        ("M2_PromptRep", r"M2 + Prompt Rep.\ ($B=0$ fast)"),
+                        ("M2_Adapt_PromptRep", r"M2-Adapt + Prompt Rep.\ ($B=0$ fast)"),
+                    )
+                    if (m_id == t1_key and len(eb_models) > 1)
+                    else (
+                        ("S1_B250", r"\texttt{s1} Budget Force ($B=250$)"),
+                        ("PromptRep_B0", r"Prompt Rep.\ ($B=0$)"),
+                        ("PromptRep_B250", r"Prompt Rep.\ ($B=250$)"),
+                        ("M2_PromptRep", r"M2 + Prompt Rep.\ ($B=0$ fast)"),
+                        ("M2_Adapt_PromptRep", r"M2-Adapt + Prompt Rep.\ ($B=0$ fast)"),
+                    )
+                )
+                for bk, blbl in row_specs:
                     if bk in esy:
                         br = esy[bk]
                         if bk.startswith("M2_"):
@@ -1544,17 +1551,43 @@ def generate_latex_table_parts(
                 sa = bundles[m_id]["ext_m2_state_adaptive"]
                 m_short = _tex_escape_tt(m_id.split("/")[-1])
                 zt = sa["systems"].get("M2_ZeroTok", {})
+                zts = sa["systems"].get("M2_ZeroTok_Strict", {})
                 ad = sa["systems"].get("M2_Adapt", {})
+                ads = sa["systems"].get("M2_Adapt_State", {})
                 mc_ad = (sa.get("comparisons") or {}).get("M2_Adapt_vs_B1b", {})
+                zt_macro_s = (
+                    f"Macro {_fmt_pct(zt.get('macro_acc', 0.0))} / Str.\\ {_fmt_pct(zts.get('macro_acc', 0.0))}"
+                    if zts
+                    else f"Macro {_fmt_pct(zt.get('macro_acc', 0.0))}"
+                )
+                zt_tok_s = (
+                    f"Tok {float(zt.get('mean_t_tot', 0.0)):.0f} / {float(zts.get('mean_t_tot', 0.0)):.0f}"
+                    if zts
+                    else f"Tok {float(zt.get('mean_t_tot', 0.0)):.0f}"
+                )
                 t4_lines.append(
                     f"M2-ZeroTok State (\\texttt{{{m_short}}}) & Zero-Token ($T_{{\\text{{inj}}}}=0$) & "
-                    f"Macro {_fmt_pct(zt.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(zt.get('oaa_250', 0.0))} & "
-                    f"Tok {float(zt.get('mean_t_tot', 0.0)):.0f} & {int(sa.get('n_eval', 450))} \\\\"
+                    f"{zt_macro_s} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(zt.get('oaa_250', 0.0))} & "
+                    f"{zt_tok_s} & {int(sa.get('n_eval', 450))} \\\\"
+                )
+                ads_diff = bool(ads) and (
+                    abs(float(ads.get("macro_acc", 0.0)) - float(ad.get("macro_acc", 0.0))) > 1e-6
+                    or abs(float(ads.get("mean_t_tot", 0.0)) - float(ad.get("mean_t_tot", 0.0))) > 1.0
+                )
+                ad_macro_s = (
+                    f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))} / St.\\ {_fmt_pct(ads.get('macro_acc', 0.0))}"
+                    if ads_diff
+                    else f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))}"
+                )
+                ad_tok_s = (
+                    f"Tok {float(ad.get('mean_t_tot', 0.0)):.0f} / {float(ads.get('mean_t_tot', 0.0)):.0f} ($p={_fmt_p_tex(float(mc_ad.get('p_exact', 1.0)))}$)"
+                    if ads_diff
+                    else f"Tok {float(ad.get('mean_t_tot', 0.0)):.0f} ($p={_fmt_p_tex(float(mc_ad.get('p_exact', 1.0)))}$)"
                 )
                 t4_lines.append(
                     f"M2-Adapt Multi-Cap (\\texttt{{{m_short}}}) & $B_{{\\text{{think}}}} \\in \\{{0,\\dots,512\\}}$ (dev-cal.) & "
-                    f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{512}}$ {_fmt_pct(ad.get('oaa_512', 0.0))} & "
-                    f"Tok {float(ad.get('mean_t_tot', 0.0)):.0f} ($p={_fmt_p_tex(float(mc_ad.get('p_exact', 1.0)))}$) & {int(sa.get('n_eval', 450))} \\\\"
+                    f"{ad_macro_s} & $\\text{{OAA}}_{{512}}$ {_fmt_pct(ad.get('oaa_512', 0.0))} & "
+                    f"{ad_tok_s} & {int(sa.get('n_eval', 450))} \\\\"
                 )
 
     t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])

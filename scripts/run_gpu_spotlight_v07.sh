@@ -49,6 +49,7 @@ PARAPHRASE_MODEL="Qwen/Qwen3.5-9B"
 R6_SEEDS="42 43 44"
 LATENCY_LIMIT="90"
 REFRESH_R6="auto"
+REFRESH_LATENCY=0
 INSTALL_MAMBA_SSM=0
 IS_MOCK=0
 OFFLINE=0
@@ -79,6 +80,7 @@ while [[ $# -gt 0 ]]; do
     --latency-limit) LATENCY_LIMIT="$2"; shift 2 ;;
     --refresh-r6) REFRESH_R6="on"; shift ;;
     --no-refresh-r6) REFRESH_R6="off"; shift ;;
+    --refresh-latency) REFRESH_LATENCY=1; shift ;;
     --install-mamba-ssm) INSTALL_MAMBA_SSM=1; shift ;;
     --mock) IS_MOCK=1; shift ;;
     --offline) OFFLINE=1; shift ;;
@@ -233,6 +235,10 @@ if should_run "E"; then
     echo "[spotlight-v${REPO_VERSION}] Track E -> ${M_E}"
     EXTRA_LAT=()
     if [[ "$M_E" == "Qwen/Qwen3.5-4B" || "$M_E" == "Qwen/Qwen3-4B" || "$M_E" == "HuggingFaceTB/SmolLM3-3B" ]]; then
+      if [ "$IS_MOCK" = "0" ] && [ "$REFRESH_LATENCY" = "1" ]; then
+        E_DIR="$OUT_DIR/$(slug_of "$M_E")"
+        rm -f "$E_DIR/ext_zerotok_latency_cache.jsonl" "$E_DIR/ext_zerotok_latency_cache.jsonl.gz"
+      fi
       EXTRA_LAT=(--benchmark-latency --latency-limit "$LATENCY_LIMIT")
     fi
     "$PYTHON_BIN" scripts/ext_m2_state_and_adaptive.py \
@@ -314,12 +320,18 @@ if should_run "B"; then
   check_stale_r6_entropy() {
     local eval_p="$1"
     "$PYTHON_BIN" - "$eval_p" <<'PY'
-import json, pathlib, sys
+import gzip, json, math, pathlib, sys
 p = pathlib.Path(sys.argv[1])
-if not p.is_file():
+gz = pathlib.Path(str(p) + ".gz")
+if p.is_file():
+    lines = p.read_text(encoding="utf-8").splitlines()
+elif gz.is_file():
+    with gzip.open(gz, "rt", encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+else:
     sys.exit(1)  # no cache yet
 vals = []
-for ln in p.read_text(encoding="utf-8").splitlines():
+for ln in lines:
     if not ln.strip():
         continue
     r = json.loads(ln)
@@ -327,8 +339,10 @@ for ln in p.read_text(encoding="utf-8").splitlines():
     hm = pr.get("H_max")
     if hm is not None:
         vals.append(float(hm))
-# Stale pre-v0.7 top_p cache has all H_max == 0.0 (from NaN sanitizer)
-sys.exit(0 if (vals and max(abs(x) for x in vals) < 1e-9) else 1)
+# Stale pre-v0.7 top_p cache has NaN H_max (or all 0.0 from NaN sanitizer)
+has_non_finite = any(not math.isfinite(x) for x in vals)
+all_zero = bool(vals) and all(math.isfinite(x) and abs(x) < 1e-9 for x in vals)
+sys.exit(0 if (has_non_finite or all_zero) else 1)
 PY
   }
 
@@ -346,10 +360,12 @@ PY
           NEED_WIPE=1
         fi
         if [ "$NEED_WIPE" = "1" ]; then
-          echo "[Track B] Refreshing stale pre-v0.7 zero-entropy R6 caches in $R6_DIR"
+          echo "[Track B] Refreshing stale pre-v0.7 NaN/zero-entropy R6 caches in $R6_DIR"
+          rm -rf "$R6_DIR/shards"
           rm -f "$R6_DIR/seed_60_cache.jsonl" "$R6_DIR/seed_60_cache.jsonl.gz" \
                 "$R6_DIR/dev_60_cache.jsonl" "$R6_DIR/dev_60_cache.jsonl.gz" \
                 "$R6_DIR/eval_450_cache.jsonl" "$R6_DIR/eval_450_cache.jsonl.gz" \
+                "$R6_DIR/calibration_summary.json" \
                 "$R6_DIR/ext_m2_state_adaptive_cache.jsonl" "$R6_DIR/ext_m2_state_adaptive_cache.jsonl.gz" \
                 "$R6_DIR/ext_dev60_state_cache.jsonl" "$R6_DIR/ext_dev60_state_cache.jsonl.gz" \
                 "$R6_DIR/matrix_summary.json" "$R6_DIR/matrix_summary_strict341.json" \

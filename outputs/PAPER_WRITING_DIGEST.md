@@ -1,6 +1,6 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.6.10` (`7ee573e-dirty`)
+- **Analyzer Code Version**: `v0.7.2` (`375df77-dirty`)
 - **Evaluated Backbones (6)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
@@ -89,12 +89,15 @@
 - **Prefill MLP Probe (`layer_-1`, `tau=0.850`)**: Eval Macro=66.8%, OAA_250=69.6%, U_0.05=63.4%, Tok=308 | Canonical Prec F1: Regex=86.0% vs MLP=81.1% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=81.7% (87.4%)**
 - **Stage-2 Completion Bridge Replay (`replayed=139`)**: Classic Macro=68.5% (OAA_250=72.0%) vs SolveFirst Macro=67.0% (OAA_250=69.6%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=69.1% (OAA_250=72.2%, 360t) | **`M2_Adapt` Macro=77.2%** (531t, vs B1b `+7.7pp` `p=0.00337`, vs B0 `+10.0pp` `p=3.8e-06`)
+- **Published External Baselines (`eval_450`)**: `S1_B250`=72.6% (500t, 14.96s, M2 Δ=`-4.1pp` `p=0.0128`) | `PromptRep_B0`=68.5% (256t, 9.64s, M2 Δ=`+0.0pp` `p=0.169`) | `PromptRep_B250`=73.6% (500t, 18.58s, M2 Δ=`-5.1pp` `p=0.022`)
 - **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=74.5% (459t) | B1b=61.5% (1657t, exh=35.5%) | M2_250=76.0% (729t) | **M2_Adapt=76.0%** (L1-2=90.0%, L4-5=58.8%, 1377t)
 
 ### `Qwen/Qwen3-4B`
 - **Dense Softmax `<think>` KV Cache Eviction (`alpha=0`)** (`n=57`): `alpha=0.00`: **93.0%** (Inhib=92.9%, Struct=100.0%)
+- **Prefill MLP Probe (`layer_-1`, `tau=0.850`)**: Eval Macro=82.8%, OAA_250=82.9%, U_0.05=76.4%, Tok=325 | Canonical Prec F1: Regex=86.0% vs MLP=82.3% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=84.1% (85.1%)**
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=81.2% (OAA_250=80.9%, 346t) | **`M2_Adapt` Macro=84.4%** (487t, vs B1b `+14.8pp` `p=1.04e-14`, vs B0 `+2.1pp` `p=0.152`)
 - **Published External Baselines (`eval_450`)**: `S1_B250`=81.4% (567t, 28.09s, M2 Δ=`+0.9pp` `p=0.161`) | `PromptRep_B0`=82.8% (265t, 12.74s, M2 Δ=`-0.6pp` `p=1`) | `PromptRep_B250`=80.5% (564t, 26.84s, M2 Δ=`+1.8pp` `p=0.175`)
+- **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=76.5% (526t) | B1b=35.5% (1964t, exh=64.0%) | M2_250=76.0% (765t) | **M2_Adapt=79.0%** (L1-2=95.0%, L4-5=60.0%, 1591t)
 
 ### `Qwen/Qwen3.5-0.8B`
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=55.0% (OAA_250=57.6%, 447t) | **`M2_Adapt` Macro=58.5%** (639t, vs B1b `+55.8pp` `p=8.84e-75`, vs B0 `+5.7pp` `p=0.0444`)
@@ -119,6 +122,7 @@
 ## 7. Appendix B: OOD `IFBench_test`, 3-Seed `R6`, and Cross-Model L2 Sensitivity
 
 - **IFBench_test OOD (`HuggingFaceTB/SmolLM3-3B`, `N=300`)**: B0=17.7% (449t) | B1b=13.0% (1484t) | **M2=18.0%** (OAA_250=18.0%, 663t, `p_exact=0.0275`)
+- **IFBench_test OOD (`Qwen/Qwen3-4B`, `N=300`)**: B0=23.7% (387t) | B1b=24.3% (1427t) | **M2=25.7%** (OAA_250=25.7%, 481t, `p_exact=0.689`)
 - **IFBench_test OOD (`Qwen/Qwen3.5-4B`, `N=300`)**: B0=28.7% (386t) | B1b=2.0% (2034t) | **M2=31.3%** (OAA_250=31.3%, 443t, `p_exact=1.73e-24`)
 - **3-Seed Sampled R6 (`HuggingFaceTB/SmolLM3-3B`, seeds `[42, 43, 44]`, `T=0.6`)**: B0=65.9+/-3.0% | B1b=74.6+/-1.4% | **M2=67.5+/-1.6%** (OAA_250=71.2+/-1.9%, Tok=394+/-42, TokSav=55.0%) | **M2_Adapt=70.2+/-1.4%** (Tok=484+/-11)
 - **3-Seed Sampled R6 (`Qwen/Qwen3.5-4B`, seeds `[42, 43, 44]`, `T=0.6`)**: B0=82.8+/-1.4% | B1b=40.8+/-2.2% | **M2=82.3+/-2.7%** (OAA_250=83.0+/-2.2%, Tok=412+/-42, TokSav=75.2%) | **M2_Adapt=84.4+/-2.3%** (Tok=605+/-6)

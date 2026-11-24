@@ -331,33 +331,54 @@ def generate_end_to_end_zerotok(
     evict_think_kv: bool = False,
     model_id: str = "",
 ) -> dict[str, Any]:
-    """True single-pass online M2-ZeroTok: prompt prefill -> snapshot -> Stage-1 <think> -> in-place surgery -> Stage-2."""
+    """True single-pass online M2-ZeroTok: pre-<think> prompt prefill -> snapshot -> Stage-1 <think> -> in-place surgery -> close </think> -> Stage-2."""
     from src.engine import P_TERM
 
     t_all0 = time.perf_counter()
     inferred_id = model_id or str(getattr(getattr(model, "config", None), "_name_or_path", "") or "")
-    _, think_prefix = _format_dual_mode_prefixes(tok, prompt_str, model_id=inferred_id)
+    prompt_no_think, think_prefix = _format_dual_mode_prefixes(tok, prompt_str, model_id=inferred_id)
+    post_close_ws = "\n\n" if prompt_no_think.endswith("</think>\n\n") else "\n"
     device = next(model.parameters()).device
     if device.type != "cuda":
         ensure_qwen35_device_safe_kernels()
 
-    ids_pref = tok.encode(think_prefix, add_special_tokens=False)
+    # Split right before "<think>" so prompt_snap captures clean pre-thinking state (never open <think> mode).
+    open_idx = think_prefix.rfind("<think>")
+    if open_idx > 0:
+        base_prefix = think_prefix[:open_idx]
+        think_open = think_prefix[open_idx:]
+    else:
+        base_prefix = think_prefix
+        think_open = ""
+
+    ids_base = tok.encode(base_prefix, add_special_tokens=False)
+    ids_open = tok.encode(think_open, add_special_tokens=False) if think_open else []
     close_think_ids = tok.encode("</think>", add_special_tokens=False)
-    close_seq = tok.encode("\n</think>\n", add_special_tokens=False)
-    pterm_close_seq = tok.encode(f"{P_TERM}\n</think>\n", add_special_tokens=False)
+    pterm_ids = tok.encode(P_TERM, add_special_tokens=False)
+    close_tail_ids = tok.encode(f"\n</think>{post_close_ws}", add_special_tokens=False)
+    evict_close_ids = tok.encode(f"<think>\n\n</think>{post_close_ws}", add_special_tokens=False)
+    post_ws_ids = tok.encode(post_close_ws, add_special_tokens=False)
 
     with torch.no_grad():
         fwd_extra: dict[str, Any] = {"logits_to_keep": 1} if _supports_logits_to_keep(model) else {}
         cache = DynamicCache(config=model.config)
-        inp_pref = torch.tensor([ids_pref], dtype=torch.long, device=device)
-        out = model(input_ids=inp_pref, past_key_values=cache, use_cache=True, **fwd_extra)
+        inp_base = torch.tensor([ids_base], dtype=torch.long, device=device)
+        out = model(input_ids=inp_base, past_key_values=cache, use_cache=True, **fwd_extra)
         prompt_snap = _snapshot_cache_tensors(out.past_key_values)
-        prompt_len = len(ids_pref)
+        base_len = len(ids_base)
+        past = out.past_key_values
+        cur_pos = base_len
+
+        # Open Stage-1 <think> without re-prefilling the user prompt
+        if ids_open:
+            o_in = torch.tensor([ids_open], dtype=torch.long, device=device)
+            o_pos = torch.arange(cur_pos, cur_pos + len(ids_open), dtype=torch.long, device=device)
+            out = model(input_ids=o_in, past_key_values=past, cache_position=o_pos, use_cache=True, **fwd_extra)
+            past = out.past_key_values
+            cur_pos += len(ids_open)
 
         # Stage 1: Decode <think> up to budget_b tokens
         think_ids: list[int] = []
-        past = out.past_key_values
-        cur_pos = prompt_len
         next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())
         closed_naturally = False
         for _ in range(max(1, int(budget_b))):
@@ -371,22 +392,20 @@ def generate_end_to_end_zerotok(
                 break
             step_in = torch.tensor([[next_tok_id]], dtype=torch.long, device=device)
             step_pos = torch.tensor([cur_pos], dtype=torch.long, device=device)
-            out = model(input_ids=step_in, past_key_values=past, cache_position=step_pos, use_cache=True)
+            out = model(input_ids=step_in, past_key_values=past, cache_position=step_pos, use_cache=True, **fwd_extra)
             past = out.past_key_values
             cur_pos += 1
             next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())
 
-        # Splice P_TERM + </think>\n if unclosed
-        if not closed_naturally:
-            splice_ids = pterm_close_seq
-            if splice_ids:
-                s_in = torch.tensor([splice_ids], dtype=torch.long, device=device)
-                s_pos = torch.arange(cur_pos, cur_pos + len(splice_ids), dtype=torch.long, device=device)
-                out = model(input_ids=s_in, past_key_values=past, cache_position=s_pos, use_cache=True, **fwd_extra)
-                past = out.past_key_values
-                cur_pos += len(splice_ids)
+        # Feed P_TERM if truncated (before closing </think>)
+        if (not closed_naturally) and (not evict_think_kv) and pterm_ids:
+            p_in = torch.tensor([pterm_ids], dtype=torch.long, device=device)
+            p_pos = torch.arange(cur_pos, cur_pos + len(pterm_ids), dtype=torch.long, device=device)
+            out = model(input_ids=p_in, past_key_values=past, cache_position=p_pos, use_cache=True, **fwd_extra)
+            past = out.past_key_values
+            cur_pos += len(pterm_ids)
 
-        # In-place zero-token state surgery (no Turn-2 re-prefill!)
+        # In-place zero-token state surgery BEFORE the final </think> boundary (no Turn-2 re-prefill!)
         t_surg0 = time.perf_counter()
         mem_stats = _apply_snapshot_surgery(
             past,
@@ -398,14 +417,21 @@ def generate_end_to_end_zerotok(
         surgery_ms = (time.perf_counter() - t_surg0) * 1000.0
         del prompt_snap
 
-        # Feed separator token after state surgery to emit step-0 answer logits
-        sep_ids = close_seq[-1:] if close_seq else [ids_pref[-1]]
-        start_pos = prompt_len if mem_stats["n_evicted_kv"] > 0 else cur_pos
-        sep_in = torch.tensor([sep_ids], dtype=torch.long, device=device)
-        sep_pos = torch.tensor([start_pos], dtype=torch.long, device=device)
-        out = model(input_ids=sep_in, past_key_values=past, cache_position=sep_pos, use_cache=True)
+        # Transition cleanly into post-</think> Answer Mode so neither KV nor recurrent state stays in <think>
+        if mem_stats["n_evicted_kv"] > 0:
+            bridge_ids = evict_close_ids or close_tail_ids or [ids_base[-1]]
+            start_pos = base_len
+        elif not closed_naturally:
+            bridge_ids = close_tail_ids or post_ws_ids or [ids_base[-1]]
+            start_pos = cur_pos
+        else:
+            bridge_ids = post_ws_ids or [ids_base[-1]]
+            start_pos = cur_pos
+        b_in = torch.tensor([bridge_ids], dtype=torch.long, device=device)
+        b_pos = torch.arange(start_pos, start_pos + len(bridge_ids), dtype=torch.long, device=device)
+        out = model(input_ids=b_in, past_key_values=past, cache_position=b_pos, use_cache=True, **fwd_extra)
         past = out.past_key_values
-        cur_pos = start_pos + 1
+        cur_pos = start_pos + len(bridge_ids)
 
         # Stage 2: Decode final answer
         ans_ids: list[int] = []
@@ -416,7 +442,7 @@ def generate_end_to_end_zerotok(
                 break
             step_in = torch.tensor([[next_tok_id]], dtype=torch.long, device=device)
             step_pos = torch.tensor([cur_pos], dtype=torch.long, device=device)
-            out = model(input_ids=step_in, past_key_values=past, cache_position=step_pos, use_cache=True)
+            out = model(input_ids=step_in, past_key_values=past, cache_position=step_pos, use_cache=True, **fwd_extra)
             past = out.past_key_values
             cur_pos += 1
             next_tok_id = int(torch.argmax(out.logits[:, -1, :], dim=-1).item())

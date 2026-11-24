@@ -2,7 +2,7 @@
 % Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions (Qwen/Qwen3.5-4B)
 \begin{table}[t!]
 \centering
-\caption{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{1,4,8,16,32\}$ on \texttt{Qwen3.5-4B}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{\text{hurt}}$ (with $\alpha=0.00$ isolating clean \texttt{</think>} closure on DeltaNet Blend), \texttt{IFEval++}-style paraphrase F1, Stage-2 \texttt{solve\_first} bridge replays, \texttt{Qwen3-4B} published external baselines (complementary to Table~\ref{tab:main_results}), and full \textbf{M2-ZeroTok} / \textbf{M2-Adapt} auxiliary metrics (where $\text{OAA}_{512}$ reflects $T_{\text{delib}} = T_{\text{probe}} + T_{\text{think}} \le 544$ on symbolic escalations).}
+\caption{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{1,4,8,16,32\}$ on \texttt{Qwen3.5-4B}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{\text{hurt}}$ (with $\alpha=0.00$ isolating clean \texttt{</think>} closure on DeltaNet Blend), \texttt{IFEval++} and \texttt{Qwen3.5-9B} LLM-rewrite paraphrase F1, Stage-2 \texttt{solve\_first} bridge replays, published external baselines and empirical \textbf{C-BARR + PromptRep} composition across all three anchors (complementary to Table~\ref{tab:main_results}), and \textbf{M2-ZeroTok} (regular / Strict-$B\!=\!0$) and \textbf{M2-Adapt} (plus $\texttt{dev\_60}$-calibrated \textbf{Adapt+State}) auxiliary metrics.}
 \label{tab:extensions_w7}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
@@ -15,6 +15,7 @@ Gate-2 Probe ($K=8$) & $\tau^*=0.850$ & 84.7 & 85.1 & 78.0 & 356 \\
 Gate-2 Probe ($K=16$) & $\tau^*=0.575$ & 84.5 & 85.1 & 78.0 & 358 \\
 Gate-2 Probe ($K=32$, full) & $\tau^*=0.650$ & 84.6 & 84.9 & 77.7 & 360 \\
 Prefill MLP (\texttt{Qwen3.5-4B}) & Zero-Gen ($\tau^*=0.525$) & 84.1 & 84.9 & 77.8 & 357 \\
+Prefill MLP (\texttt{Qwen3-4B}) & Zero-Gen ($\tau^*=0.850$) & 82.8 & 82.9 & 76.4 & 325 \\
 Prefill MLP (\texttt{SmolLM3-3B}) & Zero-Gen ($\tau^*=0.850$) & 66.8 & 69.6 & 63.4 & 308 \\
 \midrule
 \textbf{Mechanistic / Robustness Test} & \textbf{Condition} & \textbf{Overall / Prec F1} & \textbf{Inhib.\ / Plan F1} & \textbf{Struct.\ / Scope} & $\mathbf{N}$ \\
@@ -34,26 +35,40 @@ Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L) & 86.2 & 94.9 & 86.0 &
 \midrule
 Gate-1 Regex Screen (Model-Agnostic) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\to$ 78.9 & 86.7 $\to$ 76.1 & Lexical Rules & 450 \\
 Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.2 $\to$ 82.6 & 74.3 $\to$ 76.2 & Hidden $L/2$ & 450 \\
+Gate-1 Regex Screen (LLM-Para) & Orig.\ $\to$ LLM Rewrite & 86.0 $\to$ 60.9 & 86.7 $\to$ 64.0 & Lexical Rules & 450 \\
+Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ LLM Rewrite & 81.2 $\to$ 79.8 & 74.3 $\to$ 69.9 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{Qwen3-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 82.3 $\to$ 84.1 & 77.3 $\to$ 78.0 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{Qwen3-4B}) & Orig.\ $\to$ LLM Rewrite & 82.3 $\to$ 81.1 & 77.3 $\to$ 70.5 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.1 $\to$ 81.7 & 69.2 $\to$ 70.8 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ LLM Rewrite & 81.1 $\to$ 82.4 & 69.2 $\to$ 70.9 & Hidden $L/2$ & 450 \\
 Stage-2 Bridge (\texttt{Qwen3.5-4B}) & Classic $\to$ \texttt{solve\_first} & 84.6 $\to$ 84.3 & $\text{OAA}_{250}$ 84.9 $\to$ 84.4 & $p=0.50$ (17 rep.) & 450 \\
 Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.5 $\to$ 67.0 & $\text{OAA}_{250}$ 72.0 $\to$ 69.6 & $p=0.0614$ (139 rep.) & 450 \\
 \midrule
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 85.7 & $\text{OAA}_{250}$ 86.0 & Tok 351 ($\Delta\text{PR}_0$ $+0.0$\,pp, $p=0.77$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 86.9 & $\text{OAA}_{250}$ 44.7 & Tok 621 ($\Delta\text{PR}_0$ $+1.2$\,pp, $p=0.30$) & 450 \\
 \texttt{s1} Budget Force ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 81.4 & $\text{OAA}_{250}$ 79.6 & Tok 567 ($\Delta\mathbf{M2}$ $+0.9$\,pp, $p=0.16$) & 450 \\
 Prompt Rep.\ ($B=0$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 82.8 & $\text{OAA}_{250}$ 82.2 & Tok 265 ($\Delta\mathbf{M2}$ $-0.6$\,pp, $p=1.00$) & 450 \\
 Prompt Rep.\ ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 80.5 & $\text{OAA}_{250}$ 79.3 & Tok 564 ($\Delta\mathbf{M2}$ $+1.8$\,pp, $p=0.18$) & 450 \\
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3-4B}) & Composed C-BARR & Macro 82.6 & $\text{OAA}_{250}$ 82.2 & Tok 342 ($\Delta\text{PR}_0$ $-0.2$\,pp, $p=1.00$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3-4B}) & Composed C-BARR & Macro 83.2 & $\text{OAA}_{250}$ 57.1 & Tok 455 ($\Delta\text{PR}_0$ $+0.3$\,pp, $p=1.00$) & 450 \\
+\texttt{s1} Budget Force ($B=250$) (\texttt{SmolLM3-3B}) & Published Baseline & Macro 72.6 & $\text{OAA}_{250}$ 76.9 & Tok 500 ($\Delta\mathbf{M2}$ $-4.1$\,pp, $p=0.0128$) & 450 \\
+Prompt Rep.\ ($B=0$) (\texttt{SmolLM3-3B}) & Published Baseline & Macro 68.5 & $\text{OAA}_{250}$ 69.3 & Tok 256 ($\Delta\mathbf{M2}$ $+0.0$\,pp, $p=0.17$) & 450 \\
+Prompt Rep.\ ($B=250$) (\texttt{SmolLM3-3B}) & Published Baseline & Macro 73.6 & $\text{OAA}_{250}$ 76.7 & Tok 500 ($\Delta\mathbf{M2}$ $-5.1$\,pp, $p=0.022$) & 450 \\
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{SmolLM3-3B}) & Composed C-BARR & Macro 66.2 & $\text{OAA}_{250}$ 68.9 & Tok 333 ($\Delta\text{PR}_0$ $-2.3$\,pp, $p=0.80$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{SmolLM3-3B}) & Composed C-BARR & Macro 72.5 & $\text{OAA}_{250}$ 48.2 & Tok 431 ($\Delta\text{PR}_0$ $+4.0$\,pp, $p=1.92 \times 10^{-4}$) & 450 \\
 \midrule
-M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 & $\text{OAA}_{250}$ 57.6 & Tok 447 & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 55.0 / Str.\ 53.6 & $\text{OAA}_{250}$ 57.6 & Tok 447 / 435 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 58.5 & $\text{OAA}_{512}$ 43.3 & Tok 639 ($p=8.84 \times 10^{-75}$) & 450 \\
-M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 & $\text{OAA}_{250}$ 70.4 & Tok 393 & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 / Str.\ 68.3 & $\text{OAA}_{250}$ 70.4 & Tok 393 / 365 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 75.2 & $\text{OAA}_{512}$ 52.0 & Tok 613 ($p=5.61 \times 10^{-76}$) & 450 \\
-M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 & $\text{OAA}_{250}$ 84.4 & Tok 361 & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 / Str.\ 82.6 & $\text{OAA}_{250}$ 84.4 & Tok 361 / 346 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 86.9 & $\text{OAA}_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
-M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 & $\text{OAA}_{250}$ 86.4 & Tok 385 & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 / Str.\ 87.7 & $\text{OAA}_{250}$ 86.4 & Tok 385 / 374 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 88.5 & $\text{OAA}_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
-M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 & $\text{OAA}_{250}$ 80.9 & Tok 346 & 450 \\
+M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 / Str.\ 81.4 & $\text{OAA}_{250}$ 80.9 & Tok 346 / 330 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 84.4 & $\text{OAA}_{512}$ 59.3 & Tok 487 ($p=1.04 \times 10^{-14}$) & 450 \\
-M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 & $\text{OAA}_{250}$ 72.2 & Tok 360 & 450 \\
-M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 77.2 & $\text{OAA}_{512}$ 59.8 & Tok 531 ($p=0.0034$) & 450 \\
+M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 / Str.\ 69.7 & $\text{OAA}_{250}$ 72.2 & Tok 360 / 344 & 450 \\
+M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 77.2 / St.\ 77.2 & $\text{OAA}_{512}$ 59.8 & Tok 531 / 514 ($p=0.0034$) & 450 \\
 \bottomrule
 \end{tabular}}
 \end{table}
