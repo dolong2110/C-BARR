@@ -4,10 +4,10 @@
   "code_version": "0.6.3",
   "git_rev": "8e1cb11-dirty",
   "run_id": "20261121T164216Z",
-  "sync_seq": 10,
-  "result_version": "v0.6.3+m10",
-  "sync_label": "spotlight-v07-track-E-state-adapt",
-  "updated_utc": "2026-11-24T02:59:09Z",
+  "sync_seq": 11,
+  "result_version": "v0.6.3+m11",
+  "sync_label": "spotlight-v07-track-C-symmetry",
+  "updated_utc": "2026-11-24T04:23:55Z",
   "calibration": {
     "code_version": "0.6.3",
     "git_rev": "8e1cb11-dirty",
@@ -44,6 +44,7 @@
     "calibration_summary.json": "6983f48cd7f545828d46e18597f4824064ca73fd11b80c87ec1d14f9be316dc6",
     "eval_450_m2v2_comparison.json": "7db0523f01b4fd950c8ef12cb9fa3d03c8bca186880eb2e3c453ca8498c8c78f",
     "ext_deltanet_blend_evict_kv.json": "1ed0eb3177b9bb93576b4e5364dc82246fe2c5c549aa874ecc1617feb036fb58",
+    "ext_external_baselines.json": "9cf6779d969ffbe87225be06c2d3180c0b25517e8a4927c30468cb374dc38988",
     "ext_ifbench_ood.json": "694088595a85ef704ad50e7a3f58351b6f895db3fa580a7f7a77a45d45e4f22c",
     "ext_m2_state_adaptive.json": "8f01ed9cdf0cb625e6f010609ace9148b0b209532a587ee28f997864c97c0a4e",
     "ext_math500_eval.json": "4b15b91a4f71cdf6731cc46f9b366fc883c90764fa25e25353b44c1c81cd63a7",
@@ -64,6 +65,8 @@
     "ext_m2_state_adaptive_cache.jsonl.gz": "9ad6e1a766677216c4c7116561d1e57337e8e6adecce1985839ce8691f111191",
     "ext_dev60_state_cache.jsonl.gz": "b27388ca2d9457938d1237cb9839fc1d80dbd5ad8bde1cca1efc15db3d819fed",
     "ext_zerotok_latency_cache.jsonl.gz": "64000cde047ac6168d0c1080d45978af71d7dde8cc598e621273a9034529adc4",
-    "ext_math500_cache.jsonl.gz": "61faee3ad8c1b03e7a681c6b3a14837581c69941c63e1496b6e0387a8405a854"
+    "ext_math500_cache.jsonl.gz": "61faee3ad8c1b03e7a681c6b3a14837581c69941c63e1496b6e0387a8405a854",
+    "ext_external_baselines_cache.jsonl.gz": "632fda4cdf1dad18d8b6daad8d5eed9191a559b2f92f861e73790ede64514461",
+    "ext_promptrep_comp_cache.jsonl.gz": "03b1f94690ad0a7fb5b17314fb31dd2cb91342eb553905a2186781185aba2a2f"
   }
 }

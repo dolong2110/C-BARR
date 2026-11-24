@@ -4,10 +4,10 @@
   "code_version": "0.6.8",
   "git_rev": "3e0aae8-dirty",
   "run_id": "20261122T225308Z",
-  "sync_seq": 5,
-  "result_version": "v0.6.8+m5",
-  "sync_label": "spotlight-v07-track-E-state-adapt",
-  "updated_utc": "2026-11-24T02:59:08Z",
+  "sync_seq": 6,
+  "result_version": "v0.6.8+m6",
+  "sync_label": "spotlight-v07-track-C-symmetry",
+  "updated_utc": "2026-11-24T04:23:56Z",
   "calibration": {
     "code_version": "0.6.8",
     "git_rev": "3e0aae8-dirty",
@@ -44,7 +44,9 @@
     "calibration_summary.json": "aafa4ec2f3c949cda86e69cc223a78472e522cfef1edb676f20c0e5e4efaac05",
     "ext_deltanet_blend_evict_kv.json": "bfe6a2540324a98aa91a39469f056c699b2ffbf723506348cc40d9bc6278917c",
     "ext_external_baselines.json": "100b284dccf5adacf772bca3089f0ca46cd54461dcc3633275d912fdc5bd2d80",
+    "ext_ifbench_ood.json": "0a7d84683eb69106b65d61bba523c004088ed6d8c7ac74f5a303405086812c1d",
     "ext_m2_state_adaptive.json": "23a39631e82c7f71500b3883620a0ac61bc68a92dd9804db93288d33674b4b36",
+    "ext_math500_eval.json": "38258bc8fb40b916418728f3f4847ef9630c0df241ee72bdaa660f01c766f1e4",
     "matrix_summary.json": "546e3fd638a81ad8cf6ea556350b62721a63be6f72f2db97326bbf3cc304add8",
     "matrix_summary_diag491.json": "546e3fd638a81ad8cf6ea556350b62721a63be6f72f2db97326bbf3cc304add8",
     "matrix_summary_strict341.json": "a033b27d969230ee0f57b1d7d528a6dd47e92725c82ff1582ba6a9eea326da73",
@@ -57,9 +59,11 @@
     "diag_ehurt_cache.jsonl.gz": "fe0a1bac9ce1e299c4ac970f025b389e7d8903e0e316b55e149e7b9c721eea54",
     "diag_controls_cache.jsonl.gz": "4e23ca768e53643fdc363e4656446d6a3a2e2418e3470e29ec4f20a8e184f28b",
     "ext_deltanet_blend_cache.jsonl.gz": "d34a768dbdbad8de611a051a4d344e71348e8667f127e3dd73478d7dc36a2619",
+    "ext_ifbench_ood_cache.jsonl.gz": "f00d7d465725cc09572e29ed68310bdca17dcafe34161785743b8e47a8120e01",
     "ext_m2_state_adaptive_cache.jsonl.gz": "6a0d8cf1507e96d186478bb0f09aabf28401569a00b865e2ca7ffe1c6ce7c838",
     "ext_dev60_state_cache.jsonl.gz": "32ca49a753f905402af4f1d4689dc0187ab3d7cea8ac05d732e97efb3bfdc5a1",
     "ext_zerotok_latency_cache.jsonl.gz": "528212581b719203b2406bbefba4765ab20dcdac703cbd9fef2dce0f337f7010",
+    "ext_math500_cache.jsonl.gz": "e380ff7fccfb23a4f32708263b3054e83871c354848ec3650f5e3fa27ee9575b",
     "ext_external_baselines_cache.jsonl.gz": "45c79fc1491b7d9562935c3892d8bc45f6d4826e1b637bf81e70a86d3283054b"
   }
 }
