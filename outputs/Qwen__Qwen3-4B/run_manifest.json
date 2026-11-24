@@ -4,10 +4,10 @@
   "code_version": "0.6.8",
   "git_rev": "3e0aae8-dirty",
   "run_id": "20261122T225308Z",
-  "sync_seq": 10,
-  "result_version": "v0.6.8+m10",
-  "sync_label": "spotlight-v07-track-C-symmetry",
-  "updated_utc": "2026-11-24T22:21:25Z",
+  "sync_seq": 11,
+  "result_version": "v0.6.8+m11",
+  "sync_label": "spotlight-v07-track-D-promptrep-comp",
+  "updated_utc": "2026-11-24T22:21:45Z",
   "calibration": {
     "code_version": "0.6.8",
     "git_rev": "3e0aae8-dirty",
@@ -43,7 +43,7 @@
   "artifact_sha256": {
     "calibration_summary.json": "aafa4ec2f3c949cda86e69cc223a78472e522cfef1edb676f20c0e5e4efaac05",
     "ext_deltanet_blend_evict_kv.json": "bfe6a2540324a98aa91a39469f056c699b2ffbf723506348cc40d9bc6278917c",
-    "ext_external_baselines.json": "23fa0ca4f6181734a8659bbaac3cec3af9851ac2f5f454a80329a45087a0f93f",
+    "ext_external_baselines.json": "227d9afc9b15c9b2e4e2f407e302c3d1a5d81f63aba1bd79317029bdf9dbb4bf",
     "ext_ifbench_ood.json": "751e7d0b51fbfd92b5fe27b1144276c2ce6e50e3ea4766488dee499f49f6d92b",
     "ext_m2_state_adaptive.json": "933e373e5cf2a185d59b8cf3c6666b8bdd4cbda0bbfb4bb99d7b967c4619c0ca",
     "ext_math500_eval.json": "8b1a53155aa2cf2f8da53b0c28aa4e98955024a7b5e8a1c2b0b96dd634df677c",
