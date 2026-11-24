@@ -1,7 +1,7 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
-  "code_version": "0.7.1",
-  "git_rev": "39e4b98-dirty",
+  "code_version": "0.7.3",
+  "git_rev": "8925cc6-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.058333333333333334,
@@ -411,12 +411,12 @@
     "n_escalated_benchmarked": 88,
     "escalated_m2_mean_s": 16.281225815100253,
     "escalated_m2_p95_s": 31.5902761484643,
-    "escalated_zerotok_mean_s": 26.573984006313946,
-    "escalated_zerotok_p95_s": 35.22964627118781,
-    "escalated_speedup_m2_over_zt": 0.6126753824805439,
-    "mean_surgery_overhead_ms": 0.6726498884910886,
+    "escalated_zerotok_mean_s": 15.392248569797216,
+    "escalated_zerotok_p95_s": 32.10643444242887,
+    "escalated_speedup_m2_over_zt": 1.057754865461788,
+    "mean_surgery_overhead_ms": 0.6512728181074966,
     "eval450_m2_mean_s": 9.498071873940793,
-    "eval450_zerotok_mean_s": 11.510877920222581,
-    "eval450_zerotok_p95_s": 31.789108234643937
+    "eval450_zerotok_mean_s": 9.32422743485931,
+    "eval450_zerotok_p95_s": 25.674644279293698
   }
 }

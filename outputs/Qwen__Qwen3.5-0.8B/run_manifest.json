@@ -4,10 +4,10 @@
   "code_version": "0.6.3",
   "git_rev": "b3c156f-dirty",
   "run_id": "20261121T164216Z",
-  "sync_seq": 8,
-  "result_version": "v0.6.3+m8",
+  "sync_seq": 9,
+  "result_version": "v0.6.3+m9",
   "sync_label": "spotlight-v07-track-E-state-adapt",
-  "updated_utc": "2026-11-24T02:59:03Z",
+  "updated_utc": "2026-11-24T22:20:16Z",
   "calibration": {
     "code_version": "0.6.3",
     "git_rev": "b3c156f-dirty",
@@ -34,7 +34,7 @@
   },
   "artifact_sha256": {
     "calibration_summary.json": "e3dc79008cb8f79017314acd74c347f807a20f439f77e3a03beef6cfa26f7c4c",
-    "ext_m2_state_adaptive.json": "e1faa16b72636944548c9d5d4250fd2f1616c754ee17ac25e68f26b15693613f",
+    "ext_m2_state_adaptive.json": "1dc32e6843f02ba4a4d3d08df4a9dba6c1c8b56865ced5064a21a4f8bd115733",
     "matrix_summary.json": "f50db74ca6af11e06524d1dfd2ab4d1f9d3ee830aa383c14c2ede9cb88315361",
     "matrix_summary_strict341.json": "f50db74ca6af11e06524d1dfd2ab4d1f9d3ee830aa383c14c2ede9cb88315361",
     "tables_rows.tex": "e868b6a918e2d701765a405db120e9d0091dd327b2386f464a8f9be29d4c2847",

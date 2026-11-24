@@ -1,7 +1,7 @@
 {
   "model": "Qwen/Qwen3.5-4B",
-  "code_version": "0.7.1",
-  "git_rev": "39e4b98-dirty",
+  "code_version": "0.7.3",
+  "git_rev": "8925cc6-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.625,
@@ -411,12 +411,12 @@
     "n_escalated_benchmarked": 88,
     "escalated_m2_mean_s": 18.570686023297,
     "escalated_m2_p95_s": 43.191231980331935,
-    "escalated_zerotok_mean_s": 36.006250231114045,
-    "escalated_zerotok_p95_s": 55.829439714970064,
-    "escalated_speedup_m2_over_zt": 0.5157628440644878,
-    "mean_surgery_overhead_ms": 2.9370828679847447,
+    "escalated_zerotok_mean_s": 19.22178489663003,
+    "escalated_zerotok_p95_s": 44.56196578317322,
+    "escalated_speedup_m2_over_zt": 0.9661270336321794,
+    "mean_surgery_overhead_ms": 2.7061691401864993,
     "eval450_m2_mean_s": 12.749840903376628,
-    "eval450_zerotok_mean_s": 16.15946234846085,
-    "eval450_zerotok_p95_s": 54.59611952602863
+    "eval450_zerotok_mean_s": 12.877166905272865,
+    "eval450_zerotok_p95_s": 36.75947985015808
   }
 }
