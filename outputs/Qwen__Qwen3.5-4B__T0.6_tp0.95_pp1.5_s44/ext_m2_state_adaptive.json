@@ -1,7 +1,7 @@
 {
   "model": "Qwen/Qwen3.5-4B",
-  "code_version": "0.6.5",
-  "git_rev": "265817c-dirty",
+  "code_version": "0.7.2",
+  "git_rev": "18174d2-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.5666666666666667,
@@ -9,6 +9,9 @@
     "b1b_sym_gain_cal": -0.2972972972972973,
     "use_prec_bridge": true,
     "best_g2_tier": "m2_b64",
+    "use_state_plan": false,
+    "use_state_conf": false,
+    "use_state_prec": false,
     "base_tau_prob": 0.5249999999999999,
     "base_tau_h_high": 0.85
   },
@@ -158,6 +161,35 @@
       },
       "oaa_512": 0.8422222222222222
     },
+    "M2_ZeroTok_Strict": {
+      "slice_acc": {
+        "gsm8k_easy": 0.92,
+        "gsm8k_hard": 0.88,
+        "csqa": 0.78,
+        "ifeval_planning": 0.9166666666666666,
+        "ifeval_precision": 0.8166666666666667,
+        "ifeval_conflict": 0.7666666666666667
+      },
+      "micro_acc": 0.8422222222222222,
+      "macro_acc": 0.8466666666666667,
+      "oaa_250": 0.8422222222222222,
+      "auc_oaa_2048": 0.8102647569444444,
+      "u_005": 0.7598644444444443,
+      "mean_t_tot": 411.7888888888889,
+      "mean_calls": 1.3866666666666667,
+      "loop_rate": 0.024444444444444446,
+      "exhaust_rate": 0.0,
+      "spillover_rate": 0.0022222222222222222,
+      "bsr": {
+        "64": 0.02666666666666667,
+        "128": 0.06444444444444444,
+        "256": 0.2777777777777778,
+        "512": 0.68,
+        "1024": 0.8133333333333334,
+        "2048": 0.8422222222222222
+      },
+      "oaa_512": 0.8422222222222222
+    },
     "M2_Adapt": {
       "slice_acc": {
         "gsm8k_easy": 0.9466666666666667,
@@ -245,6 +277,45 @@
       "tok_savings_vs_base_pct": -28.12968891531775
     },
     "M2_ZeroTok_vs_M2": {
+      "base_wins": 0,
+      "method_wins": 0,
+      "discordant_n": 0,
+      "p_exact": 1.0,
+      "p_midp": 1.0,
+      "delta_macro_pp": 0.0,
+      "ci95_macro_pp": [
+        0.0,
+        0.0
+      ],
+      "tok_savings_vs_base_pct": 0.0
+    },
+    "M2_ZeroTok_Strict_vs_B1b": {
+      "base_wins": 7,
+      "method_wins": 172,
+      "discordant_n": 179,
+      "p_exact": 2.8212917776328895e-42,
+      "p_midp": 1.4673730133749153e-42,
+      "delta_macro_pp": 43.66666666666667,
+      "ci95_macro_pp": [
+        38.26739036398402,
+        48.938380985455424
+      ],
+      "tok_savings_vs_base_pct": 75.19735838247773
+    },
+    "M2_ZeroTok_Strict_vs_B0": {
+      "base_wins": 13,
+      "method_wins": 19,
+      "discordant_n": 32,
+      "p_exact": 0.37708558747544885,
+      "p_midp": 0.296206368599087,
+      "delta_macro_pp": 2.4444444444444446,
+      "ci95_macro_pp": [
+        -0.9687862770264825,
+        5.835753863002186
+      ],
+      "tok_savings_vs_base_pct": -28.12968891531775
+    },
+    "M2_ZeroTok_Strict_vs_M2": {
       "base_wins": 0,
       "method_wins": 0,
       "discordant_n": 0,
