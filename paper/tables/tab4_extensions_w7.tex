@@ -15,6 +15,7 @@ Gate-2 Probe ($K=8$) & $\tau^*=0.850$ & 84.7 & 85.1 & 78.0 & 356 \\
 Gate-2 Probe ($K=16$) & $\tau^*=0.575$ & 84.5 & 85.1 & 78.0 & 358 \\
 Gate-2 Probe ($K=32$, full) & $\tau^*=0.650$ & 84.6 & 84.9 & 77.7 & 360 \\
 Prefill MLP (\texttt{Qwen3.5-4B}) & Zero-Gen ($\tau^*=0.525$) & 84.1 & 84.9 & 77.8 & 357 \\
+Prefill MLP (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Zero-Gen ($\tau^*=0.850$) & 64.8 & 69.1 & 64.5 & 233 \\
 Prefill MLP (\texttt{Qwen3-4B}) & Zero-Gen ($\tau^*=0.850$) & 82.8 & 82.9 & 76.4 & 325 \\
 Prefill MLP (\texttt{SmolLM3-3B}) & Zero-Gen ($\tau^*=0.850$) & 66.8 & 69.6 & 63.4 & 308 \\
 \midrule
@@ -25,11 +26,21 @@ DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 0.25$ & 95.2 & 97.8 & 97.4 & 33
 DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 0.50$ & 95.2 & 98.5 & 96.1 & 336 \\
 DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 0.75$ & 94.0 & 97.8 & 94.8 & 336 \\
 DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 1.00$ & 91.7 & 94.8 & 93.5 & 336 \\
+Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.00$ & 85.4 & 84.4 & 94.1 & 137 \\
+Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.25$ & 86.1 & 82.2 & 94.1 & 137 \\
+Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.50$ & 89.1 & 88.9 & 94.1 & 137 \\
+Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.75$ & 86.9 & 91.1 & 91.2 & 137 \\
+Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 1.00$ & 89.8 & 95.6 & 94.1 & 137 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.00$ & 85.7 & 96.3 & 90.3 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.25$ & 88.1 & 96.3 & 92.3 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.50$ & 89.9 & 95.5 & 93.5 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.75$ & 91.7 & 95.5 & 93.5 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 1.00$ & 95.8 & 98.5 & 98.7 & 336 \\
+Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.00$ & 89.1 & 95.6 & 97.1 & 137 \\
+Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.25$ & 90.5 & 95.6 & 98.5 & 137 \\
+Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.50$ & 89.8 & 95.6 & 98.5 & 137 \\
+Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.75$ & 92.0 & 88.9 & 98.5 & 137 \\
+Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 1.00$ & 95.6 & 91.1 & 98.5 & 137 \\
 Dense KV Evict (\texttt{Qwen3-4B}) & KV evict (all 36L) & 93.0 & 92.9 & 100.0 & 57 \\
 Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L) & 86.2 & 94.9 & 86.0 & 80 \\
 \midrule
@@ -37,6 +48,8 @@ Gate-1 Regex Screen (Model-Agnostic) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\t
 Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.2 $\to$ 82.6 & 74.3 $\to$ 76.2 & Hidden $L/2$ & 450 \\
 Gate-1 Regex Screen (LLM-Para) & Orig.\ $\to$ LLM Rewrite & 86.0 $\to$ 60.9 & 86.7 $\to$ 64.0 & Lexical Rules & 450 \\
 Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ LLM Rewrite & 81.2 $\to$ 79.8 & 74.3 $\to$ 69.9 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Orig.\ $\to$ \texttt{IFEval++} & 84.9 $\to$ 87.2 & 79.0 $\to$ 79.8 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Orig.\ $\to$ LLM Rewrite & 84.9 $\to$ 85.6 & 79.0 $\to$ 73.1 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{Qwen3-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 82.3 $\to$ 84.1 & 77.3 $\to$ 78.0 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{Qwen3-4B}) & Orig.\ $\to$ LLM Rewrite & 82.3 $\to$ 81.1 & 77.3 $\to$ 70.5 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.1 $\to$ 81.7 & 69.2 $\to$ 70.8 & Hidden $L/2$ & 450 \\
@@ -46,6 +59,11 @@ Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.
 \midrule
 M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 85.7 & $\text{OAA}_{250}$ 86.0 & Tok 351 ($\Delta\text{PR}_0$ $+0.0$\,pp, $p=0.77$) & 450 \\
 M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 86.9 & $\text{OAA}_{250}$ 44.7 & Tok 621 ($\Delta\text{PR}_0$ $+1.2$\,pp, $p=0.30$) & 450 \\
+\texttt{s1} Budget Force ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 58.9 & $\text{OAA}_{250}$ 62.9 & Tok 486 ($\Delta\mathbf{M2}$ $+5.9$\,pp, $p=0.0066$) & 450 \\
+Prompt Rep.\ ($B=0$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 66.9 & $\text{OAA}_{250}$ 71.3 & Tok 204 ($\Delta\mathbf{M2}$ $-2.1$\,pp, $p=0.29$) & 450 \\
+Prompt Rep.\ ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 57.2 & $\text{OAA}_{250}$ 61.6 & Tok 483 ($\Delta\mathbf{M2}$ $+7.7$\,pp, $p=3.74 \times 10^{-4}$) & 450 \\
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Composed C-BARR & Macro 64.9 & $\text{OAA}_{250}$ 69.6 & Tok 241 ($\Delta\text{PR}_0$ $-2.1$\,pp, $p=0.0386$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Composed C-BARR & Macro 61.8 & $\text{OAA}_{250}$ 49.3 & Tok 489 ($\Delta\text{PR}_0$ $-5.2$\,pp, $p=0.0117$) & 450 \\
 \texttt{s1} Budget Force ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 81.4 & $\text{OAA}_{250}$ 79.6 & Tok 567 ($\Delta\mathbf{M2}$ $+0.9$\,pp, $p=0.16$) & 450 \\
 Prompt Rep.\ ($B=0$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 82.8 & $\text{OAA}_{250}$ 82.2 & Tok 265 ($\Delta\mathbf{M2}$ $-0.6$\,pp, $p=1.00$) & 450 \\
 Prompt Rep.\ ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 80.5 & $\text{OAA}_{250}$ 79.3 & Tok 564 ($\Delta\mathbf{M2}$ $+1.8$\,pp, $p=0.18$) & 450 \\
@@ -65,6 +83,8 @@ M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 86.9 & $\text{OAA}_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 / Str.\ 87.7 & $\text{OAA}_{250}$ 86.4 & Tok 385 / 374 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 88.5 & $\text{OAA}_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
+M2-ZeroTok State (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 76.3 / Str.\ 71.1 & $\text{OAA}_{250}$ 76.0 & Tok 245 / 225 & 450 \\
+M2-Adapt Multi-Cap (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 63.6 / St.\ 68.6 & $\text{OAA}_{512}$ 53.6 & Tok 389 / 384 ($p=5.46 \times 10^{-5}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 / Str.\ 81.4 & $\text{OAA}_{250}$ 80.9 & Tok 346 / 330 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 84.4 & $\text{OAA}_{512}$ 59.3 & Tok 487 ($p=1.04 \times 10^{-14}$) & 450 \\
 M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 / Str.\ 69.7 & $\text{OAA}_{250}$ 72.2 & Tok 360 / 344 & 450 \\
