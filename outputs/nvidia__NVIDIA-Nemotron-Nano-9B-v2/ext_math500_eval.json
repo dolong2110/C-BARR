@@ -1,0 +1,139 @@
+{
+  "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+  "code_version": "0.7.3",
+  "git_rev": "a8d75c1-dirty",
+  "calibration_source": "outputs/nvidia__NVIDIA-Nemotron-Nano-9B-v2/calibration_summary.json",
+  "n_problems": 200,
+  "systems": {
+    "B0": {
+      "n": 200,
+      "acc_pct": 83.0,
+      "level_acc_pct": {
+        "level_1": 97.5,
+        "level_2": 90.0,
+        "level_3": 82.5,
+        "level_4": 85.0,
+        "level_5": 60.0
+      },
+      "easy_l1_l2_pct": 93.75,
+      "hard_l4_l5_pct": 72.5,
+      "oaa_250_pct": 83.0,
+      "oaa_1024_pct": 83.0,
+      "u_005_pct": 73.5643,
+      "mean_t_tot": 471.785,
+      "loop_rate_pct": 14.499999999999998,
+      "exhaust_rate_pct": 0.0
+    },
+    "B1b": {
+      "n": 200,
+      "acc_pct": 68.5,
+      "level_acc_pct": {
+        "level_1": 92.5,
+        "level_2": 92.5,
+        "level_3": 62.5,
+        "level_4": 62.5,
+        "level_5": 32.5
+      },
+      "easy_l1_l2_pct": 92.5,
+      "hard_l4_l5_pct": 47.5,
+      "oaa_250_pct": 0.0,
+      "oaa_1024_pct": 37.0,
+      "u_005_pct": 37.1571,
+      "mean_t_tot": 1567.145,
+      "loop_rate_pct": 42.0,
+      "exhaust_rate_pct": 28.999999999999996
+    },
+    "M2_250": {
+      "n": 200,
+      "acc_pct": 82.0,
+      "level_acc_pct": {
+        "level_1": 95.0,
+        "level_2": 87.5,
+        "level_3": 87.5,
+        "level_4": 85.0,
+        "level_5": 55.00000000000001
+      },
+      "easy_l1_l2_pct": 91.25,
+      "hard_l4_l5_pct": 70.0,
+      "oaa_250_pct": 82.0,
+      "oaa_1024_pct": 82.0,
+      "u_005_pct": 70.07900000000001,
+      "mean_t_tot": 596.05,
+      "loop_rate_pct": 7.000000000000001,
+      "exhaust_rate_pct": 0.0
+    },
+    "M2_Adapt": {
+      "n": 200,
+      "acc_pct": 84.5,
+      "level_acc_pct": {
+        "level_1": 100.0,
+        "level_2": 92.5,
+        "level_3": 90.0,
+        "level_4": 85.0,
+        "level_5": 55.00000000000001
+      },
+      "easy_l1_l2_pct": 96.25,
+      "hard_l4_l5_pct": 70.0,
+      "oaa_250_pct": 0.0,
+      "oaa_1024_pct": 84.5,
+      "u_005_pct": 58.53689999999999,
+      "mean_t_tot": 1298.155,
+      "loop_rate_pct": 36.0,
+      "exhaust_rate_pct": 0.0
+    }
+  },
+  "mcnemar": {
+    "M2_250_vs_B0": {
+      "base_wins": 10,
+      "method_wins": 8,
+      "discordant_n": 18,
+      "p_exact": 0.8145294189453125,
+      "p_midp": 0.6476058959960938,
+      "delta_acc_pp": -1.0,
+      "ci95_acc_pp": [
+        -5.5,
+        3.0
+      ],
+      "tok_savings_pct": -26.339328295727917
+    },
+    "M2_250_vs_B1b": {
+      "base_wins": 5,
+      "method_wins": 32,
+      "discordant_n": 37,
+      "p_exact": 7.427530363202095e-06,
+      "p_midp": 4.255962267052382e-06,
+      "delta_acc_pp": 13.5,
+      "ci95_acc_pp": [
+        8.0,
+        19.0
+      ],
+      "tok_savings_pct": 61.965867868002
+    },
+    "M2_Adapt_vs_B0": {
+      "base_wins": 6,
+      "method_wins": 9,
+      "discordant_n": 15,
+      "p_exact": 0.60723876953125,
+      "p_midp": 0.454498291015625,
+      "delta_acc_pp": 1.5,
+      "ci95_acc_pp": [
+        -2.5,
+        5.0
+      ],
+      "tok_savings_pct": -175.1581758640058
+    },
+    "M2_Adapt_vs_B1b": {
+      "base_wins": 1,
+      "method_wins": 33,
+      "discordant_n": 34,
+      "p_exact": 4.0745362639427185e-09,
+      "p_midp": 2.0954757928848267e-09,
+      "delta_acc_pp": 16.0,
+      "ci95_acc_pp": [
+        10.5,
+        21.5
+      ],
+      "tok_savings_pct": 17.164333868276394
+    }
+  }
+}

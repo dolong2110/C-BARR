@@ -1,0 +1,78 @@
+{
+  "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+  "n_ehurt": 137,
+  "blend_conv_state": true,
+  "evict_think_kv": true,
+  "alphas": {
+    "0.00": {
+      "alpha": 0.0,
+      "n_ehurt": 137,
+      "n_blended_layers": 27,
+      "n_blended_conv": 27,
+      "n_evicted_kv": 4,
+      "overall_recovery_pct": 89.05109489051095,
+      "overall_wilson_ci95": [
+        82.72023668793956,
+        93.25171141309664
+      ],
+      "inhibition_recovery_pct": 95.55555555555556,
+      "structural_recovery_pct": 97.05882352941177
+    },
+    "0.25": {
+      "alpha": 0.25,
+      "n_ehurt": 137,
+      "n_blended_layers": 27,
+      "n_blended_conv": 27,
+      "n_evicted_kv": 4,
+      "overall_recovery_pct": 90.51094890510949,
+      "overall_wilson_ci95": [
+        84.4414936922369,
+        94.37052723500625
+      ],
+      "inhibition_recovery_pct": 95.55555555555556,
+      "structural_recovery_pct": 98.52941176470588
+    },
+    "0.50": {
+      "alpha": 0.5,
+      "n_ehurt": 137,
+      "n_blended_layers": 27,
+      "n_blended_conv": 27,
+      "n_evicted_kv": 4,
+      "overall_recovery_pct": 89.78102189781022,
+      "overall_wilson_ci95": [
+        83.57726741747267,
+        93.814717096667
+      ],
+      "inhibition_recovery_pct": 95.55555555555556,
+      "structural_recovery_pct": 98.52941176470588
+    },
+    "0.75": {
+      "alpha": 0.75,
+      "n_ehurt": 137,
+      "n_blended_layers": 27,
+      "n_blended_conv": 27,
+      "n_evicted_kv": 4,
+      "overall_recovery_pct": 91.97080291970804,
+      "overall_wilson_ci95": [
+        86.19444038577043,
+        95.45765336767967
+      ],
+      "inhibition_recovery_pct": 88.88888888888889,
+      "structural_recovery_pct": 98.52941176470588
+    },
+    "1.00": {
+      "alpha": 1.0,
+      "n_ehurt": 137,
+      "n_blended_layers": 27,
+      "n_blended_conv": 27,
+      "n_evicted_kv": 4,
+      "overall_recovery_pct": 95.62043795620438,
+      "overall_wilson_ci95": [
+        90.77469207673288,
+        97.97758374223464
+      ],
+      "inhibition_recovery_pct": 91.11111111111111,
+      "structural_recovery_pct": 98.52941176470588
+    }
+  }
+}

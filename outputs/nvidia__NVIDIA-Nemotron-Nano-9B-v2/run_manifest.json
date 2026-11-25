@@ -4,10 +4,10 @@
   "code_version": "0.7.3",
   "git_rev": "7e83dd8-dirty",
   "run_id": "20261125T131848Z",
-  "sync_seq": 1,
-  "result_version": "v0.7.3+m1",
-  "sync_label": "spotlight-v07-track-A-matrix-nvidia__NVIDIA-Nemotron-Nano-9B-v2",
-  "updated_utc": "2026-11-25T19:21:05Z",
+  "sync_seq": 2,
+  "result_version": "v0.7.3+m2",
+  "sync_label": "spotlight-v07-track-A-complete-nvidia__NVIDIA-Nemotron-Nano-9B-v2",
+  "updated_utc": "2026-11-25T23:33:36Z",
   "calibration": {
     "code_version": "0.7.3",
     "git_rev": "7e83dd8-dirty",
@@ -42,9 +42,16 @@
   },
   "artifact_sha256": {
     "calibration_summary.json": "5e857fbfd420077ed497b3af48e3dd534921e8125d2d0159daffb02ee162f12e",
+    "ext_deltanet_blend.json": "d7852a65d18a428ea465362796816c9d994ea7ca97844e4c038dd5b4f3c8569e",
+    "ext_deltanet_blend_conv_kv.json": "d7ab23b8e680e5893737ab254bdd94c38593da9dec06b9fb209f6ead72ca63f6",
+    "ext_external_baselines.json": "a34b56202f057cb4d90d56a6faa18e3d9b1150c6e86da06036a24474db8c0720",
+    "ext_ifbench_ood.json": "4f4d3723f83b831c875761e7afa9254b194d76d34d81756493020156f1afaaea",
+    "ext_m2_state_adaptive.json": "93b7663bae57285d1f14b26141976118bc1930b7ca58a09a64d143dab636d5f9",
+    "ext_math500_eval.json": "e0302018cfa883f73a086db3bbaaea0964ae99809b2f2c58e3ff5a3571dd9327",
     "matrix_summary.json": "52eec8ce1e3222bc6a10cf037ee0eafbf28d2aa30cc1c8cea88061ce98507460",
     "matrix_summary_diag491.json": "52eec8ce1e3222bc6a10cf037ee0eafbf28d2aa30cc1c8cea88061ce98507460",
     "matrix_summary_strict341.json": "427335568e3c72622197799af23d790d7cd96f5180542cbee3176f44e6de9340",
+    "prefill_mlp_summary.json": "f33e0876d35eb8ac6f67731511739298bb5a160111ef8a8007882b8eb24c0ef5",
     "tables_rows.tex": "be3f4d26d695297ba0e266694390c7a986fc9c54fe533d5329c63fa5027c472f",
     "tables_rows_diag491.tex": "be3f4d26d695297ba0e266694390c7a986fc9c54fe533d5329c63fa5027c472f",
     "tables_rows_strict341.tex": "be3f4d26d695297ba0e266694390c7a986fc9c54fe533d5329c63fa5027c472f",
@@ -52,6 +59,14 @@
     "dev_60_cache.jsonl.gz": "f656b77102645e7c36cf9369d9b0714fc51f40592867a3683cdbf320d5ad6841",
     "eval_450_cache.jsonl.gz": "92c6c5ddc610d82793f08cea3c65cca0f4762781f716b94479ec882a4843f80d",
     "diag_ehurt_cache.jsonl.gz": "40d4ecc2e5be9601193bb00180671ada19d7564b45bf135fa0ec9e3ab6bbf1bd",
-    "diag_controls_cache.jsonl.gz": "ece1b50c75553e6b03420dad078f2d63128deab025c86cae334a798f6f5a98af"
+    "diag_controls_cache.jsonl.gz": "ece1b50c75553e6b03420dad078f2d63128deab025c86cae334a798f6f5a98af",
+    "ext_deltanet_blend_cache.jsonl.gz": "f6092663520402036767aa7be59ea92733329fdef93ee41b648e4648e0611090",
+    "ext_ifbench_ood_cache.jsonl.gz": "272e159df134b0ec8e94ee5a2fe628b3c634b05852e40922583a050581d677d8",
+    "ext_m2_state_adaptive_cache.jsonl.gz": "f5961a99ba810b74446249097a39b4eb3b23d2bc9b955ebeafe633a3d7ff88c9",
+    "ext_dev60_state_cache.jsonl.gz": "b3a3847ca8a4ad3867b5a86a3cdc46b82f0bb2371d2dc095800c07abc04dc0d2",
+    "ext_zerotok_latency_cache.jsonl.gz": "d755215b77ac0a320254e93b236d2e6f45997232cfe3a3c35b8f101b7ce6e4f9",
+    "ext_math500_cache.jsonl.gz": "9b871ce526cdb5bd597f96bb441b60d8388b908a638996ef4e066a55581f5e28",
+    "ext_external_baselines_cache.jsonl.gz": "5fca0d903de848319572061f867d8a7365ede62fa014f90de8c4fbb433fb048e",
+    "ext_promptrep_comp_cache.jsonl.gz": "73ec41cf3cc9b5d20d314f1cd71c46637b3ffae157efe12ccac2a2547b2212e0"
   }
 }
