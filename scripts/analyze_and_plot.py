@@ -1300,11 +1300,17 @@ def generate_latex_table_parts(
 
     # Table 4 (Appendix B): Probe-Horizon Ablation (K=1..32) + Extended Mechanistic & External Ablations
     canon_bundles = _canonical_models(bundles.keys())
+    eb_models_cnt = sum(
+        1
+        for m in canon_bundles
+        if isinstance(bundles[m].get("ext_external_baselines"), dict)
+        and isinstance(bundles[m]["ext_external_baselines"].get("systems"), dict)
+    )
     t4_lines = [
         rf"% Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions ({t1_key})",
         r"\begin{table}[t!]",
         r"\centering",
-        rf"\caption{{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{{\text{{hurt}}}}$ (with $\alpha=0.00$ isolating clean \texttt{{</think>}} closure on DeltaNet Blend), \texttt{{IFEval++}} and \texttt{{Qwen3.5-9B}} LLM-rewrite paraphrase F1, Stage-2 \texttt{{solve\_first}} bridge replays, published external baselines and empirical \textbf{{C-BARR + PromptRep}} composition across all three anchors (complementary to Table~\ref{{tab:main_results}}), and \textbf{{M2-ZeroTok}} (regular / Strict-$B\!=\!0$) and \textbf{{M2-Adapt}} (plus $\texttt{{dev\_60}}$-calibrated \textbf{{Adapt+State}}) auxiliary metrics.}}",
+        rf"\caption{{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{{\text{{hurt}}}}$ (with $\alpha=0.00$ isolating clean \texttt{{</think>}} closure on DeltaNet / Mamba-2 Blend), \texttt{{IFEval++}} and \texttt{{Qwen3.5-9B}} LLM-rewrite paraphrase F1, Stage-2 \texttt{{solve\_first}} bridge replays, published external baselines and empirical \textbf{{C-BARR + PromptRep}} composition across all {max(1, eb_models_cnt)} anchors (complementary to Table~\ref{{tab:main_results}}), and \textbf{{M2-ZeroTok}} (regular / Strict-$B\!=\!0$) and \textbf{{M2-Adapt}} (plus $\texttt{{dev\_60}}$-calibrated \textbf{{Adapt+State}}) auxiliary metrics.}}",
         r"\label{tab:extensions_w7}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{llcccc}",
@@ -1603,7 +1609,7 @@ def generate_latex_table_parts(
         if (stats_models or {}).get(m, {}).get("l2_regularization_sensitivity")
     ]
     t5_caption = (
-        r"\caption{Robustness checks: (A) zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen rules); (B) $k$-seed stochastic anti-repetition validation ($T=0.6, p=0.95, \text{pen.}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (default)}, 0.5, 1.0\}$ across all six backbones.}"
+        rf"\caption{{Robustness checks: (A) zero-refit OOD generalization on \texttt{{allenai/IFBench\_test}} ($N=300$ prompts, 58 unseen rules); (B) $k$-seed stochastic anti-repetition validation ($T=0.6, p=0.95, \text{{pen.}}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{{0.1, 0.25\text{{ (default)}}, 0.5, 1.0\}}$ across all {len(l2_models)} backbones.}}"
         if (r6_summary or r6_sampled)
         else rf"\caption{{Robustness checks: (A) zero-refit OOD generalization on \texttt{{allenai/IFBench\_test}} ($N=300$ prompts, 58 unseen rules); (B) Gate-2 L2 inverse regularization sensitivity $C \in \{{0.1, 0.25\text{{ (default)}}, 0.5, 1.0\}}$ across all {len(l2_models)} backbones.}}"
     )
@@ -2224,6 +2230,7 @@ def plot_fig4_horizons_and_w7(
         ("Qwen/Qwen3-4B", OKABE_ITO["sky"], ":", "v", "Qwen3-4B (Same-Fam. Dense)"),
         ("Qwen/Qwen3.5-2B", OKABE_ITO["green"], "--", "^", "Qwen3.5-2B"),
         (dense_model, OKABE_ITO["orange"], "-.", "D", f"{dense_model.split('/')[-1]} (Dense)"),
+        ("nvidia/NVIDIA-Nemotron-Nano-9B-v2", OKABE_ITO["yellow"], "--", "P", "Nemotron-9B (Mamba-2)"),
     ]
     plotted_vals: list[float] = []
     seen_h: set[str] = set()
@@ -2275,8 +2282,22 @@ def plot_fig4_horizons_and_w7(
                 marker="^",
                 linestyle="-.",
                 linewidth=1.9,
-                label="Qwen3.5-4B Conv+Rec+KV Evict",
+                label="Qwen3.5-4B DeltaNet Conv+KV",
             )
+        nem_key = "nvidia/NVIDIA-Nemotron-Nano-9B-v2"
+        if nem_key in bundles:
+            nem_ck = bundles[nem_key].get("ext_deltanet_blend_conv_kv")
+            if isinstance(nem_ck, dict) and isinstance(nem_ck.get("alphas"), dict) and nem_ck["alphas"]:
+                nk_keys = sorted(nem_ck["alphas"].keys(), key=lambda x: float(x))
+                ax_r.plot(
+                    [float(nem_ck["alphas"][k]["alpha"]) for k in nk_keys],
+                    [float(nem_ck["alphas"][k]["overall_recovery_pct"]) for k in nk_keys],
+                    color=OKABE_ITO["yellow"],
+                    marker="s",
+                    linestyle="-",
+                    linewidth=1.9,
+                    label="Nemotron-9B Mamba-2 Conv+KV",
+                )
         diag_d = bundles[t_key].get("full_diag") or bundles[t_key].get("strict_diag") or {}
         if "B2a_post_anchor" in diag_d:
             ax_r.axhline(
