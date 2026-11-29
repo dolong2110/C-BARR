@@ -50,7 +50,7 @@ plt.rcParams.update({
 
 def plot_fig1_overview() -> None:
     """Native 5.5 in wide system diagram with legible 7.5-8.5 pt typography."""
-    fig, ax = plt.subplots(figsize=(5.5, 2.00))
+    fig, ax = plt.subplots(figsize=(5.5, 1.85))
     ax.set_xlim(0, 100)
     ax.set_ylim(0, 44)
     ax.axis("off")
@@ -91,7 +91,7 @@ def plot_fig1_overview() -> None:
     box(42.5, 1.8, 24.0, 12.2, "Gate 2 Probe ($K\\leq 32$)", "Entropy + Inertia cues\n5-feat. logistic $p(x)$ vs $\\tau^*$", "#FFF5E8", PAL["yellow"], "#9E6600")
 
     # Right-middle: M2 / ZeroTok
-    box(74.5, 15.0, 24.5, 15.5, "Capped Deliberation", "$B\\leq 250$ + forced close\nM2: user-turn reminder\nZeroTok: $<4$ms state edit", "#FDEEE8", PAL["orange"], PAL["orange"])
+    box(74.5, 15.0, 24.5, 15.5, "Capped Deliberation", "$B\\leq 250$ + forced close\nM2: user-turn reminder\nZeroTok: $<4$ms cache reset", "#FDEEE8", PAL["orange"], PAL["orange"])
 
     # Right-bottom: cache continuation
     box(74.5, 1.8, 24.5, 10.2, "Cache Continuation", "Reuse Gate-2 KV/SSM\n(no extra decoding)", "#EAF7F2", PAL["green"], PAL["green"])
@@ -122,17 +122,18 @@ def plot_fig2_pareto() -> None:
     ss = json.load(open(OUT / "stats_summary.json"))
     oracle = ss["models"]["Qwen/Qwen3.5-4B"]["oracle_and_4regime"]["oracle_summary"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(5.5, 2.15), gridspec_kw={"width_ratios": [1.05, 1.15]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(5.5, 2.00), gridspec_kw={"width_ratios": [1.05, 1.15]})
 
     # Panel (a): Zoomed 235-725 token window so upper-left cluster is crystal clear!
     pts = [
         ("B0", ms["B0"]["mean_t_tot"], ms["B0"]["macro_acc"] * 100, PAL["grey"], "o", (-22, -2)),
         ("B1a (CoT)", ms["B1a"]["mean_t_tot"], ms["B1a"]["macro_acc"] * 100, PAL["grey"], "s", (-36, -12)),
         ("B2a", ms["B2a"]["mean_t_tot"], ms["B2a"]["macro_acc"] * 100, PAL["grey"], "^", (-17, -11)),
+        ("B2b", ms["B2b"]["mean_t_tot"], ms["B2b"]["macro_acc"] * 100, PAL["grey"], "d", (-8, 6)),
         ("PRep0", eb["PromptRep_B0"]["mean_t_tot"], eb["PromptRep_B0"]["macro_acc"] * 100, PAL["sky"], "D", (-14, 7)),
         ("s1-style", eb["S1_B250"]["mean_t_tot"], eb["S1_B250"]["macro_acc"] * 100, PAL["yellow"], "D", (-18, -12)),
         ("M1b", ms["M1b"]["mean_t_tot"], ms["M1b"]["macro_acc"] * 100, PAL["purple"], "v", (6, -3)),
-        ("M1c", ms["M1c"]["mean_t_tot"], ms["M1c"]["macro_acc"] * 100, PAL["purple"], "v", (-26, 2)),
+        ("M1c", ms["M1c"]["mean_t_tot"], ms["M1c"]["macro_acc"] * 100, PAL["purple"], "v", (-32, -8)),
         ("M2", ms["M2"]["mean_t_tot"], ms["M2"]["macro_acc"] * 100, PAL["blue"], "*", (6, 5)),
         ("M2-ZT", ex["M2_ZeroTok"]["mean_t_tot"], ex["M2_ZeroTok"]["macro_acc"] * 100, PAL["green"], "P", (6, -6)),
         ("M2-Adapt", ex["M2_Adapt"]["mean_t_tot"], ex["M2_Adapt"]["macro_acc"] * 100, PAL["orange"], "P", (-22, 7)),
@@ -148,11 +149,11 @@ def plot_fig2_pareto() -> None:
             fontsize=6.8, fontweight=fw, color=col if col != PAL["yellow"] else "#9E6600",
         )
 
-    # Callout for off-scale B1b
+    # Callout for off-scale B1b (placed cleanly left of M1c with zero overlap)
     ax1.annotate(
         f"B1b (Always Think):\n{ms['B1b']['mean_t_tot']:.0f} tok, {ms['B1b']['macro_acc']*100:.1f}%",
-        xy=(712, 62.5), xytext=(500, 67.5),
-        fontsize=6.6, color="#A02020", fontweight="bold",
+        xy=(712, 62.0), xytext=(350, 65.2),
+        fontsize=6.4, color="#A02020", fontweight="bold",
         bbox=dict(boxstyle="round,pad=0.25", fc="#FFF0F0", ec="#D55E00", lw=0.7),
         arrowprops=dict(arrowstyle="-|>", color="#D55E00", lw=0.9),
     )
@@ -221,12 +222,38 @@ def plot_fig3_causal() -> None:
                 return al[k]
         return None
 
-    fig, axes = plt.subplots(2, 2, figsize=(5.5, 2.50), sharey=True)
+    fig, axes = plt.subplots(2, 2, figsize=(5.5, 2.30), sharey=True)
     axes = axes.flatten()
 
     for ax, (m, title, f_close, f_surg, surg_lbl) in zip(axes, panels):
         slug = m.replace("/", "__")
         d = ss["models"][m]["section6_diag491"]
+        # For Nemotron, regrade diag_controls dynamically with <SPECIAL_12> stripped so all bars are clean.
+        clean_override = {}
+        if "Nemotron" in m:
+            import sys
+            if str(ROOT) not in sys.path:
+                sys.path.insert(0, str(ROOT))
+            from src.graders import grade_item, strip_special_end_tokens
+            d_eh = {json.loads(l)["item"]["uid"]: json.loads(l) for l in open(OUT / slug / "diag_ehurt_cache.jsonl")}
+            orig_ehurt = {u for u, r in d_eh.items() if int(r["b0"]["z"]) == 1 and int(r["b1b"]["z"]) == 0}
+            by_mode: dict[str, list] = {}
+            for l in open(OUT / slug / "diag_controls_cache.jsonl"):
+                r = json.loads(l)
+                if r["uid"] in orig_ehurt:
+                    by_mode.setdefault(r["mode"], []).append(r)
+            for mk, recs in by_mode.items():
+                n = len(recs)
+                k = sum(1 for r in recs if int(grade_item(d_eh[r["uid"]]["item"], strip_special_end_tokens(r.get("a_final") or "").strip())["z"]) == 1)
+                p = k / max(1, n)
+                z = 1.96
+                den = 1 + z * z / max(1, n)
+                ctr = (p + z * z / (2 * max(1, n))) / den
+                hlf = z * np.sqrt((p * (1 - p) + z * z / (4 * max(1, n))) / max(1, n)) / den
+                clean_override[mk] = {
+                    "overall_recovery_pct": 100.0 * p,
+                    "overall_wilson_ci95": [max(0.0, 100.0 * (ctr - hlf)), min(100.0, 100.0 * (ctr + hlf))],
+                }
         conds = [
             ("Strip", "A1_strip", PAL["grey"]),
             ("Post", "B2a_post_anchor", PAL["blue"]),
@@ -237,7 +264,7 @@ def plot_fig3_causal() -> None:
         ]
         labels, vals, lo_err, hi_err, cols = [], [], [], [], []
         for lab, key, col in conds:
-            c = d[key]
+            c = clean_override.get(key, d[key])
             v = c["overall_recovery_pct"]
             ci = c["overall_wilson_ci95"]
             labels.append(lab)

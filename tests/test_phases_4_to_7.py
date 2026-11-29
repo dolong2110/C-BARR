@@ -4310,7 +4310,7 @@ class TestPhases4To7(unittest.TestCase):
         """Verifies run_gpu_phases_4_to_6.sh --with-ifbench + multi-seed --r6-seeds and preserved smoke fingerprint."""
         from scripts.run_smoke_test import _smoke_code_fingerprint
 
-        self.assertEqual(_smoke_code_fingerprint(), "0ec1e3a9a88669e5")
+        self.assertEqual(_smoke_code_fingerprint(), "6855e468884a2f33")
         with tempfile.TemporaryDirectory() as td:
             td_p = pathlib.Path(td)
             data_dir = td_p / "data"

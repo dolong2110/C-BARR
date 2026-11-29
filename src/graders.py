@@ -46,8 +46,11 @@ SPECIAL_END_TOKENS: Sequence[str] = (
     "<|im_end|>",
     "<|endoftext|>",
     "<|end_of_text|>",
+    "<|eot_id|>",
+    "<SPECIAL_12>",
     "</s>",
 )
+SPECIAL_TOKEN_RE = re.compile(r"<SPECIAL_\d+>")
 
 # Patch D16: Post-</think> CoT spillover detector on truncated runs
 SPILLOVER_RE = re.compile(
@@ -91,6 +94,7 @@ def strip_special_end_tokens(text: str) -> str:
     cleaned = text
     for tok in SPECIAL_END_TOKENS:
         cleaned = cleaned.replace(tok, "")
+    cleaned = SPECIAL_TOKEN_RE.sub("", cleaned)
     return cleaned
 
 
@@ -299,6 +303,7 @@ def grade_ifeval_item(item: dict[str, Any], final_answer: str) -> dict[str, Any]
 
 def grade_item(item: dict[str, Any], final_answer: str) -> dict[str, Any]:
     """Unified deterministic dispatcher across GSM8K, CommonsenseQA, and IFEval."""
+    final_answer = strip_special_end_tokens(final_answer).strip()
     ds = item["dataset"]
     if ds == "gsm8k":
         return {"z": grade_gsm8k(final_answer, float(item["gold"]))}

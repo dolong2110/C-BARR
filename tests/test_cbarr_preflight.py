@@ -396,6 +396,16 @@ class TestCBARRPreflight(unittest.TestCase):
         self.assertAlmostEqual(audit["variants"]["M2"]["oracle_token_overhead_ratio"], 1.5, places=6)
         self.assertAlmostEqual(audit["variants"]["M2"]["u005_gap_to_oracle"], -0.11, places=6)
 
+    def test_strip_nemotron_special_end_tokens(self) -> None:
+        from src.graders import grade_item, strip_special_end_tokens
+
+        self.assertEqual(strip_special_end_tokens('"hello world!" <SPECIAL_12>').strip(), '"hello world!"')
+        self.assertEqual(strip_special_end_tokens("answer<|eot_id|><SPECIAL_99>"), "answer")
+        self.assertEqual(
+            grade_item({"dataset": "gsm8k", "gold": 18}, "She publishes 18 vlogs per month.\n<SPECIAL_12>")["z"],
+            1,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
