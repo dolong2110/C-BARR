@@ -1,0 +1,376 @@
+\documentclass[10pt]{article}
+
+\usepackage[paperwidth=16cm, paperheight=9cm, left=0.6cm, right=0.6cm, top=0.38cm, bottom=0.35cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={C-BARR: CS388 Fall 2026 Final Project Presentation},
+  pdfauthor={Long Chau Do}
+}
+
+% ---------- UT Austin / Modern Academic Palette ----------
+\definecolor{UTNavy}{HTML}{18304B}
+\definecolor{UTOrange}{HTML}{BF5700}
+\definecolor{TealOK}{HTML}{0F766E}
+\definecolor{CrimsonBad}{HTML}{B91C1C}
+\definecolor{SlateText}{HTML}{1E293B}
+\definecolor{MutedGray}{HTML}{526071}
+\definecolor{CardBg}{HTML}{F4F6F9}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+\definecolor{AmberBg}{HTML}{FFF7ED}
+\definecolor{AmberBorder}{HTML}{EA580C}
+\definecolor{TealBg}{HTML}{F0FDFA}
+\definecolor{RedBg}{HTML}{FEF2F2}
+\definecolor{RowHi}{HTML}{EBF2FA}
+
+\pagestyle{empty}
+\renewcommand{\rmdefault}{ptm}
+\renewcommand{\familydefault}{\rmdefault}
+\DeclareMathSizes{7}{7}{7}{7}
+\DeclareMathSizes{8}{8}{7}{7}
+\DeclareMathSizes{9}{9}{7}{7}
+\DeclareMathSizes{10}{10}{7}{7}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\fboxsep}{5pt}
+\setlength{\fboxrule}{0.75pt}
+\color{SlateText}
+
+% ---------- Slide Header, Footer & Equal-Height Card Helpers ----------
+\newcommand{\slideheader}[1]{%
+  {\fontsize{12.2}{14.5}\selectfont\bfseries\color{UTNavy}#1}\par
+  \vspace{2pt}%
+  {\color{UTOrange}\rule{\textwidth}{1.5pt}}\par
+  \vspace{5pt}%
+}
+
+\newcommand{\slidefooter}[1]{%
+  \vfill
+  {\color{BorderGray}\rule{\textwidth}{0.5pt}}\par
+  \vspace{1.5pt}%
+  {\scriptsize\color{MutedGray}CS388 Fall 2026 $\cdot$ Main Track: Reasoning Methods $\cdot$ C-BARR%
+  \hfill\textbf{#1 / 7}}%
+}
+
+\newcommand{\card}[4]{% #1=width, #2=border, #3=bg, #4=body
+  \fcolorbox{#2}{#3}{%
+    \begin{minipage}[t]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}%
+      \raggedright #4%
+    \end{minipage}%
+  }%
+}
+
+\newcommand{\hcard}[5]{% #1=width, #2=height, #3=border, #4=bg, #5=body
+  \fcolorbox{#3}{#4}{%
+    \begin{minipage}[t][#2][t]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}%
+      \raggedright #5%
+    \end{minipage}%
+  }%
+}
+
+\begin{document}
+
+% ==============================================================================
+% SLIDE 1: TITLE + TRACK + HOOK (0:00 - 0:45)
+% ==============================================================================
+\noindent\colorbox{UTNavy}{%
+  \begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}%
+    \vspace{2pt}%
+    {\fontsize{14.2}{17}\selectfont\bfseries\color{white}Cascaded Budgeted Adaptive Reasoning Routing (C-BARR)}\\[2.5pt]
+    {\small\color{white!82!UTNavy}Controlling Budget Exhaustion and Constraint Drift Across Hybrid and Dense LLMs}\\[5.5pt]
+    {\footnotesize\color{white}\textbf{Long Chau Do} \quad$\cdot$\quad The University of Texas at Austin \quad$\cdot$\quad CS388 NLP (Fall 2026)}\\[5pt]
+    \colorbox{UTOrange}{\footnotesize\bfseries\color{white}\,Main Track: Reasoning Methods (Inference and Grounding)\,}%
+    \vspace{2.5pt}%
+  \end{minipage}%
+}\par
+\vspace{1pt}%
+{\color{UTOrange}\rule{\textwidth}{1.8pt}}\par
+\vspace{6pt}
+
+{\small\bfseries\color{UTNavy}The Bottleneck: Under an Interactive 2,048-Token Cap, Always-Thinking Breaks}\par
+\vspace{5pt}
+
+\noindent
+\hcard{0.488\textwidth}{1.75cm}{TealOK}{TealBg}{%
+  {\footnotesize\bfseries\color{TealOK}Direct Non-Thinking (\textbf{B0}) on \texttt{Qwen3.5-4B}}\\[3.5pt]
+  {\fontsize{16.5}{18.5}\selectfont\bfseries\color{TealOK}84.1\%}\; {\footnotesize MacroAcc $\cdot$ \textbf{0\%} exh.\ $\cdot$ \textbf{11.5\,s}/prompt}\\[3.5pt]
+  {\scriptsize Clean formatting compliance and strong reasoning out of the box.}%
+}%
+\hfill
+\hcard{0.488\textwidth}{1.75cm}{CrimsonBad}{RedBg}{%
+  {\footnotesize\bfseries\color{CrimsonBad}Always-Thinking (\textbf{B1b}, $B=2048$) on \texttt{Qwen3.5-4B}}\\[3.5pt]
+  {\fontsize{16.5}{18.5}\selectfont\bfseries\color{CrimsonBad}30.2\%}\; {\footnotesize MacroAcc $\cdot$ \textbf{63.8\%} exh.\ $\cdot$ \textbf{63.6\,s}/prompt}\\[3.5pt]
+  {\scriptsize $5.5\times$ slower; fails to close \texttt{</think>} and returns empty answers.}%
+}\par
+\vspace{6pt}
+
+\noindent
+\card{\textwidth}{BorderGray}{CardBg}{%
+  \footnotesize
+  \textbf{\color{UTNavy}Two Failure Modes (7 Models $\le 9$B):}\;\;
+  \textbf{\color{CrimsonBad}(1) Budget Exhaustion} ($11\%$--$96\%$ empty)\;\;$\cdot$\;\;
+  \textbf{\color{UTOrange}(2) Constraint Drift} (breaking rules \textbf{B0} passes)%
+}
+\slidefooter{1}
+
+\newpage
+% ==============================================================================
+% SLIDE 2: METHODOLOGY - C-BARR ARCHITECTURE (0:45 - 1:45)
+% ==============================================================================
+\slideheader{C-BARR Cascades Rule Screening, 32-Token Probing, and Capped Restoration}
+
+\begin{center}
+  \vspace{-7pt}
+  \fcolorbox{BorderGray}{white}{%
+    \includegraphics[height=3.65cm]{figures/cs388_fig1_overview.pdf}%
+  }
+  \vspace{-5pt}
+\end{center}
+\vspace{3pt}
+
+\noindent
+\hcard{0.318\textwidth}{1.75cm}{UTNavy}{CardBg}{%
+  {\footnotesize\bfseries\color{UTNavy}1. Gate 1 ($<1$\,ms Regex)}\\[2.5pt]
+  {\scriptsize 25 IFEval constraint rules.\\[1.5pt]
+  Pure format $\to$ direct ($B=0$).\\[1.5pt]
+  Planning $\to$ escalate + extract $\le 30$-word reminder $c(x)$.}%
+}%
+\hfill
+\hcard{0.318\textwidth}{1.75cm}{UTOrange}{AmberBg}{%
+  {\footnotesize\bfseries\color{UTOrange}2. Gate 2 ($K \le 32$ Probe)}\\[2.5pt]
+  {\scriptsize Non-thinking probe retaining KV/SSM cache $\mathcal{C}_1$.\\[1.5pt]
+  5-feat.\ logistic router calibrated on 120 prompts ($\texttt{seed\_60}+\texttt{dev\_60}$).}%
+}%
+\hfill
+\hcard{0.334\textwidth}{1.75cm}{TealOK}{TealBg}{%
+  {\footnotesize\bfseries\color{TealOK}3. Capped Deliberation}\\[2.5pt]
+  {\scriptsize \textbf{Primary M2:} $B \in \{64,128,250\}$ + forced \texttt{</think>} + user-turn $c(x)$.\\[1.5pt]
+  \textbf{Exploratory:} $<4$\,ms cache reset (\textbf{ZeroTok}) \& $B \le 512$ (\textbf{Adapt+State}).}%
+}
+\slidefooter{2}
+
+\newpage
+% ==============================================================================
+% SLIDE 3: EXPERIMENTAL SETUP (1:45 - 2:25)
+% ==============================================================================
+\slideheader{Evaluation: 7 Models, 3 Vendors, Fair CoT Baselines, and Real GPU Cost}
+
+\vspace{2pt}
+\noindent
+\hcard{0.316\textwidth}{4.55cm}{UTNavy}{CardBg}{%
+  {\small\bfseries\color{UTNavy}7 Frozen Models ($\le 9$B)}\\[6pt]
+  {\scriptsize
+  \textbf{Hybrid DeltaNet (\texttt{Qwen3.5}):}\\
+  \texttt{0.8B}, \texttt{2B}, \texttt{4B}, \texttt{9B}\\[6pt]
+  \textbf{Hybrid Mamba-2:}\\
+  \texttt{Nemotron-Nano-9B-v2}\\[6pt]
+  \textbf{Dense 36L GQA:}\\
+  \texttt{Qwen3-4B}, \texttt{SmolLM3-3B}\\[8pt]
+  {\color{MutedGray}All \texttt{bfloat16} on NVIDIA L40 (46\,GB); greedy primary + 3-seed sampling on 2 anchor models.}}%
+}%
+\hfill
+\hcard{0.322\textwidth}{4.55cm}{UTOrange}{AmberBg}{%
+  {\small\bfseries\color{UTOrange}Benchmarks \& Splits}\\[6pt]
+  {\scriptsize
+  \textbf{Calibration (disjoint):}\\
+  $\texttt{seed\_60}$ ($60$) + $\texttt{dev\_60}$ ($60$)\\[6pt]
+  \textbf{Primary $\texttt{eval\_450}$ ($N=450$):}\\
+  GSM8K Easy/Hard ($150$), CSQA ($150$), IFEval Plan/Form./Conf.\ ($150$)\\[6pt]
+  \textbf{OOD \& Diagnostics:}\\
+  \texttt{IFBench} ($300$, 58 unseen rules), \texttt{MATH-500} ($200$, L1--L5), $\texttt{diag\_491}$ ($E_{\text{hurt}}$).}%
+}%
+\hfill
+\hcard{0.332\textwidth}{4.55cm}{TealOK}{TealBg}{%
+  {\small\bfseries\color{TealOK}Baselines \& Cost Metrics}\\[6pt]
+  {\scriptsize
+  \textbf{8 Comparison Baselines:}\\
+  Direct \textbf{B0}, Zero-Shot CoT \textbf{B1a}, Always-Think \textbf{B1b}, Self-Selective \textbf{B2a}, Random \textbf{B2b}, Uncapped \textbf{M1a--c}, \texttt{s1}$_{250}$, \textbf{PRep}$_0$ / \textbf{PRep}$_{250}$\\[6pt]
+  \textbf{Quality + Inference Cost:}\\
+  MacroAcc, $U_{0.05}$ ($-5$\,pp/250t), tokens, calls, L40 latency, Holm-4 exact McNemar.}%
+}\par
+\vspace{8pt}
+
+\noindent
+\card{\textwidth}{BorderGray}{white}{%
+  \footnotesize\centering
+  \textbf{\color{UTNavy}Track 5.2.2 Compliance:} Compares C-BARR against CoT and simpler prompting, isolates component contributions via leave-one-out ablations, and reports both answer quality and measured GPU inference cost.%
+}
+\slidefooter{3}
+
+\newpage
+% ==============================================================================
+% SLIDE 4: MAIN RESULTS + HONEST NEGATIVE FINDING + SAMPLING REVERSAL (2:25 - 3:30)
+% ==============================================================================
+\slideheader{Primary M2 Eliminates Exhaustion \& Beats B2a, but Ties B0 at Higher Cost}
+
+\noindent
+\begin{minipage}[t]{0.445\textwidth}
+  \vspace{0pt}
+  \fcolorbox{BorderGray}{white}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \centering
+      {\scriptsize\bfseries\color{UTNavy}Accuracy vs.\ Tokens (\texttt{Qwen3.5-4B}, $N=450$)}\\[2pt]
+      \includegraphics[trim=0 0 215 15, clip, width=0.98\linewidth]{figures/cs388_fig2_pareto.pdf}%
+    \end{minipage}%
+  }
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.53\textwidth}
+  \vspace{0pt}
+  {\scriptsize\renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Anchor Model} & \textbf{B0} & \textbf{B1b} (exh.) & \textbf{\color{UTNavy}M2} & \textbf{Adapt+S} \\
+    \midrule
+    \texttt{Qwen3.5-4B}  & $84.1$ {\tiny(312t)} & $30.2$ {\tiny(64\%)} & \textbf{\color{UTNavy}$84.6$} {\tiny(360t)} & $86.9$ {\tiny(621t)} \\
+    \texttt{Nemotron-9B} & $85.9$ {\tiny(191t)} & $64.4$ {\tiny(17\%)} & \textbf{\color{UTNavy}$83.7$} {\tiny(231t)} & $84.3$ {\tiny(389t)} \\
+    \texttt{Qwen3-4B}    & $82.3$ {\tiny(279t)} & $69.6$ {\tiny(16\%)} & \textbf{\color{UTNavy}$82.3$} {\tiny(344t)} & $84.4$ {\tiny(487t)} \\
+    \texttt{SmolLM3-3B}  & $67.2$ {\tiny(249t)} & $69.4$ {\tiny(11\%)} & \textbf{\color{UTNavy}$68.5$} {\tiny(371t)} & \textbf{\color{TealOK}$77.2$} {\tiny(514t)} \\
+    \bottomrule
+  \end{tabular}}\\[5pt]
+  {\scriptsize
+  {\color{TealOK}$\bullet$} \textbf{Wins:} $0\%$ exhaustion; \textbf{$2.7\times$--$5.1\times$ faster} than \textbf{B1b}; beats \textbf{B2a} on \textbf{5/7} models ($p_{\text{Holm},4} \le 0.05$).\\[3pt]
+  {\color{CrimsonBad}$\bullet$} \textbf{Honest Negative Result:} \textbf{M2} does \emph{not} beat \textbf{B0} ($-2.2$ to $+1.9$\,pp, $p_{\text{Holm},4} \ge 0.11$) at \textbf{$+15\%$--$49\%$ tokens}; \textbf{PRep}$_0$ matches/edges \textbf{M2} on 4/4 anchors.\\[3pt]
+  {\color{UTNavy}$\bullet$} \textbf{Exploratory Greedy ($B \le 512$):} $+10.1$\,pp on \texttt{SmolLM3-3B} ($p=7.4\times10^{-7}$) and $+7.5$\,pp on \texttt{Qwen3.5-2B} ($p=0.0013$).}
+\end{minipage}\par
+\vspace{5pt}
+
+\noindent
+\card{\textwidth}{AmberBorder}{AmberBg}{%
+  \scriptsize
+  \textbf{\color{UTOrange}Crucial 3-Seed Sampling Reversal (\texttt{SmolLM3-3B}, $T=0.6, p=0.95$):}\;
+  \textbf{\color{UTNavy}B1b leads at $74.6 \pm 1.4\%$} vs.\ \textbf{M2-Adapt} ($70.4\%$), \textbf{M2-Adapt+State} ($70.1\%$), \textbf{M2} ($66.4\%$), and \textbf{B0} ($65.9\%$).%
+}
+\slidefooter{4}
+
+\newpage
+% ==============================================================================
+% SLIDE 5: LEAVE-ONE-OUT ABLATIONS & OOD GENERALIZATION (3:30 - 4:15)
+% ==============================================================================
+\slideheader{Ablations Show the Forced-Close Cap---Not Routing---Drives M2's Effect}
+
+\vspace{2pt}
+\noindent
+\begin{minipage}[t]{0.555\textwidth}
+  \vspace{0pt}
+  {\footnotesize\bfseries\color{UTNavy}Leave-One-Out Ablation on \texttt{Qwen3.5-4B} ($N=450$)}\\[5pt]
+  {\scriptsize\renewcommand{\arraystretch}{1.28}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    \textbf{System / Ablation} & \textbf{Macro} & \textbf{Tok} & \textbf{$\Delta$ vs.\ M2 ($p$)} \\
+    \midrule
+    \textbf{\color{CrimsonBad}M1c: G1+G2 (no cap)} & \textbf{\color{CrimsonBad}62.1\%} & \color{CrimsonBad}680 & \textbf{\color{CrimsonBad}$-22.4$\,pp ($8\times10^{-20}$)} \\
+    \textbf{\color{UTNavy}M2 (Primary, $B \le 250$)} & \textbf{\color{UTNavy}84.6\%} & \textbf{\color{UTNavy}360} & \textbf{\color{UTNavy}baseline} \\
+    \color{MutedGray}\quad w/o Gate-1 planning & \color{MutedGray}83.7\% & \color{MutedGray}328 & \color{MutedGray}$-0.8$\,pp ($p=0.51$) \\
+    \color{MutedGray}\quad w/o Gate-2 escalation & \color{MutedGray}84.7\% & \color{MutedGray}356 & \color{MutedGray}$+0.1$\,pp ($p=1.0$) \\
+    \color{MutedGray}\quad Pre-\texttt{</think>} reminder & \color{MutedGray}82.9\% & \color{MutedGray}364 & \color{MutedGray}$-1.6$\,pp ($p=0.42$) \\
+    \color{MutedGray}\quad Fixed \textbf{M2-128} (no tiers) & \color{MutedGray}84.6\% & \color{MutedGray}355 & \color{MutedGray}$0.0$\,pp ($p=1.0$) \\
+    \bottomrule
+  \end{tabular}}\\[7pt]
+  \card{\linewidth}{BorderGray}{CardBg}{%
+    {\scriptsize Removing Gate~1, Gate~2, or tiered caps shifts \textbf{$\le 4/450$ prompts} ($p \ge 0.42$); \textbf{only the forced-close cap moves accuracy}.}%
+  }
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.42\textwidth}
+  \vspace{0pt}
+  \card{\linewidth}{UTNavy}{CardBg}{%
+    {\footnotesize\bfseries\color{UTNavy}\texttt{SmolLM3-3B} Leave-One-Out}\\[2pt]
+    {\scriptsize Gate~2 escalates $31\%$ ($1.31$ calls); removing Gate~2 drops \textbf{$-1.7$\,pp} ($p=0.052$).}%
+  }\par\vspace{5.5pt}
+  \card{\linewidth}{TealOK}{TealBg}{%
+    {\footnotesize\bfseries\color{TealOK}vs.\ \texttt{s1}$_{250}$ Budget Forcing}\\[2pt]
+    {\scriptsize \textbf{M2} saves \textbf{26\%--52\% tokens} ($1.6\times$--$2.2\times$ faster L40 latency) while tying on 3/4 anchors.}%
+  }\par\vspace{5.5pt}
+  \card{\linewidth}{AmberBorder}{AmberBg}{%
+    {\footnotesize\bfseries\color{UTOrange}OOD \texttt{IFBench} \& \texttt{MATH-500}}\\[2pt]
+    {\scriptsize \textbf{IFBench:} avoids \textbf{B1b} collapse ($31.3\%$ vs.\ $2.0\%$ on \texttt{Qwen3.5-4B}); ties \textbf{B0}.\\[2pt]
+    \textbf{MATH-500 ($B \le 1024$):} $+3$ to $+11$ items on 5/5 models, but \textbf{loses on $U_{0.05}$ on all 5/5}.}%
+  }
+\end{minipage}
+\slidefooter{5}
+
+\newpage
+% ==============================================================================
+% SLIDE 6: CAUSAL CONTROLS, E_HELPED RETENTION & EOS AUDIT (4:15 - 5:05)
+% ==============================================================================
+\slideheader{Causal Controls, Reverse-Set Retention, and an EOS Audit Explain the Gaps}
+
+\begin{center}
+  \vspace{-7pt}
+  \fcolorbox{BorderGray}{white}{%
+    \includegraphics[height=3.55cm]{figures/cs388_fig3_causal.pdf}%
+  }
+  \vspace{-5pt}
+\end{center}
+\vspace{2pt}
+
+\noindent
+\hcard{0.318\textwidth}{1.88cm}{TealOK}{TealBg}{%
+  {\scriptsize\bfseries\color{TealOK}1. Hybrid $E_{\text{hurt}}$ Controls}\\[2pt]
+  {\scriptsize \textbf{Close ($\eta=0$)} recovers \textbf{85\%--93\%}; $<4$\,ms cache resets reach \textbf{86\%--96\%}; visible \textbf{Raw} loses \textbf{29--47\,pp} to verifiers.}%
+}%
+\hfill
+\hcard{0.318\textwidth}{1.88cm}{UTOrange}{AmberBg}{%
+  {\scriptsize\bfseries\color{UTOrange}2. Why M2 Ties B0 ($E_{\text{helped}}$)}\\[2pt]
+  {\scriptsize $B \le 250$ forfeits \textbf{62\%--95\%} of \textbf{B1b}'s wins; relaxing to $B \le 512$ retains \textbf{88.5\%--100\%} across all 7 models.}%
+}%
+\hfill
+\hcard{0.332\textwidth}{1.88cm}{CrimsonBad}{RedBg}{%
+  {\scriptsize\bfseries\color{CrimsonBad}3. Error \& EOS-Token Audit}\\[2pt]
+  {\scriptsize \texttt{csqa\_val\_54}: wrong esc.\ flips (B)$\to$(C). Stripping missed \texttt{<SPECIAL\_12>} lifted Nemotron \textbf{B0} $67.0\%\to85.9\%$, removing a fake $+9.3$\,pp gain.}%
+}
+\slidefooter{6}
+
+\newpage
+% ==============================================================================
+% SLIDE 7: TAKEAWAYS, LIMITATIONS & REPRODUCIBILITY (5:05 - 5:35)
+% ==============================================================================
+\slideheader{Takeaways, Honest Scope Limits, and Reproducibility}
+
+\vspace{2pt}
+\noindent
+\hcard{0.318\textwidth}{2.2cm}{UTNavy}{RowHi}{%
+  {\footnotesize\bfseries\color{UTNavy}Takeaway 1: Cap First}\\[3pt]
+  {\scriptsize Under interactive caps, \textbf{forced-close budgeting}---not complex routing---eliminates exhaustion ($0\%$) and cuts latency $2.7\times$--$5.1\times$.}%
+}%
+\hfill
+\hcard{0.318\textwidth}{2.2cm}{UTOrange}{AmberBg}{%
+  {\footnotesize\bfseries\color{UTOrange}Takeaway 2: Respect B0}\\[3pt]
+  {\scriptsize When direct decoding (\textbf{B0}) or \textbf{PRep}$_0$ is already strong, tight $B \le 250$ routing adds overhead without beating \textbf{B0}.}%
+}%
+\hfill
+\hcard{0.332\textwidth}{2.2cm}{TealOK}{TealBg}{%
+  {\footnotesize\bfseries\color{TealOK}Takeaway 3: Audit Rigorously}\\[3pt]
+  {\scriptsize Verify gains under \textbf{vendor sampling} (\texttt{SmolLM3-3B} reversal), \textbf{utility $U_{0.05}$}, and \textbf{raw EOS token audits}.}%
+}\par
+\vspace{10pt}
+
+\noindent
+\hcard{0.585\textwidth}{2.45cm}{BorderGray}{CardBg}{%
+  {\footnotesize\bfseries\color{UTNavy}Honest Scope Limitations}\\[4pt]
+  {\scriptsize
+  $\bullet$ 2,048-token cap \& greedy primary decoding (vs.\ 16K--32K vendor sampling).\\[3pt]
+  $\bullet$ Small $60+60$ calibration splits ($2$--$11$ positives/model, wide UCBs).\\[3pt]
+  $\bullet$ English-only models $\le 9$B; cache resets require white-box cache access.\\[3pt]
+  $\bullet$ Cross-vendor comparisons conflate architecture and post-training.}%
+}%
+\hfill
+\hcard{0.39\textwidth}{2.45cm}{UTNavy}{UTNavy}{%
+  {\footnotesize\bfseries\color{white}Code \& Reproducibility}\\[5pt]
+  {\scriptsize\color{white!90!UTNavy}
+  $\bullet$ \texttt{cs388\_cbarr\_code.zip}\\[2.5pt]
+  $\bullet$ Training-free; deterministic seeds\\[2.5pt]
+  $\bullet$ 59 / 59 unit tests passing\\[11pt]}%
+  {\normalsize\bfseries\color{white}Thank you for watching!}%
+}
+\slidefooter{7}
+
+\end{document}
