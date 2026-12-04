@@ -1,0 +1,76 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper, margin=0.58in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{microtype}
+\renewcommand{\rmdefault}{ptm}
+\definecolor{UTNavy}{HTML}{18304B}
+\definecolor{UTOrange}{HTML}{BF5700}
+\definecolor{MutedGray}{HTML}{526071}
+\definecolor{BandBg}{HTML}{EBF2FA}
+\definecolor{CardBg}{HTML}{F4F6F9}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.2pt}
+\setlength{\fboxsep}{4.5pt}
+\begin{document}
+{\Large\bfseries\color{UTNavy}C-BARR --- CS388 Teleprompter Script (5:20--5:40)}\\[2pt]
+{\color{UTOrange}\rule{\textwidth}{1.5pt}}\\[3pt]
+{\small\color{MutedGray}\textbf{Speaker:} Long Chau Do \quad$\cdot$\quad \textbf{Main Track:} Reasoning Methods \quad$\cdot$\quad \textbf{How to read:} Read \textbf{\color{black}black text} aloud; skip {\color{UTOrange}\itshape\bfseries [orange cues]}. Calm 135--145 WPM pace hits \textbf{5:17--5:51} (strictly inside 5:00--6:00).}\\[4pt]
+\noindent\colorbox{CardBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}
+{\footnotesize\textbf{\color{UTNavy}10-Second Pronunciation Guide:} \textbf{C-BARR} = ``see-bar'' $\cdot$ \textbf{Qwen 3.5 4B} = ``Kwen three-point-five, four-B'' $\cdot$ \textbf{SmolLM3} = ``Small-L-M-three'' $\cdot$ \textbf{Nemotron} = ``Nem-o-tron'' $\cdot$ \textbf{B-zero / M-two / s-one} = say as written $\cdot$ \textbf{E-hurt / E-helped} = ``E-hurt / E-helped.''}
+\end{minipage}}\par\vspace{3pt}
+
+\vspace{4pt}\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}{\large\bfseries\color{UTNavy}SLIDE 1 --- Title \& Problem Hook (0:00 -- 0:42 | 42 sec)}\\{\footnotesize\itshape\color{MutedGray}Screen: Title banner + green 84.1\% vs. red 30.2\% boxes}\end{minipage}}\par\vspace{2pt}
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [0:00 --- smile, calm pace]} Hi, I'm Long Chau Do. For my CS388 project under the Reasoning Methods track, I studied thinking-budget control in small open-weight LLMs. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont Dual-mode models like Qwen 3.5 and SmolLM3 can answer directly or think inside reasoning tags. {\color{UTOrange}\itshape\small\bfseries [0:15]} Under an interactive 2,048-token cap, always-thinking fails two ways: budget exhaustion---returning empty answers on 11 to 96 percent of prompts---and constraint drift, breaking simple rules like ``no commas.'' {\color{UTOrange}\itshape\small\bfseries [0:29 --- point to 84.1\%, then 30.2\%]} On Qwen 3.5 4B, macro-accuracy drops from 84.1 to 30.2 percent while running five and a half times slower.}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [0:42 --- PRESS $\rightarrow$ TO SLIDE 2]}}\par
+\vspace{4pt}\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}{\large\bfseries\color{UTNavy}SLIDE 2 --- Methodology: C-BARR (0:43 -- 1:35 | 52 sec)}\\{\footnotesize\itshape\color{MutedGray}Screen: Architecture diagram (cs388\_fig1\_overview.pdf) + 3 colored cards}\end{minipage}}\par\vspace{2pt}
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [0:44]} To fix both failures without training, we built C-BARR, calibrated per model on 120 prompts. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [0:51 --- trace Gate 1]} Gate 1 runs 25 rules in under a millisecond: pure formatting skips thinking, planning escalates, and matched rules extract a short reminder. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [1:02 --- trace Gate 2]} Remaining prompts enter Gate 2, decoding up to 32 non-thinking tokens while keeping the cache. A five-feature logistic router using entropies and inertia cues decides whether to continue or escalate. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [1:16 --- trace Capped Deliberation]} Escalated queries enter primary M-two: thinking is capped at 64, 128, or 250 tokens with a forced close, and the reminder goes in a separate user turn so verifiers never grade it. We also test sub-four-millisecond cache resets and a 512-token cap, Adapt-plus-State.}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [1:35 --- PRESS $\rightarrow$ TO SLIDE 3]}}\par
+\vspace{4pt}\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}{\large\bfseries\color{UTNavy}SLIDE 3 --- Experimental Setup (1:35 -- 2:13 | 38 sec)}\\{\footnotesize\itshape\color{MutedGray}Screen: 3 columns (7 Models | Benchmarks | Baselines \& Cost)}\end{minipage}}\par\vspace{2pt}
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [1:36 --- left column]} Following the Reasoning Methods track, we test seven frozen models up to 9B parameters across three vendors---DeltaNet, Mamba-2, and dense Transformers---on NVIDIA L-40 GPUs. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [1:48 --- middle column]} Our 450-prompt suite spans math, commonsense QA, and verifiable instruction-following, plus out-of-distribution IF-Bench and MATH-500. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [1:58 --- right column]} We compare against direct decoding, zero-shot chain-of-thought, always-thinking, self-selective and random routing, s-one forcing, and prompt repetition---reporting accuracy, tokens, calls, utility, and GPU latency with Holm-corrected McNemar tests.}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [2:13 --- PRESS $\rightarrow$ TO SLIDE 4]}}\par
+\vspace{8pt}
+\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}
+{\normalsize\bfseries\color{UTNavy}Live Stopwatch Checkpoints (Target: 5:15--5:45, strictly inside 5:00--6:00)}
+\end{minipage}}\par\vspace{2pt}
+{\footnotesize\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Checkpoint} & \textbf{Target} & \textbf{Pacing Adjustment} \\
+\midrule
+Advance to Slide 2 & \textbf{0:43} & Ahead of pace ($<0$:37)? Pause 1 full second at each {\color{UTOrange}\itshape [beat]}. \\
+Advance to Slide 4 & \textbf{2:13} & Behind pace ($>2$:25)? Speak slightly brisker, shorten pauses. \\
+Advance to Slide 6 & \textbf{3:51} & You should have $\sim$1:35 left for Slides 6--7. \\
+Stop Recording & \textbf{5:26--5:35} & Hold 2 seconds on Slide 7; safely inside 5:00--6:00! \\
+\bottomrule
+\end{tabular}}
+\newpage
+\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}{\large\bfseries\color{UTNavy}SLIDE 4 --- Main Results \& Sampling Reversal (2:13 -- 3:09 | 56 sec)}\\{\footnotesize\itshape\color{MutedGray}Screen: Left Pareto scatter + Right 4-row table + Bottom amber bar}\end{minipage}}\par\vspace{2pt}
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [2:14]} Here are our main results---both wins and honest negative findings. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [2:19 --- M2 column \& scatter]} Across all seven models, primary M-two removes exhaustion, runs 2.7 to 5.1 times faster than always-thinking, and beats self-selective routing on five of seven models. {\color{UTOrange}\itshape\small\bfseries [2:31]} Yet M-two does not beat direct decoding B-zero: accuracy stays within minus 2.2 to plus 1.9 points at 15 to 49 percent more tokens, and no-thinking prompt repetition matches or edges M-two on all four anchors. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [2:48 --- Adapt+S column]} Relaxing caps to 512 tokens in Adapt-plus-State gives strong greedy gains: plus 10.1 points on SmolLM3 and plus 7.5 on Qwen 3.5 2B. {\color{UTOrange}\itshape\small\bfseries [2:59 --- bottom amber bar]} Under three-seed sampling on SmolLM3, however, always-thinking leads at 74.6 percent versus 70.1 for Adapt-plus-State.}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [3:09 --- PRESS $\rightarrow$ TO SLIDE 5]}}\par
+\vspace{4pt}\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}{\large\bfseries\color{UTNavy}SLIDE 5 --- Leave-One-Out Ablations \& OOD (3:09 -- 3:51 | 42 sec)}\\{\footnotesize\itshape\color{MutedGray}Screen: Left Qwen3.5-4B LOO table (red M1c row) + Right 3 cards}\end{minipage}}\par\vspace{2pt}
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [3:10]} Leave-one-out ablations show what actually drives M-two. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [3:15 --- red M1c row]} On Qwen 3.5 4B, removing the cap drops accuracy 22.4 points and nearly doubles tokens. {\color{UTOrange}\itshape\small\bfseries [3:23 --- gray rows]} Removing Gate-1 planning, Gate 2, or tiered caps shifts at most four of 450 prompts. {\color{UTOrange}\itshape\small\bfseries [3:31 --- top-right card]} On SmolLM3, removing Gate 2 drops 1.7 points. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [3:37 --- middle \& bottom-right cards]} Versus s-one forcing, M-two saves 26 to 52 percent of tokens while tying on three of four anchors. Out of distribution, M-two avoids collapse on IF-Bench; on MATH-500, a 1,024-token cap lifts accuracy on all five models but loses on utility on all five.}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [3:51 --- PRESS $\rightarrow$ TO SLIDE 6]}}\par
+\vspace{4pt}\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}{\large\bfseries\color{UTNavy}SLIDE 6 --- Causal Controls, Reverse-Set \& EOS Audit (3:51 -- 4:49 | 58 sec)}\\{\footnotesize\itshape\color{MutedGray}Screen: 4-panel recovery plot (cs388\_fig3\_causal.pdf) + 3 colored cards}\end{minipage}}\par\vspace{2pt}
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [3:52]} Three diagnostics explain these gaps. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [3:56 --- Close, Conv+KV, and orange Raw bars]} First, on E-hurt formatting failures, closing the thinking tag recovers 85 to 93 percent on hybrids, and sub-four-millisecond cache resets reach 86 to 96 percent across all four anchors---while visible reminders lose 29 to 47 points to verifiers. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [4:15 --- middle amber card]} Second, on E-helped prompts where thinking beats B-zero, a 250-token cap forfeits 62 to 95 percent of those wins---explaining why M-two ties B-zero---while 512 tokens retain 88.5 to 100 percent. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [4:31 --- right red card]} Third, error audits traced wrong escalations like CommonsenseQA 54 and caught an unstripped special-12 token in 436 of 450 Nemotron B-zero outputs. Fixing our grader raised Nemotron B-zero from 67 to 85.9 percent, erasing a fake 9.3-point gain.}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [4:49 --- PRESS $\rightarrow$ TO SLIDE 7]}}\par
+\vspace{4pt}\noindent\colorbox{BandBg}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}{\large\bfseries\color{UTNavy}SLIDE 7 --- Takeaways, Limitations \& Closing (4:49 -- 5:26 | 37 sec)}\\{\footnotesize\itshape\color{MutedGray}Screen: 3 Takeaway cards + Limitations + Dark Navy Closing card}\end{minipage}}\par\vspace{2pt}
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [4:50 --- top 3 cards]} To wrap up: first, under interactive caps, forced-close budgeting---not routing---removes exhaustion and speeds up inference three to five times. Second, when direct decoding is already strong, tight 250-token routing adds cost without beating it. Third, always audit vendor sampling, utility, and stop tokens. {\color{UTOrange}\itshape\small\bfseries [beat]}}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [5:10 --- bottom boxes]} Limits include our 2,048-token cap, 120-prompt calibration, English models up to 9B, and white-box cache access. Code and 59 passing tests are in our archive. Thanks for watching!}\par
+{\fontsize{10.8}{13.6}\selectfont {\color{UTOrange}\itshape\small\bfseries [5:26 --- HOLD 2 SECONDS, STOP RECORDING]}}\par
+\end{document}
