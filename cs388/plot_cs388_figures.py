@@ -2,9 +2,9 @@
 """Generate native-width (5.5 in), readable 7.5-8.5 pt figures for CS388 Final Report.
 
 Reads directly from frozen outputs/ JSONs (zero hardcoded metrics) and writes:
-  - paper/figures/cs388_fig1_overview.pdf
-  - paper/figures/cs388_fig2_pareto.pdf
-  - paper/figures/cs388_fig3_causal.pdf
+  - cs388/figures/cs388_fig1_overview.pdf
+  - cs388/figures/cs388_fig2_pareto.pdf
+  - cs388/figures/cs388_fig3_causal.pdf
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "outputs"
-FIG_DIR = ROOT / "paper" / "figures"
+FIG_DIR = ROOT / "cs388" / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 # Okabe-Ito colorblind-safe palette

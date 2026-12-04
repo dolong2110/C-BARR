@@ -1,6 +1,6 @@
 # CS388 Teleprompter Script — Ready to Read Aloud (`5:20 – 5:40`)
 
-> **How to use:** Read ONLY the text inside the quote blocks (`>`). **Skip `[bracketed cues]`** — they show pauses, cursor pointers, and when to press **Right Arrow (`→`)** on [cs388_video_slides.pdf](file:///Users/longchaudo/Desktop/Research/C-BARR/paper/cs388_video_slides.pdf).  
+> **How to use:** Read ONLY the text inside the quote blocks (`>`). **Skip `[bracketed cues]`** — they show pauses, cursor pointers, and when to press **Right Arrow (`→`)** on [cs388_video_slides.pdf](cs388_video_slides.pdf).  
 > **Timing guarantee:** Calibrated on **actual spoken syllables** (~1,150 syllables, ~720 spoken words), so a natural calm pace (**3.4–3.8 syl/sec**, ~130–145 WPM) lands right at **5:15 – 5:48** — dead-center inside CS388's strict **5:00 – 6:00** limit.
 
 ### 10-Second Pronunciation Guide

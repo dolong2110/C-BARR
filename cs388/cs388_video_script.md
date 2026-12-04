@@ -1,7 +1,7 @@
 # CS388 Fall 2026 Video Presentation Plan & Script — C-BARR
 
 > **Target duration:** **5:25–5:40** (strict CS388 requirement: **5–6 minutes**, worth **20/100 points**)  
-> **Delivery format:** Unlisted YouTube video; paste link near the top of `paper/cs388_final_report.tex` (Line 44) and recompile PDF before Canvas upload. Do **not** upload video files or datasets to Canvas.  
+> **Delivery format:** Unlisted YouTube video; paste link near the top of `cs388/cs388_final_report.tex` (Line 44) and recompile PDF before Canvas upload. Do **not** upload video files or datasets to Canvas.  
 > **Main Track:** **Reasoning Methods** (Area: Inference and Grounding)  
 > **Pacing target:** ~135–140 words/minute (~750–775 spoken words across 7 slides, ~40–65 s per slide).
 
@@ -46,7 +46,7 @@
 ### Slide 2 (`0:45 – 1:45` | ~60 s)
 **Slide Title (Assertion):** C-BARR Cascades Fast Rule Screening, a 32-Token Probe, and Capped Restoration  
 **On-Slide Visuals (<= 30 words):**
-- **Main Figure:** Embed `paper/figures/cs388_fig1_overview.pdf` (large, ~65% of slide area)
+- **Main Figure:** Embed `cs388/figures/cs388_fig1_overview.pdf` (large, ~65% of slide area)
 - **Bottom 3-chip legend:**
   - **Gate 1 (`<1 ms`):** 25 constraint regexes → skip pure format (`B=0`), extract reminder `c(x)`
   - **Gate 2 (`K <= 32`):** Non-thinking probe + 5-feature logistic router (calibrated on 120 prompts)
@@ -81,7 +81,7 @@
 ### Slide 4 (`2:25 – 3:30` | ~65 s)
 **Slide Title (Assertion):** Primary M2 Eliminates Exhaustion and Beats B2a, but Matches B0 at Higher Cost  
 **On-Slide Visuals (<= 30 words):**
-- **Left:** Embed `paper/figures/cs388_fig2_pareto.pdf` (crop to Panel (a) zoomed Pareto scatter)
+- **Left:** Embed `cs388/figures/cs388_fig2_pareto.pdf` (crop to Panel (a) zoomed Pareto scatter)
 - **Right:** Clean 4-row anchor mini-table (MacroAcc %, mean tokens; bold exploratory gains):
 
 | Model | B0 | B1b (exh.) | **M2** | Adapt+S |
@@ -132,7 +132,7 @@
 ### Slide 6 (`4:15 – 5:05` | ~50 s)
 **Slide Title (Assertion):** Causal Controls, Reverse-Set Retention, and an EOS Audit Explain Every Gap  
 **On-Slide Visuals (<= 30 words):**
-- **Left:** Embed `paper/figures/cs388_fig3_causal.pdf` (all 4 anchor panels)
+- **Left:** Embed `cs388/figures/cs388_fig3_causal.pdf` (all 4 anchor panels)
 - **Right — 3 Diagnostic Findings:**
   1. **Closing `</think>` dominates hybrid `E_hurt`:** `Close (η=0)` recovers **93.2%** (`Qwen3.5-4B`) & **85.4%** (`Nemotron`); `<4 ms` cache resets reach **86%–96%**; visible `Raw` reminders lose **29–47 pp**
   2. **Why M2 ties B0 (`E_helped`):** `B <= 250` forfeits **62%–95%** of `B1b`'s wins; `B <= 512` retains **88.5%–100%**
@@ -169,9 +169,9 @@
 ## Pre-Recording & Submission Checklist
 
 1. **Slide build tip:** Reuse the three existing crisp vector PDFs directly (no redrawn screenshots needed):
-   - Slide 2: `paper/figures/cs388_fig1_overview.pdf`
-   - Slide 4: `paper/figures/cs388_fig2_pareto.pdf`
-   - Slide 6: `paper/figures/cs388_fig3_causal.pdf`
+   - Slide 2: `cs388/figures/cs388_fig1_overview.pdf`
+   - Slide 4: `cs388/figures/cs388_fig2_pareto.pdf`
+   - Slide 6: `cs388/figures/cs388_fig3_causal.pdf`
 2. **Rehearse once with a stopwatch** before recording:
    - Hit **Slide 4** around **`2:25`** and **Slide 7** around **`5:05`**.
    - If you finish under `5:00`, slow down slightly on Slide 2 (walk the arrows on Figure 1 with your cursor) and Slide 6 (point to `Close (η=0)` vs. `Raw` vs. `Conv+KV` on Figure 3).
@@ -179,6 +179,6 @@
    - Final video duration **must be strictly between `5:00` and `6:00`**.
 3. **Upload & link before Dec 4, 11:59pm CT:**
    - Upload to YouTube with visibility set to **Unlisted** (not Private!).
-   - Paste the unlisted URL into `paper/cs388_final_report.tex` Line 44 (and fill in your Name, UT EID, and `pdfauthor` on Lines 11 and 41).
-   - Recompile `paper/cs388_final_report.pdf` (confirm still `<= 8` body pages excluding references).
-   - Upload **only** `cs388_final_report.pdf` + `outputs/cs388_cbarr_code.zip` to Canvas.
+   - Paste the unlisted URL into `cs388/cs388_final_report.tex` Line 44 (and fill in your Name, UT EID, and `pdfauthor` on Lines 11 and 41).
+   - Recompile `cs388/cs388_final_report.pdf` (confirm still `<= 8` body pages excluding references).
+   - Upload **only** `cs388/cs388_final_report.pdf` + `cs388/cs388_cbarr_code.zip` to Canvas.
