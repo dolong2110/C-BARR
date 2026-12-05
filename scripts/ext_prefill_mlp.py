@@ -23,7 +23,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.run_matrix import _regrade_cached_gsm8k_row, resolve_device_and_dtype
-from src.engine import ensure_qwen35_device_safe_kernels, run_gate1_lexical
+from src.engine import (
+    ensure_qwen35_device_safe_kernels,
+    is_qwen4_model,
+    load_hf_tokenizer_and_model,
+    resolve_model_input_device,
+    run_gate1_lexical,
+)
 from src.metrics import evaluate_system_table
 from src.routers import (
     _gate2_target_label,
@@ -135,15 +141,19 @@ def _pick_freest_device(model_id: str, stage: str = "mlp") -> str:
             model_id,
             candidate_ids=cands,
             workers_per_gpu="1",
-            max_gpus=1,
+            max_gpus=8,
             wait_timeout_sec=1800,
             stage=stage,
         )
-        if slots and slots[0].isdigit():
-            # If CUDA_VISIBLE_DEVICES is set, PyTorch indexes relative to visible list.
-            if cands and slots[0] in cands:
-                return f"cuda:{cands.index(slots[0])}"
-            return f"cuda:{slots[0]}"
+        if slots:
+            if "," in slots[0]:
+                # Multi-GPU composite slot (e.g., Qwen4-35B-A3B across 2+ cards): let load_hf_tokenizer_and_model shard via device_map="auto".
+                return "cuda"
+            if slots[0].isdigit():
+                # If CUDA_VISIBLE_DEVICES is set, PyTorch indexes relative to visible list.
+                if cands and slots[0] in cands:
+                    return f"cuda:{cands.index(slots[0])}"
+                return f"cuda:{slots[0]}"
     except Exception:
         pass
     return "auto"
@@ -343,6 +353,16 @@ def _resolve_decoder_layers(model: Any) -> Any | None:
     return None
 
 
+def _pool_prefill_last_token_state(h_tensor: torch.Tensor, text_cfg: Any) -> np.ndarray:
+    """Extracts last-token vector, collapsing Qwen4 multi-stream hyper-connections (hc_count * H -> H)."""
+    vec = h_tensor[0, -1, :].float()
+    hc_count = int(getattr(text_cfg, "hc_count", 1) or 1)
+    hidden_size = int(getattr(text_cfg, "hidden_size", 0) or 0)
+    if hc_count > 1 and hidden_size > 0 and vec.numel() == hc_count * hidden_size:
+        vec = vec.view(hc_count, hidden_size).mean(dim=0)
+    return vec.cpu().numpy()
+
+
 def _extract_hf_prefill_features(
     model_id: str,
     rows: list[dict[str, Any]],
@@ -352,34 +372,23 @@ def _extract_hf_prefill_features(
     offline = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes")
     low_id = model_id.lower()
     is_nem = "nemotron" in low_id
+    is_q4 = is_qwen4_model(model_id)
     use_sys = ("smollm3" in low_id) or is_nem
 
-    def _load_pair(local_only: bool) -> tuple[Any, Any, Any]:
-        req_dev = _pick_freest_device(model_id, stage="mlp")
-        dev, dt = resolve_device_and_dtype(req_dev, "auto")
-        if not str(dev).lower().startswith("cuda"):
-            ensure_qwen35_device_safe_kernels()
-        for trust_rc in ((False, True) if is_nem else (False,)):
-            try:
-                tk = AutoTokenizer.from_pretrained(model_id, trust_remote_code=trust_rc, local_files_only=local_only)
-                mdl = AutoModelForCausalLM.from_pretrained(
-                    model_id, dtype=dt, trust_remote_code=trust_rc, local_files_only=local_only
-                ).to(dev)
-                return tk, mdl, dev
-            except Exception:
-                if trust_rc or not is_nem:
-                    raise
-        raise RuntimeError(f"Unable to load {model_id}")
+    req_dev = _pick_freest_device(model_id, stage="mlp")
+    dev, dt = resolve_device_and_dtype(req_dev, "auto")
+    tok, model, device = load_hf_tokenizer_and_model(
+        model_id,
+        device=dev,
+        dtype=dt,
+        local_files_only=offline,
+    )
 
-    try:
-        tok, model, device = _load_pair(offline)
-    except Exception:
-        if offline:
-            raise
-        tok, model, device = _load_pair(True)
-    model.eval()
-
-    text_cfg = getattr(model.config, "text_config", model.config)
+    text_cfg = (
+        model.config.get_text_config()
+        if hasattr(model.config, "get_text_config")
+        else getattr(model.config, "text_config", model.config)
+    )
     n_layers = int(getattr(text_cfg, "num_hidden_layers", getattr(model.config, "num_hidden_layers", 32)))
     target_layer = n_layers // 2 if layer_idx is None else layer_idx
     layers = _resolve_decoder_layers(model)
@@ -402,21 +411,28 @@ def _extract_hf_prefill_features(
     fwd_extra: dict[str, Any] = {"logits_to_keep": 1} if has_logits_keep else {}
     t0 = time.perf_counter()
     n_tot = len(prompts)
+    in_device = resolve_model_input_device(model, fallback=device)
     with torch.no_grad():
         for idx, p_txt in enumerate(prompts, start=1):
             msgs: list[dict[str, str]] = []
             if use_sys:
                 msgs.append({"role": "system", "content": "/no_think"})
             msgs.append({"role": "user", "content": p_txt})
-            try:
-                formatted = tok.apply_chat_template(
-                    msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False
-                )
-            except TypeError:
-                formatted = tok.apply_chat_template(
-                    msgs, tokenize=False, add_generation_prompt=True
-                )
-            inp = tok(formatted, return_tensors="pt").to(device)
+            formatted = ""
+            attempts = (
+                [{"enable_thinking": False, "reasoning_effort": "off"}, {"enable_thinking": False}, {}]
+                if is_q4
+                else [{"enable_thinking": False}, {}]
+            )
+            for kw in attempts:
+                try:
+                    formatted = tok.apply_chat_template(
+                        msgs, tokenize=False, add_generation_prompt=True, **kw
+                    )
+                    break
+                except TypeError:
+                    continue
+            inp = tok(formatted, return_tensors="pt").to(in_device)
             if use_hook:
                 captured: dict[str, torch.Tensor] = {}
 
@@ -433,7 +449,7 @@ def _extract_hf_prefill_features(
                 out = model(**inp, output_hidden_states=True, use_cache=False, **fwd_extra)
                 h_tensor = out.hidden_states[target_layer]
                 del out
-            h_vec = h_tensor[0, -1, :].float().cpu().numpy()
+            h_vec = _pool_prefill_last_token_state(h_tensor, text_cfg)
             vecs.append(h_vec)
             del inp, h_tensor
             if idx % 250 == 0 or idx == n_tot:

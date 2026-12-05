@@ -1158,7 +1158,7 @@ run_matrix_sharded() {
         eff_shards="${#slot_arr[@]}"
         stage_vis_csv="$live_slots"
         if [ "$eff_shards" -eq 1 ]; then
-          picked_single_gpu="${slot_arr[0]}"
+          picked_single_gpu="${slot_arr[0]//+/,}"
         fi
       else
         if [ "$attempt" -ge 2 ]; then

@@ -288,59 +288,296 @@ def _unwrap_kernel_fallback(fn: Any) -> Any:
     return raw
 
 
-def ensure_qwen35_device_safe_kernels() -> bool:
-    """Routes Qwen3.5 DeltaNet/conv1d ops to PyTorch fallback whenever inputs are not on CUDA."""
+_DELTANET_MODEL_MODULES: tuple[str, ...] = (
+    "transformers.models.qwen3_5.modeling_qwen3_5",
+    "transformers.models.qwen3_5_moe.modeling_qwen3_5_moe",
+    "transformers.models.qwen4_exp.modeling_qwen4_exp",
+)
+
+QWEN4_VALID_REASONING_EFFORTS: tuple[str, ...] = ("off", "low", "high", "xhigh")
+
+
+def is_qwen4_model(model_id: str) -> bool:
+    """Returns True for Qwen4 / Qwen4-Exp hybrid DeltaNet + QSA MoE checkpoints."""
+    low = str(model_id or "").lower()
+    return "qwen4" in low or "qwen-4" in low or "qwen_4" in low
+
+
+def is_fp8_model(model_id: str) -> bool:
+    """Returns True for pre-quantized FP8 checkpoints (e.g., Qwen/Qwen4-35B-A3B-FP8)."""
+    low = str(model_id or "").lower()
+    return bool(re.search(r"(?:^|[-_/])fp8(?:$|[-_/])", low))
+
+
+def resolve_model_input_device(model: Any, fallback: str | torch.device = "cpu") -> torch.device:
+    """Resolves the concrete input-embedding device even under multi-GPU device_map or PLE CPU offload."""
+    if model is not None:
+        try:
+            emb = model.get_input_embeddings()
+            if emb is not None and hasattr(emb, "weight") and emb.weight.device.type != "meta":
+                return emb.weight.device
+        except Exception:
+            pass
+        try:
+            for p in model.parameters():
+                if p.device.type != "meta":
+                    return p.device
+        except Exception:
+            pass
+    fb = str(fallback or "cpu")
+    if fb.lower() == "auto":
+        return torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    return torch.device(fb)
+
+
+def build_qwen4_ple_cpu_device_map(
+    model_id: str,
+    target_device: str = "cuda:0",
+    local_files_only: bool = False,
+) -> dict[str, Any] | str:
+    """Builds a device_map placing Qwen4's 20.5B PLE n-gram table(s) on CPU while keeping MoE layers on GPU(s)."""
+    from transformers import AutoConfig
+
+    ple_layer_ids: list[int] = [2]
+    num_layers = 40
     try:
-        qwen_mod = importlib.import_module("transformers.models.qwen3_5.modeling_qwen3_5")
+        cfg = AutoConfig.from_pretrained(model_id, local_files_only=local_files_only)
+        text_cfg = cfg.get_text_config() if hasattr(cfg, "get_text_config") else getattr(cfg, "text_config", cfg)
+        raw_ple = getattr(text_cfg, "ple_layer_ids", None)
+        if raw_ple:
+            ple_layer_ids = [int(x) for x in raw_ple]
+        num_layers = int(getattr(text_cfg, "num_hidden_layers", num_layers))
     except Exception:
+        pass
+
+    n_cuda = torch.cuda.device_count() if torch.cuda.is_available() else 0
+    if not str(target_device).lower().startswith("cuda") or n_cuda == 0:
+        return {"": target_device}
+
+    if n_cuda == 1:
+        dev_idx = int(target_device.split(":", 1)[1]) if ":" in target_device else 0
+        dmap: dict[str, Any] = {"": dev_idx}
+        for pid in ple_layer_ids:
+            dmap[f"model.layers.{pid - 1}.ple.ple_embedding.ngram_embedding"] = "cpu"
+        return dmap
+
+    # Multi-GPU balanced layer split with PLE n-gram lookup pinned to host RAM
+    dmap = {
+        "model.embed_tokens": 0,
+        "model.norm": n_cuda - 1,
+        "model.hyper_connection_mixer": n_cuda - 1,
+        "lm_head": n_cuda - 1,
+    }
+    for layer_idx in range(num_layers):
+        gpu_i = min(n_cuda - 1, (layer_idx * n_cuda) // max(1, num_layers))
+        dmap[f"model.layers.{layer_idx}"] = gpu_i
+    for pid in ple_layer_ids:
+        dmap[f"model.layers.{pid - 1}.ple.ple_embedding.ngram_embedding"] = "cpu"
+    return dmap
+
+
+def _should_auto_device_map(
+    model_id: str,
+    device: str,
+    device_map: str | dict[str, Any] | None,
+    offload_ple_cpu: bool,
+) -> bool:
+    if device_map is not None:
+        return True
+    if not str(device).lower().startswith("cuda") or not torch.cuda.is_available():
         return False
+    if offload_ple_cpu and is_qwen4_model(model_id):
+        return True
+    if torch.cuda.device_count() > 1:
+        # Multi-GPU worker slot (e.g., CUDA_VISIBLE_DEVICES=0,1 for Qwen4-35B-A3B): shard across visible GPUs.
+        return True
+    if is_qwen4_model(model_id):
+        try:
+            dev_idx = int(device.split(":", 1)[1]) if ":" in device else 0
+            free_gb = float(torch.cuda.mem_get_info(dev_idx)[0]) / (1024.0**3)
+            needed_gb = 64.0 if is_fp8_model(model_id) else 118.0
+            if free_gb < needed_gb:
+                return True
+        except Exception:
+            pass
+    return False
 
+
+def load_hf_tokenizer_and_model(
+    model_id: str,
+    *,
+    device: str = "cuda",
+    dtype: torch.dtype | str = torch.bfloat16,
+    local_files_only: bool = False,
+    device_map: str | dict[str, Any] | None = None,
+    offload_ple_cpu: bool = False,
+) -> tuple[Any, Any, torch.device]:
+    """Unified HF tokenizer + model loader supporting Qwen3.5, Qwen4 (MoE/FP8/PLE), Qwen3, SmolLM3, and Nemotron-H."""
+    low_id = str(model_id or "").lower()
+    is_nem = "nemotron" in low_id
+    is_q4 = is_qwen4_model(model_id)
+    allow_remote_fallback = is_nem or is_q4
+
+    env_dmap = os.environ.get("CBARR_DEVICE_MAP", "").strip()
+    eff_device_map: str | dict[str, Any] | None = device_map if device_map is not None else (env_dmap or None)
+    eff_offload_ple = bool(
+        offload_ple_cpu or os.environ.get("CBARR_OFFLOAD_PLE_CPU", "").lower() in ("1", "true", "yes")
+    )
+    if not str(device).lower().startswith("cuda"):
+        ensure_qwen35_device_safe_kernels()
+
+    offline_env = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes") or (
+        os.environ.get("TRANSFORMERS_OFFLINE", "").lower() in ("1", "true", "yes")
+    )
+    use_local_only = bool(local_files_only or offline_env)
+
+    # Pre-quantized FP8 checkpoints (e.g., Qwen/Qwen4-35B-A3B-FP8) load best with dtype="auto"
+    # so HF's FineGrainedFP8Config stays in native FP8 instead of upcasting weights.
+    eff_dtype: torch.dtype | str = "auto" if is_fp8_model(model_id) else dtype
+
+    def _load_tok(local_only: bool) -> Any:
+        try:
+            return AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
+        except Exception:
+            if allow_remote_fallback:
+                return AutoTokenizer.from_pretrained(
+                    model_id, local_files_only=local_only, trust_remote_code=True
+                )
+            raise
+
+    def _resolve_eff_dmap(local_only: bool) -> str | dict[str, Any] | None:
+        if eff_device_map is not None:
+            return eff_device_map
+        if not _should_auto_device_map(model_id, device, None, eff_offload_ple):
+            return None
+        if is_q4 and eff_offload_ple:
+            return build_qwen4_ple_cpu_device_map(
+                model_id, target_device=device, local_files_only=local_only
+            )
+        return "auto"
+
+    def _load_model(local_only: bool) -> Any:
+        # AutoModelForCausalLM loads Qwen3_5ForCausalLM / Qwen4ExpForCausalLM / NemotronHForCausalLM
+        # natively in transformers>=5.20, dropping unused vision/MTP heads to save GPU VRAM.
+        chosen_dmap = _resolve_eff_dmap(local_only)
+        loader_classes: list[Any] = [AutoModelForCausalLM]
+        if is_q4:
+            import transformers as _tf
+
+            for cls_name in ("AutoModelForImageTextToText", "AutoModelForMultimodalLM"):
+                cls = getattr(_tf, cls_name, None)
+                if cls is not None and cls not in loader_classes:
+                    loader_classes.append(cls)
+
+        def _attempt(cls: Any, trust_rc: bool) -> Any:
+            extra: dict[str, Any] = {"local_files_only": local_only}
+            if trust_rc:
+                extra["trust_remote_code"] = True
+            if chosen_dmap is not None:
+                extra["device_map"] = chosen_dmap
+            try:
+                return cls.from_pretrained(model_id, dtype=eff_dtype, **extra)
+            except TypeError:
+                return cls.from_pretrained(model_id, torch_dtype=eff_dtype, **extra)
+
+        last_exc: Exception | None = None
+        for cls in loader_classes:
+            for trust_rc in ((False, True) if allow_remote_fallback else (False,)):
+                try:
+                    return _attempt(cls, trust_rc)
+                except Exception as exc:
+                    last_exc = exc
+        if is_q4 and last_exc is not None and "qwen4" in str(last_exc).lower():
+            raise RuntimeError(
+                f"Failed to load Qwen4 model {model_id!r} ({last_exc}). "
+                "Qwen4 (qwen4_exp) requires transformers>=5.20.0: "
+                "run `pip install --upgrade \"transformers>=5.20.0\"`."
+            ) from last_exc
+        assert last_exc is not None
+        raise last_exc
+
+    try:
+        tok = _load_tok(use_local_only)
+    except OSError:
+        if use_local_only:
+            raise
+        tok = _load_tok(True)
+    try:
+        loaded = _load_model(use_local_only)
+    except OSError:
+        if use_local_only:
+            raise
+        loaded = _load_model(True)
+
+    if getattr(loaded, "hf_device_map", None) is None:
+        loaded = loaded.to(device)
+    loaded = loaded.eval()
+    in_dev = resolve_model_input_device(loaded, fallback=device)
+    if in_dev.type != "cuda":
+        ensure_qwen35_device_safe_kernels()
+    return tok, loaded, in_dev
+
+
+def ensure_qwen35_device_safe_kernels() -> bool:
+    """Routes Qwen3.5 / Qwen4 Gated DeltaNet & conv1d ops to PyTorch fallback whenever inputs are not on CUDA."""
+    found_any = False
     patched_any = False
-    for name in _QWEN35_KERNEL_NAMES:
-        orig_fn = getattr(qwen_mod, name, None)
-        if orig_fn is None or getattr(orig_fn, "_cbarr_device_safe", False):
+    for mod_path in _DELTANET_MODEL_MODULES:
+        try:
+            qwen_mod = importlib.import_module(mod_path)
+        except Exception:
             continue
-        raw_fn = _unwrap_kernel_fallback(orig_fn)
-        if raw_fn is orig_fn:
-            continue
-        sig = inspect.signature(raw_fn)
-        accepts_var_kw = any(
-            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-        )
-        allowed_kw = frozenset(
-            k
-            for k, p in sig.parameters.items()
-            if p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
-        )
+        found_any = True
+        for name in _QWEN35_KERNEL_NAMES:
+            orig_fn = getattr(qwen_mod, name, None)
+            if orig_fn is None or getattr(orig_fn, "_cbarr_device_safe", False):
+                continue
+            raw_fn = _unwrap_kernel_fallback(orig_fn)
+            if raw_fn is orig_fn:
+                continue
+            sig = inspect.signature(raw_fn)
+            accepts_var_kw = any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+            )
+            allowed_kw = frozenset(
+                k
+                for k, p in sig.parameters.items()
+                if p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+            )
 
-        def _make_guarded(
-            fast_fn: Any,
-            fallback_fn: Any,
-            var_kw: bool,
-            valid_kw: frozenset[str],
-        ) -> Any:
-            @functools.wraps(fast_fn)
-            def _device_safe_kernel(*args: Any, **kwargs: Any) -> Any:
-                first_t = _first_tensor(args, kwargs)
-                if first_t is not None and not first_t.is_cuda:
-                    safe_kw = (
-                        kwargs if var_kw else {k: v for k, v in kwargs.items() if k in valid_kw}
-                    )
-                    return fallback_fn(*args, **safe_kw)
-                return fast_fn(*args, **kwargs)
+            def _make_guarded(
+                fast_fn: Any,
+                fallback_fn: Any,
+                var_kw: bool,
+                valid_kw: frozenset[str],
+            ) -> Any:
+                @functools.wraps(fast_fn)
+                def _device_safe_kernel(*args: Any, **kwargs: Any) -> Any:
+                    first_t = _first_tensor(args, kwargs)
+                    if first_t is not None and not first_t.is_cuda:
+                        safe_kw = (
+                            kwargs if var_kw else {k: v for k, v in kwargs.items() if k in valid_kw}
+                        )
+                        return fallback_fn(*args, **safe_kw)
+                    return fast_fn(*args, **kwargs)
 
-            _device_safe_kernel._cbarr_device_safe = True  # type: ignore[attr-defined]
-            _device_safe_kernel._cbarr_raw_fn = fallback_fn  # type: ignore[attr-defined]
-            return _device_safe_kernel
+                _device_safe_kernel._cbarr_device_safe = True  # type: ignore[attr-defined]
+                _device_safe_kernel._cbarr_raw_fn = fallback_fn  # type: ignore[attr-defined]
+                return _device_safe_kernel
 
-        setattr(qwen_mod, name, _make_guarded(orig_fn, raw_fn, accepts_var_kw, allowed_kw))
-        patched_any = True
+            setattr(qwen_mod, name, _make_guarded(orig_fn, raw_fn, accepts_var_kw, allowed_kw))
+            patched_any = True
 
+    if not found_any:
+        return False
     return patched_any or True
 
 
+ensure_deltanet_device_safe_kernels = ensure_qwen35_device_safe_kernels
+
+
 class CBARRDualModeEngine:
-    """Normalized text-only inference wrapper for Qwen3.5, Qwen3, SmolLM3, and Nemotron-H backbones."""
+    """Normalized text-only inference wrapper for Qwen4, Qwen3.5, Qwen3, SmolLM3, and Nemotron-H backbones."""
 
     def __init__(
         self,
@@ -354,6 +591,9 @@ class CBARRDualModeEngine:
         sampling_seed: int = 42,
         local_files_only: bool = False,
         stage2_bridge: str = "classic",
+        reasoning_effort: str | None = None,
+        device_map: str | dict[str, Any] | None = None,
+        offload_ple_cpu: bool = False,
     ):
         if temperature < 0.0:
             raise ValueError(f"temperature must be >= 0.0, got {temperature}")
@@ -363,67 +603,37 @@ class CBARRDualModeEngine:
             raise ValueError(
                 f"Unsupported stage2_bridge: {stage2_bridge!r}; choose 'classic' or 'solve_first'"
             )
+        norm_effort: str | None = None
+        if reasoning_effort is not None and str(reasoning_effort).strip():
+            norm_effort = str(reasoning_effort).strip().lower()
+            if norm_effort not in QWEN4_VALID_REASONING_EFFORTS:
+                raise ValueError(
+                    f"Unsupported reasoning_effort: {reasoning_effort!r}; "
+                    f"choose one of {QWEN4_VALID_REASONING_EFFORTS}"
+                )
         self.model_id = model_id
         low_id = model_id.lower()
         self.is_smollm3 = "smollm3" in low_id
         self.is_nemotron = "nemotron" in low_id
+        self.is_qwen4 = is_qwen4_model(model_id)
         self.uses_system_think_toggle = self.is_smollm3 or self.is_nemotron
         self.freeze_smollm3_date = freeze_smollm3_date
         self.stage2_bridge = str(stage2_bridge)
-        self.device = device
-        if not str(device).lower().startswith("cuda"):
-            ensure_qwen35_device_safe_kernels()
+        self.reasoning_effort = norm_effort
         self.temperature = float(temperature)
         self.top_p = float(top_p)
         self.presence_penalty = float(presence_penalty)
         self.sampling_seed = int(sampling_seed)
-        offline_env = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes") or (
-            os.environ.get("TRANSFORMERS_OFFLINE", "").lower() in ("1", "true", "yes")
+
+        self.tok, self.model, resolved_dev = load_hf_tokenizer_and_model(
+            model_id,
+            device=device,
+            dtype=dtype,
+            local_files_only=local_files_only,
+            device_map=device_map,
+            offload_ple_cpu=offload_ple_cpu,
         )
-        use_local_only = bool(local_files_only or offline_env)
-
-        def _load_tok(local_only: bool) -> Any:
-            try:
-                return AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
-            except Exception:
-                if self.is_nemotron:
-                    return AutoTokenizer.from_pretrained(
-                        model_id, local_files_only=local_only, trust_remote_code=True
-                    )
-                raise
-
-        def _load_model(local_only: bool) -> Any:
-            # AutoModelForCausalLM loads Qwen3_5ForCausalLM / NemotronHForCausalLM natively in
-            # transformers>=5.x, dropping unused vision/MTP heads to save GPU memory.
-            def _attempt(trust_rc: bool) -> Any:
-                extra: dict[str, Any] = {"local_files_only": local_only}
-                if trust_rc:
-                    extra["trust_remote_code"] = True
-                try:
-                    return AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype, **extra)
-                except TypeError:
-                    return AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype, **extra)
-
-            try:
-                return _attempt(False)
-            except Exception:
-                if self.is_nemotron:
-                    return _attempt(True)
-                raise
-
-        try:
-            self.tok = _load_tok(use_local_only)
-        except OSError:
-            if use_local_only:
-                raise
-            self.tok = _load_tok(True)
-        try:
-            loaded = _load_model(use_local_only)
-        except OSError:
-            if use_local_only:
-                raise
-            loaded = _load_model(True)
-        self.model = loaded.to(device).eval()
+        self.device = str(resolved_dev)
 
         raw_eos: list[int] = []
         for src in (
@@ -439,6 +649,41 @@ class CBARRDualModeEngine:
             if isinstance(tid, int) and tid >= 0 and tid != self.tok.unk_token_id:
                 raw_eos.append(tid)
         self.eos_ids: set[int] = set(raw_eos)
+
+    def _apply_chat_template_compat(
+        self,
+        msgs: list[dict[str, str]],
+        *,
+        enable_thinking: bool,
+    ) -> str:
+        """Applies HF chat template with Qwen4 reasoning_effort and enable_thinking fallbacks."""
+        is_q4 = bool(getattr(self, "is_qwen4", is_qwen4_model(str(getattr(self, "model_id", "")))))
+        effort = getattr(self, "reasoning_effort", None)
+        eff_val: str | None = None
+        if not enable_thinking and is_q4:
+            eff_val = "off"
+        elif enable_thinking and effort is not None:
+            eff_val = effort
+
+        attempts: list[dict[str, Any]] = []
+        if eff_val is not None:
+            attempts.append({"enable_thinking": enable_thinking, "reasoning_effort": eff_val})
+        attempts.append({"enable_thinking": enable_thinking})
+        attempts.append({})
+
+        last_exc: TypeError | None = None
+        for kw in attempts:
+            try:
+                return self.tok.apply_chat_template(
+                    msgs,
+                    tokenize=False,
+                    add_generation_prompt=True,
+                    **kw,
+                )
+            except TypeError as exc:
+                last_exc = exc
+        assert last_exc is not None
+        raise last_exc
 
     def build_prompt_prefix(
         self,
@@ -461,18 +706,7 @@ class CBARRDualModeEngine:
             msgs.append({"role": "system", "content": "/think" if enable_thinking else "/no_think"})
         msgs.append({"role": "user", "content": user_prompt})
 
-        try:
-            rendered = self.tok.apply_chat_template(
-                msgs,
-                tokenize=False,
-                add_generation_prompt=True,
-                enable_thinking=enable_thinking,
-            )
-        except TypeError:
-            # Older/model-specific tokenizers without enable_thinking kwarg
-            rendered = self.tok.apply_chat_template(
-                msgs, tokenize=False, add_generation_prompt=True
-            )
+        rendered = self._apply_chat_template_compat(msgs, enable_thinking=enable_thinking)
 
         # Pin SmolLM3's system date header so prompts/caches remain reproducible across calendar days
         if is_smol and getattr(self, "freeze_smollm3_date", ""):
@@ -502,14 +736,7 @@ class CBARRDualModeEngine:
             {"role": "assistant", "content": sentinel_a},
             {"role": "user", "content": sentinel_u},
         ])
-        try:
-            rendered = self.tok.apply_chat_template(
-                msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False
-            )
-        except TypeError:
-            rendered = self.tok.apply_chat_template(
-                msgs, tokenize=False, add_generation_prompt=True
-            )
+        rendered = self._apply_chat_template_compat(msgs, enable_thinking=False)
         if sentinel_a not in rendered or sentinel_u not in rendered:
             return None
         bridge = rendered.split(sentinel_a, 1)[1]
@@ -665,7 +892,8 @@ class CBARRDualModeEngine:
     def _decode_raw(
         self, prompt_str: str, max_new_tokens: int, log_entropies: bool = False
     ) -> dict[str, Any]:
-        inp = self.tok(prompt_str, return_tensors="pt").to(self.device)
+        in_dev = resolve_model_input_device(getattr(self, "model", None), fallback=self.device)
+        inp = self.tok(prompt_str, return_tensors="pt").to(in_dev)
         prompt_len = int(inp["input_ids"].shape[1])
         mask = inp.get("attention_mask")
         if mask is None:
@@ -686,7 +914,8 @@ class CBARRDualModeEngine:
         """Runs _decode_raw while preserving Stage-1 past_key_values when using the native backend."""
         if type(self)._decode_raw is not CBARRDualModeEngine._decode_raw:
             return self._decode_raw(prompt_str, max_new_tokens=max_new_tokens, log_entropies=log_entropies)
-        inp = self.tok(prompt_str, return_tensors="pt").to(self.device)
+        in_dev = resolve_model_input_device(getattr(self, "model", None), fallback=self.device)
+        inp = self.tok(prompt_str, return_tensors="pt").to(in_dev)
         prompt_len = int(inp["input_ids"].shape[1])
         mask = inp.get("attention_mask")
         if mask is None:

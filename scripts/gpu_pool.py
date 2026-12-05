@@ -27,6 +27,7 @@ if str(_REPO_ROOT) not in sys.path:
 from src.logfmt import hl  # noqa: E402
 
 _PARAM_BILLIONS_RE = re.compile(r"(?:^|[^0-9.])(\d+(?:\.\d+)?)\s*[bB](?:$|[^a-zA-Z0-9])")
+_ACTIVE_MOE_SUFFIX_RE = re.compile(r"(?:^|[-_/])[aA]\d+(?:\.\d+)?[bB](?:$|[-_/])")
 STAGE_CHOICES: tuple[str, ...] = (
     "matrix",
     "calibrate",
@@ -39,12 +40,28 @@ STAGE_CHOICES: tuple[str, ...] = (
 )
 
 
+def _is_qwen4_id(model_id: str) -> bool:
+    low = str(model_id or "").lower()
+    return "qwen4" in low or "qwen-4" in low or "qwen_4" in low
+
+
+def _is_fp8_id(model_id: str) -> bool:
+    low = str(model_id or "").lower()
+    return bool(re.search(r"(?:^|[-_/])fp8(?:$|[-_/])", low))
+
+
+def _ple_offload_enabled() -> bool:
+    return os.environ.get("CBARR_OFFLOAD_PLE_CPU", "").lower() in ("1", "true", "yes")
+
+
 def _estimate_model_billions(model_id: str) -> float:
-    """Extracts approximate parameter count (in billions) from a Hugging Face model ID."""
+    """Extracts total parameter count (in billions) from an HF model ID, ignoring MoE active suffixes like -A3B."""
     low = str(model_id or "").lower()
     if "0.8b" in low or "08b" in low:
         return 0.8
-    matches = _PARAM_BILLIONS_RE.findall(low)
+    # Strip MoE active-parameter suffixes (e.g., '-a3b', '-a3.8b') so Qwen4-35B-A3B resolves to 35.0B, not 3.0B.
+    cleaned = _ACTIVE_MOE_SUFFIX_RE.sub("-", low)
+    matches = _PARAM_BILLIONS_RE.findall(cleaned)
     if matches:
         try:
             return max(0.1, float(matches[-1]))
@@ -53,16 +70,34 @@ def _estimate_model_billions(model_id: str) -> float:
     return 4.0
 
 
+def _estimate_disk_weight_gb(model_id: str) -> float:
+    """Estimates safetensors weight footprint on disk/VRAM (GiB), accounting for Qwen4 PLE (+20.5B) and FP8."""
+    params_b = _estimate_model_billions(model_id)
+    total_b = params_b + (20.5 if _is_qwen4_id(model_id) and params_b >= 20.0 else 0.0)
+    bytes_per_param = 1.15 if _is_fp8_id(model_id) else 2.2
+    return max(10.0, round(bytes_per_param * total_b + 2.0, 1))
+
+
 def model_vram_per_worker_gb(
     model_id: str, stage: str = "matrix", safety_mult: float = 1.0, *, boost: bool = False
 ) -> float:
     """Conservative (or empirical Hybrid-DeltaNet `boost=True`) peak free-VRAM budget (GiB) per worker."""
     params_b = _estimate_model_billions(model_id)
-    is_hybrid = "qwen3.5" in str(model_id or "").lower()
-    if boost:
+    low = str(model_id or "").lower()
+    is_q4 = _is_qwen4_id(model_id)
+    is_fp8 = _is_fp8_id(model_id)
+    is_hybrid = ("qwen3.5" in low) or is_q4
+    if is_q4 and params_b >= 20.0:
+        # Qwen4-35B-A3B has ~35B MoE decoder + ~20.5B Per-Layer N-gram Embeddings (PLE).
+        # With CBARR_OFFLOAD_PLE_CPU=1, the 20.5B PLE table stays in host RAM while MoE runs on GPU(s).
+        gpu_b = params_b if _ple_offload_enabled() else (params_b + 20.5)
+        per_b = (1.02 if boost else 1.08) if is_fp8 else (2.00 if boost else 2.05)
+        base = round(per_b * gpu_b + (2.5 if is_fp8 else 3.5), 1)
+    elif boost:
         # Calibrated against live BF16 L40 telemetry (Qwen3.5-9B = 17.6 GiB, Qwen3.5-4B = 9.4 GiB peak).
         if params_b >= 11.0:
-            base = round(2.1 * params_b + 2.5, 1)
+            per_b = 1.1 if is_fp8 else 2.1
+            base = round(per_b * params_b + 2.5, 1)
         elif params_b >= 7.0:
             base = 19.5 if is_hybrid else 22.0
         elif params_b >= 3.5:
@@ -75,7 +110,8 @@ def model_vram_per_worker_gb(
             base = 5.0
     else:
         if params_b >= 11.0:
-            base = round(2.3 * params_b + 3.0, 1)
+            per_b = 1.2 if is_fp8 else 2.3
+            base = round(per_b * params_b + 3.0, 1)
         elif params_b >= 7.0:
             base = 24.0
         elif params_b >= 3.5:
@@ -93,13 +129,13 @@ def model_vram_per_worker_gb(
         req = round(base + max(2.0, min(5.5, 0.6 * params_b)), 1)
     elif st == "mlp":
         # Single-layer forward hook, use_cache=False, logits_to_keep=1, prompt-only (<512 tokens).
-        req = round(max(2.5, 0.78 * base), 1)
+        req = round(max(2.5, (0.94 if is_q4 else 0.78) * base), 1)
     elif st == "replay":
         # Stage-2 solve_first continuation only (<=1024 out tokens, no 2048-tok B1b or probe entropies).
-        req = round(max(3.5, 0.88 * base), 1)
+        req = round(max(3.5, (0.95 if is_q4 else 0.88) * base), 1)
     elif st == "b512":
         # Contingency R3 M2_B512 backfill (<=512 think + 1024 answer, no 2048-tok B1b or Section 6).
-        req = round(max(3.5, 0.90 * base), 1)
+        req = round(max(3.5, (0.96 if is_q4 else 0.90) * base), 1)
     elif st == "calibrate":
         # Phase 4 seed_60 + dev_60 calibration only (<=2048 tokens, no Section 6 ~2500-tok prefills).
         req = round(max(3.5, 0.95 * base), 1)
@@ -115,10 +151,17 @@ def model_vram_per_worker_gb(
 
 
 def host_ram_per_worker_gb(model_id: str, stage: str = "matrix") -> float:
-    """Conservative host CPU RAM budget (GiB) per concurrent worker including BF16 safetensors staging."""
+    """Conservative host CPU RAM budget (GiB) per concurrent worker including safetensors staging & PLE offload."""
     params_b = _estimate_model_billions(model_id)
+    is_q4 = _is_qwen4_id(model_id)
+    is_fp8 = _is_fp8_id(model_id)
     st = str(stage or "matrix").lower()
-    weight_mult = 1.5 if st == "mlp" else 2.2
+    if is_q4 and params_b >= 20.0:
+        # Safetensors shard staging + optional persistent 20.5B PLE table in host RAM
+        ple_ram = (22.0 if is_fp8 else 42.0) if _ple_offload_enabled() else (8.0 if is_fp8 else 14.0)
+        staging = 12.0 if is_fp8 else 20.0
+        return round(ple_ram + staging, 1)
+    weight_mult = 1.5 if st == "mlp" else (1.2 if is_fp8 else 2.2)
     return round(max(3.0, weight_mult * params_b + 2.5), 1)
 
 
@@ -321,6 +364,43 @@ def compute_slots_from_free_mem(
     )
     eligible = eligible[: max(1, int(max_gpus))]
     if not eligible:
+        # Multi-GPU composite slots (e.g., '0,1' via device_map='auto') ONLY when a large checkpoint
+        # (such as Qwen/Qwen4-35B-A3B on 48 GB/80 GB cards) cannot fit on ANY single GPU's total VRAM.
+        cannot_fit_single = all(
+            req_gb + _effective_gpu_reserve_gb(float(g["total_gb"]), reserve_gb) > float(g["total_gb"])
+            for g in gpus
+        )
+        if cannot_fit_single and len(gpus) >= 2:
+            usable_gpus = [
+                g
+                for g in gpus
+                if float(g["free_gb"]) - _effective_gpu_reserve_gb(float(g["total_gb"]), reserve_gb) >= 8.0
+            ]
+            usable_gpus.sort(
+                key=lambda g: (
+                    -float(g["free_gb"]),
+                    float(g["util_pct"]) if g.get("util_pct") is not None else 0.0,
+                    int(str(g["id"])) if str(g["id"]).isdigit() else 999,
+                )
+            )
+            usable_gpus = usable_gpus[: max(2, int(max_gpus))]
+            comp_slots: list[str] = []
+            cur_ids: list[str] = []
+            cur_cap = 0.0
+            for g in usable_gpus:
+                eff_res = _effective_gpu_reserve_gb(float(g["total_gb"]), reserve_gb)
+                cur_ids.append(str(g["id"]))
+                cur_cap += max(0.0, float(g["free_gb"]) - eff_res)
+                if cur_cap >= req_gb:
+                    comp_slots.append(",".join(cur_ids))
+                    cur_ids = []
+                    cur_cap = 0.0
+            if comp_slots and is_auto_like and host_avail_gb is not None and host_avail_gb > 0:
+                req_host = host_ram_per_worker_gb(model_id, stage=stage)
+                usable_host = max(req_host, float(host_avail_gb) - float(host_reserve_gb))
+                max_total_host = max(1, int(usable_host // req_host))
+                comp_slots = comp_slots[:max_total_host]
+            return comp_slots
         return []
 
     per_gpu_counts: list[list[Any]] = []
@@ -672,7 +752,7 @@ def prewarm_hf_model_weights(
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
     using_real_hf = snapshot_fn is None
     if using_real_hf:
-        need_gb = max(10.0, round(2.3 * _estimate_model_billions(model_id) + 2.0, 1))
+        need_gb = _estimate_disk_weight_gb(model_id)
         reloc = resolve_roomy_hf_home(min_free_gb=need_gb)
         if reloc:
             os.environ["HF_HOME"] = reloc
@@ -865,7 +945,7 @@ def main() -> None:
         args.model,
         candidate_ids=cands,
         workers_per_gpu="1" if args.single else args.workers_per_gpu,
-        max_gpus=1 if args.single else args.max_gpus,
+        max_gpus=args.max_gpus,
         wait_timeout_sec=args.wait_sec,
         poll_sec=args.poll_sec,
         stage=args.stage,
@@ -876,7 +956,8 @@ def main() -> None:
     if args.single:
         print(slots[0])
     else:
-        print(",".join(slots))
+        # Encode multi-GPU composite slots as '0+1,2+3' so comma-delimited shell arrays count workers accurately.
+        print(",".join(s.replace(",", "+") for s in slots))
 
 
 if __name__ == "__main__":

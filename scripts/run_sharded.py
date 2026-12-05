@@ -596,7 +596,7 @@ def run_sharded_stage(args: argparse.Namespace, cmd_base: list[str]) -> int:
     log_dir.mkdir(parents=True, exist_ok=True)
 
     n_workers = int(args.shards)
-    vis_list = [x.strip() for x in args.visible_gpus.split(",") if x.strip()]
+    vis_list = [x.strip().replace("+", ",") for x in args.visible_gpus.split(",") if x.strip()]
     slug = args.model.replace("/", "__")
     model_dir = _resolve_model_dir(out_dir, args.model, cmd_base)
     strict_diag = "--strict-diag" in cmd_base

@@ -95,6 +95,8 @@ DEFAULT_SCALE_ORDER: tuple[tuple[str, str, str], ...] = (
     ("Qwen/Qwen3.5-2B", r"\texttt{Qwen3.5-2B}", "18 DeltaNet + 6 Attn"),
     ("Qwen/Qwen3.5-4B", r"\texttt{Qwen3.5-4B}", "24 DeltaNet + 8 Attn"),
     ("Qwen/Qwen3.5-9B", r"\texttt{Qwen3.5-9B}", "24 DeltaNet + 8 Attn"),
+    ("Qwen/Qwen4-35B-A3B", r"\texttt{Qwen4-35B-A3B}", "30 DeltaNet + 10 QSA (MoE)"),
+    ("Qwen/Qwen4-35B-A3B-FP8", r"\texttt{Qwen4-35B-A3B-FP8}", "30 DeltaNet + 10 QSA (MoE-FP8)"),
     ("nvidia/NVIDIA-Nemotron-Nano-9B-v2", r"\texttt{Nemotron-Nano-9B-v2}", "Hybrid Mamba-2 + Attn"),
     ("Qwen/Qwen3-4B", r"\texttt{Qwen3-4B}", "36 Full GQA (Same-Family)"),
     ("HuggingFaceTB/SmolLM3-3B", r"\texttt{SmolLM3-3B}", "36 Full GQA (3:1 NoPE)"),
@@ -1136,7 +1138,12 @@ def generate_latex_table_parts(
     # Insert midrule once right before the first dense model (Qwen3-4B or SmolLM3-3B)
     inserted_dense_rule = False
     for model_id, tex_name, mixer in scale_rows:
-        if model_id not in bundles and model_id in ("Qwen/Qwen3-4B", "nvidia/NVIDIA-Nemotron-Nano-9B-v2"):
+        if model_id not in bundles and model_id in (
+            "Qwen/Qwen3-4B",
+            "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+            "Qwen/Qwen4-35B-A3B",
+            "Qwen/Qwen4-35B-A3B-FP8",
+        ):
             continue
         is_dense_row = model_id in ("Qwen/Qwen3-4B", dense_model)
         if is_dense_row and not inserted_dense_rule:
@@ -2225,6 +2232,8 @@ def plot_fig4_horizons_and_w7(
     ks = [1, 4, 8, 16, 32]
     k_to_x = {1: 1, 4: 2, 8: 3, 16: 4, 32: 5}
     horizon_specs = [
+        ("Qwen/Qwen4-35B-A3B", "#000000", "-", "h", "Qwen4-35B-A3B (DeltaNet+QSA)"),
+        ("Qwen/Qwen4-35B-A3B-FP8", "#444444", "--", "h", "Qwen4-35B-A3B-FP8 (DeltaNet+QSA)"),
         ("Qwen/Qwen3.5-9B", OKABE_ITO["purple"], "-", "s", "Qwen3.5-9B"),
         (t_key, OKABE_ITO["blue"], "-", "o", f"{t_key.split('/')[-1]} (Primary)"),
         ("Qwen/Qwen3-4B", OKABE_ITO["sky"], ":", "v", "Qwen3-4B (Same-Fam. Dense)"),
@@ -2284,6 +2293,23 @@ def plot_fig4_horizons_and_w7(
                 linewidth=1.9,
                 label="Qwen3.5-4B DeltaNet Conv+KV",
             )
+        for q4_key, q4_lbl, q4_ls in (
+            ("Qwen/Qwen4-35B-A3B", "Qwen4-35B-A3B DeltaNet+QSA", "-"),
+            ("Qwen/Qwen4-35B-A3B-FP8", "Qwen4-35B-A3B-FP8 DeltaNet+QSA", "--"),
+        ):
+            if q4_key in bundles:
+                q4_ck = bundles[q4_key].get("ext_deltanet_blend_conv_kv") or bundles[q4_key].get("ext_deltanet_blend")
+                if isinstance(q4_ck, dict) and isinstance(q4_ck.get("alphas"), dict) and q4_ck["alphas"]:
+                    q4_ks = sorted(q4_ck["alphas"].keys(), key=lambda x: float(x))
+                    ax_r.plot(
+                        [float(q4_ck["alphas"][k]["alpha"]) for k in q4_ks],
+                        [float(q4_ck["alphas"][k]["overall_recovery_pct"]) for k in q4_ks],
+                        color="#111111",
+                        marker="h",
+                        linestyle=q4_ls,
+                        linewidth=1.9,
+                        label=q4_lbl,
+                    )
         nem_key = "nvidia/NVIDIA-Nemotron-Nano-9B-v2"
         if nem_key in bundles:
             nem_ck = bundles[nem_key].get("ext_deltanet_blend_conv_kv")

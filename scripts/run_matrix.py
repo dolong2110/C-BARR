@@ -720,11 +720,14 @@ def _build_engine(
     sampling_seed: int = 42,
     local_files_only: bool = False,
     stage2_bridge: str = "classic",
+    reasoning_effort: str | None = None,
+    device_map: str | None = None,
+    offload_ple_cpu: bool = False,
 ) -> Any:
     if use_mock:
         from scripts.run_smoke_test import MockDualModeEngine
 
-        return MockDualModeEngine(
+        eng = MockDualModeEngine(
             model_id,
             temperature=temperature,
             top_p=top_p,
@@ -732,6 +735,8 @@ def _build_engine(
             sampling_seed=sampling_seed,
             stage2_bridge=stage2_bridge,
         )
+        eng.reasoning_effort = reasoning_effort
+        return eng
     dev, dtype = resolve_device_and_dtype(device_arg, dtype_arg)
     return CBARRDualModeEngine(
         model_id,
@@ -743,6 +748,9 @@ def _build_engine(
         sampling_seed=sampling_seed,
         local_files_only=local_files_only,
         stage2_bridge=stage2_bridge,
+        reasoning_effort=reasoning_effort,
+        device_map=device_map,
+        offload_ple_cpu=offload_ple_cpu,
     )
 
 
@@ -751,15 +759,28 @@ class _TokenizerOnlyEngine:
 
     def __init__(self, model_id: str, local_files_only: bool = False) -> None:
         from transformers import AutoTokenizer
+        from src.engine import is_qwen4_model
 
         self.model_id = model_id
         self.device = "cpu"
+        allow_rc = ("nemotron" in model_id.lower()) or is_qwen4_model(model_id)
+
+        def _load(local_only: bool) -> Any:
+            try:
+                return AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
+            except Exception:
+                if allow_rc:
+                    return AutoTokenizer.from_pretrained(
+                        model_id, local_files_only=local_only, trust_remote_code=True
+                    )
+                raise
+
         try:
-            self.tok = AutoTokenizer.from_pretrained(model_id, local_files_only=local_files_only)
+            self.tok = _load(local_files_only)
         except Exception:
             if local_files_only:
                 raise
-            self.tok = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
+            self.tok = _load(True)
 
 
 _DIAG_MODES: tuple[str, ...] = (
@@ -1253,6 +1274,24 @@ def main() -> None:
         help="Stage-2 close bridge for truncated <think> runs ('classic' preserves v0.5.7 caches; 'solve_first' adds a Turn-2 reasoning instruction).",
     )
     parser.add_argument(
+        "--reasoning-effort",
+        type=str,
+        choices=["low", "high", "xhigh"],
+        default=None,
+        help="Optional Qwen4 reasoning_effort level for thinking prompts ('low', 'high', or 'xhigh'; default uses model template default).",
+    )
+    parser.add_argument(
+        "--device-map",
+        type=str,
+        default=None,
+        help="Optional HF accelerate device_map (e.g., 'auto') for multi-GPU / large MoE checkpoints such as Qwen/Qwen4-35B-A3B.",
+    )
+    parser.add_argument(
+        "--offload-ple-cpu",
+        action="store_true",
+        help="Pin Qwen4's 20.5B Per-Layer N-gram Embedding (PLE) table to host CPU RAM while running MoE layers on CUDA GPU(s).",
+    )
+    parser.add_argument(
         "--check-fully-cached",
         action="store_true",
         help="Exit 0 immediately if all required canonical/shard caches exist for this model, else exit 1.",
@@ -1337,6 +1376,7 @@ def main() -> None:
         "tiered_budgets": [64, 128, 250] + ([512] if args.include_b512 else []),
         "include_b512": bool(args.include_b512),
         "stage2_bridge": str(args.stage2_bridge),
+        "reasoning_effort": args.reasoning_effort,
         "b0_max_new_tokens": 1024,
         "b1b_max_new_tokens": 2048,
     }
@@ -1389,6 +1429,9 @@ def main() -> None:
             sampling_seed=args.seed,
             local_files_only=args.offline,
             stage2_bridge=args.stage2_bridge,
+            reasoning_effort=args.reasoning_effort,
+            device_map=args.device_map,
+            offload_ple_cpu=bool(args.offload_ple_cpu),
         )
 
     if shard_mode:

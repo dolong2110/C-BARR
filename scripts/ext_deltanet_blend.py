@@ -30,7 +30,12 @@ from scripts.gpu_pool import (
     select_worker_gpu_slots,
 )
 from scripts.run_matrix import resolve_device_and_dtype
-from src.engine import ensure_qwen35_device_safe_kernels
+from src.engine import (
+    ensure_qwen35_device_safe_kernels,
+    is_qwen4_model,
+    load_hf_tokenizer_and_model,
+    resolve_model_input_device,
+)
 from src.graders import grade_item
 from src.logfmt import colorize_log_line, gpu_color, hl
 from src.metrics import wilson_ci
@@ -40,12 +45,30 @@ def _load_jsonl(path: pathlib.Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-def _is_state_initialized(layer: Any, flag_attr: str, buf_attr: str) -> bool:
+def _is_state_initialized(layer: Any, flag_attr: str, buf_attr: str, state_idx: int = 0) -> bool:
     buf = getattr(layer, buf_attr, None)
     flags = getattr(layer, flag_attr, None)
-    if not buf or not flags:
+    if buf is None or flags is None:
         return False
-    return bool(flags[0] if isinstance(flags, (list, tuple)) else flags.get(0, False))
+    if isinstance(flags, (list, tuple)):
+        if state_idx >= len(flags) or not flags[state_idx]:
+            return False
+    elif not flags.get(state_idx, False):
+        return False
+    if isinstance(buf, (list, tuple)):
+        return state_idx < len(buf) and buf[state_idx] is not None
+    return buf.get(state_idx, None) is not None
+
+
+def _state_indices(layer: Any, flag_attr: str, buf_attr: str) -> list[int]:
+    buf = getattr(layer, buf_attr, None)
+    if isinstance(buf, dict):
+        idxs = sorted(int(k) for k in buf.keys())
+    elif isinstance(buf, (list, tuple)):
+        idxs = list(range(len(buf)))
+    else:
+        return []
+    return [i for i in idxs if _is_state_initialized(layer, flag_attr, buf_attr, state_idx=i)]
 
 
 def restore_memory_states(
@@ -55,33 +78,44 @@ def restore_memory_states(
     blend_conv: bool = False,
     evict_think_kv: bool = False,
 ) -> dict[str, int]:
-    """Interpolates DeltaNet recurrent/conv states and optionally evicts <think> from GQA KV caches."""
+    """Interpolates DeltaNet/PLE recurrent/conv states and optionally evicts <think> from GQA/QSA KV & indexer caches."""
     n_blended_rec = 0
     n_blended_conv = 0
     n_evicted_kv = 0
+    n_evicted_indexer = 0
     layers_t = getattr(cache_think, "layers", [])
     layers_p = getattr(cache_prompt, "layers", [])
     for idx in range(min(len(layers_t), len(layers_p))):
         lt = layers_t[idx]
         lp = layers_p[idx]
-        if _is_state_initialized(lt, "is_recurrent_states_initialized", "recurrent_states") and (
-            _is_state_initialized(lp, "is_recurrent_states_initialized", "recurrent_states")
+        if _is_state_initialized(lt, "is_recurrent_states_initialized", "recurrent_states", 0) and (
+            _is_state_initialized(lp, "is_recurrent_states_initialized", "recurrent_states", 0)
         ):
             s_t = lt.recurrent_states[0]
             s_p = lp.recurrent_states[0]
             if s_t.shape == s_p.shape:
-                blended = ((1.0 - alpha) * s_t.float() + alpha * s_p.float()).to(s_t.dtype)
+                s_p_dev = s_p.to(s_t.device)
+                blended = ((1.0 - alpha) * s_t.float() + alpha * s_p_dev.float()).to(s_t.dtype)
                 s_t.copy_(blended)
                 n_blended_rec += 1
-        if blend_conv and _is_state_initialized(lt, "is_conv_states_initialized", "conv_states") and (
-            _is_state_initialized(lp, "is_conv_states_initialized", "conv_states")
-        ):
-            c_t = lt.conv_states[0]
-            c_p = lp.conv_states[0]
-            if c_t.shape == c_p.shape:
-                blended_c = ((1.0 - alpha) * c_t.float() + alpha * c_p.float()).to(c_t.dtype)
-                c_t.copy_(blended_c)
-                n_blended_conv += 1
+        # Iterate all conv_states slots: slot 0 = DeltaNet 1D conv (float),
+        # Qwen4 PLE slot 1 = dilated depthwise conv (float), slot 2 = n-gram token-ID history (int64, never float-blended).
+        for s_idx in _state_indices(lt, "is_conv_states_initialized", "conv_states"):
+            if not _is_state_initialized(lp, "is_conv_states_initialized", "conv_states", s_idx):
+                continue
+            c_t = lt.conv_states[s_idx]
+            c_p = lp.conv_states[s_idx]
+            if c_t.shape != c_p.shape:
+                continue
+            if c_t.is_floating_point():
+                if blend_conv:
+                    c_p_dev = c_p.to(c_t.device)
+                    blended_c = ((1.0 - alpha) * c_t.float() + alpha * c_p_dev.float()).to(c_t.dtype)
+                    c_t.copy_(blended_c)
+                    n_blended_conv += 1
+            elif evict_think_kv:
+                # Integer token-ID history (Qwen4 PLE conv_states[2]): align to clean prompt end on eviction.
+                c_t.copy_(c_p.to(c_t.device))
         if (
             evict_think_kv
             and getattr(lt, "keys", None) is not None
@@ -89,14 +123,38 @@ def restore_memory_states(
             and getattr(lt, "values", None) is not None
             and getattr(lp, "values", None) is not None
         ):
-            lt.keys = lp.keys.clone()
-            lt.values = lp.values.clone()
+            lt.keys = lp.keys.to(lt.keys.device).clone()
+            lt.values = lp.values.to(lt.values.device).clone()
             n_evicted_kv += 1
-    return {
+            # Qwen4 QSA DynamicIndexedLayer: keep indexer_keys length synchronized with evicted KV cache.
+            if (
+                getattr(lt, "is_indexer_initialized", False)
+                and getattr(lp, "indexer_keys", None) is not None
+            ):
+                idx_dev = (
+                    lt.indexer_keys.device
+                    if getattr(lt, "indexer_keys", None) is not None
+                    else lt.keys.device
+                )
+                lt.indexer_keys = lp.indexer_keys.to(idx_dev).clone()
+                lt.is_indexer_initialized = True
+                n_evicted_indexer += 1
+    # Qwen4ExpTextModel caches full 3D position_ids on DynamicCache for QSA indexer RoPE; restore on eviction.
+    if evict_think_kv and getattr(cache_prompt, "position_ids", None) is not None:
+        pos_dev = (
+            cache_think.position_ids.device
+            if getattr(cache_think, "position_ids", None) is not None
+            else cache_prompt.position_ids.device
+        )
+        cache_think.position_ids = cache_prompt.position_ids.to(pos_dev).clone()
+    out_stats = {
         "n_blended_layers": n_blended_rec,
         "n_blended_conv": n_blended_conv,
         "n_evicted_kv": n_evicted_kv,
     }
+    if n_evicted_indexer > 0:
+        out_stats["n_evicted_indexer"] = n_evicted_indexer
+    return out_stats
 
 
 def blend_deltanet_states(
@@ -119,18 +177,33 @@ def _supports_logits_to_keep(model: Any) -> bool:
 
 
 def is_hybrid_recurrent_model(model_id: str) -> bool:
-    """Returns True for hybrid linear-attention / SSM backbones (Gated DeltaNet, Mamba-2 Nemotron-H, etc.)."""
+    """Returns True for hybrid linear-attention / SSM backbones (Qwen4, Qwen3.5 Gated DeltaNet, Nemotron-H Mamba-2, etc.)."""
     low = str(model_id or "").lower()
-    return any(tok in low for tok in ("qwen3.5", "qwen3_5", "deltanet", "nemotron", "mamba", "granite-4.0-h", "falcon-h1"))
+    return any(
+        tok in low
+        for tok in (
+            "qwen4",
+            "qwen-4",
+            "qwen_4",
+            "qwen3.5",
+            "qwen3_5",
+            "deltanet",
+            "nemotron",
+            "mamba",
+            "granite-4.0-h",
+            "falcon-h1",
+        )
+    )
 
 
 def _format_dual_mode_prefixes(
     tok: Any, prompt_str: str, model_id: str = "", freeze_smollm3_date: str = "01 November 2026"
 ) -> tuple[str, str]:
-    """Builds (prompt_no_think, think_prefix) cleanly across Qwen3.5, Qwen3, SmolLM3, and Nemotron-H."""
+    """Builds (prompt_no_think, think_prefix) cleanly across Qwen4, Qwen3.5, Qwen3, SmolLM3, and Nemotron-H."""
     low = str(model_id or "").lower()
     is_smol = "smollm3" in low
     is_nem = "nemotron" in low
+    is_q4 = is_qwen4_model(model_id)
     use_sys = is_smol or is_nem
 
     def _render(en: bool) -> str:
@@ -138,12 +211,20 @@ def _format_dual_mode_prefixes(
         if use_sys:
             msgs.append({"role": "system", "content": "/think" if en else "/no_think"})
         msgs.append({"role": "user", "content": prompt_str})
-        try:
-            txt = tok.apply_chat_template(
-                msgs, tokenize=False, add_generation_prompt=True, enable_thinking=en
-            )
-        except TypeError:
-            txt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        attempts: list[dict[str, Any]] = []
+        if is_q4 and not en:
+            attempts.append({"enable_thinking": False, "reasoning_effort": "off"})
+        attempts.append({"enable_thinking": en})
+        attempts.append({})
+        txt = ""
+        for kw in attempts:
+            try:
+                txt = tok.apply_chat_template(
+                    msgs, tokenize=False, add_generation_prompt=True, **kw
+                )
+                break
+            except TypeError:
+                continue
         if is_smol and freeze_smollm3_date:
             txt = re.sub(r"Today Date: [^\n]+", f"Today Date: {freeze_smollm3_date}", txt)
         if en and not txt.rstrip().endswith("<think>"):
@@ -174,7 +255,7 @@ def generate_with_blended_deltanet(
     post_close_ws = "\n\n" if prompt_no_think.endswith("</think>\n\n") else "\n"
     prompt_with_think = f"{think_prefix}{t_think}\n</think>{post_close_ws}"
 
-    device = next(model.parameters()).device
+    device = resolve_model_input_device(model)
     if device.type != "cuda":
         ensure_qwen35_device_safe_kernels()
     ids_p = tok.encode(prompt_no_think, add_special_tokens=False)
@@ -261,6 +342,7 @@ def generate_with_blended_deltanet(
         "n_blended_layers": n_blended,
         "n_blended_conv": mem_stats["n_blended_conv"],
         "n_evicted_kv": mem_stats["n_evicted_kv"],
+        "n_evicted_indexer": mem_stats.get("n_evicted_indexer", 0),
         "gen_tokens": len(generated),
         "decode_latency_ms": decode_ms,
         "total_latency_ms": (time.perf_counter() - t_start) * 1000.0,
@@ -268,19 +350,24 @@ def generate_with_blended_deltanet(
 
 
 def _snapshot_cache_tensors(cache: Any) -> dict[int, dict[str, torch.Tensor]]:
-    """Clones prompt-end recurrent, conv, and KV tensors for single-pass live zero-token surgery."""
+    """Clones prompt-end recurrent, conv/PLE, KV, QSA indexer, and position_ids tensors for live zero-token surgery."""
     snap: dict[int, dict[str, torch.Tensor]] = {}
     for idx, layer in enumerate(getattr(cache, "layers", [])):
         entry: dict[str, torch.Tensor] = {}
-        if _is_state_initialized(layer, "is_recurrent_states_initialized", "recurrent_states"):
+        if _is_state_initialized(layer, "is_recurrent_states_initialized", "recurrent_states", 0):
             entry["rec"] = layer.recurrent_states[0].clone()
-        if _is_state_initialized(layer, "is_conv_states_initialized", "conv_states"):
-            entry["conv"] = layer.conv_states[0].clone()
+        for s_idx in _state_indices(layer, "is_conv_states_initialized", "conv_states"):
+            key = "conv" if s_idx == 0 else f"conv_{s_idx}"
+            entry[key] = layer.conv_states[s_idx].clone()
         if getattr(layer, "keys", None) is not None and getattr(layer, "values", None) is not None:
             entry["keys"] = layer.keys.clone()
             entry["values"] = layer.values.clone()
+            if getattr(layer, "is_indexer_initialized", False) and getattr(layer, "indexer_keys", None) is not None:
+                entry["indexer_keys"] = layer.indexer_keys.clone()
         if entry:
             snap[idx] = entry
+    if getattr(cache, "position_ids", None) is not None:
+        snap[-1] = {"cache_position_ids": cache.position_ids.clone()}
     return snap
 
 
@@ -292,30 +379,68 @@ def _apply_snapshot_surgery(
     blend_conv: bool,
     evict_think_kv: bool,
 ) -> dict[str, int]:
-    """Applies in-place state blending / <think> KV eviction from a single-prefill prompt snapshot."""
-    n_rec = n_conv = n_kv = 0
+    """Applies in-place state blending / <think> KV + QSA indexer + PLE eviction from a single-prefill snapshot."""
+    n_rec = n_conv = n_kv = n_indexer = 0
     layers_t = getattr(cache_t, "layers", [])
     for idx, entry in snap.items():
-        if idx >= len(layers_t):
+        if idx < 0 or idx >= len(layers_t):
             continue
         lt = layers_t[idx]
-        if "rec" in entry and _is_state_initialized(lt, "is_recurrent_states_initialized", "recurrent_states"):
+        if "rec" in entry and _is_state_initialized(lt, "is_recurrent_states_initialized", "recurrent_states", 0):
             s_t = lt.recurrent_states[0]
-            s_p = entry["rec"]
+            s_p = entry["rec"].to(s_t.device)
             if s_t.shape == s_p.shape:
                 s_t.copy_(((1.0 - alpha) * s_t.float() + alpha * s_p.float()).to(s_t.dtype))
                 n_rec += 1
-        if blend_conv and "conv" in entry and _is_state_initialized(lt, "is_conv_states_initialized", "conv_states"):
-            c_t = lt.conv_states[0]
-            c_p = entry["conv"]
-            if c_t.shape == c_p.shape:
-                c_t.copy_(((1.0 - alpha) * c_t.float() + alpha * c_p.float()).to(c_t.dtype))
-                n_conv += 1
+        for k_name, c_p_raw in entry.items():
+            if k_name == "conv":
+                s_idx = 0
+            elif k_name.startswith("conv_"):
+                s_idx = int(k_name.split("_", 1)[1])
+            else:
+                continue
+            if not _is_state_initialized(lt, "is_conv_states_initialized", "conv_states", s_idx):
+                continue
+            c_t = lt.conv_states[s_idx]
+            c_p = c_p_raw.to(c_t.device)
+            if c_t.shape != c_p.shape:
+                continue
+            if c_t.is_floating_point():
+                if blend_conv:
+                    c_t.copy_(((1.0 - alpha) * c_t.float() + alpha * c_p.float()).to(c_t.dtype))
+                    n_conv += 1
+            elif evict_think_kv:
+                c_t.copy_(c_p)
         if evict_think_kv and "keys" in entry and "values" in entry:
-            lt.keys = entry["keys"].clone()
-            lt.values = entry["values"].clone()
+            k_dev = lt.keys.device if getattr(lt, "keys", None) is not None else entry["keys"].device
+            v_dev = lt.values.device if getattr(lt, "values", None) is not None else entry["values"].device
+            lt.keys = entry["keys"].to(k_dev).clone()
+            lt.values = entry["values"].to(v_dev).clone()
             n_kv += 1
-    return {"n_blended_layers": n_rec, "n_blended_conv": n_conv, "n_evicted_kv": n_kv}
+            if "indexer_keys" in entry:
+                idx_dev = (
+                    lt.indexer_keys.device
+                    if getattr(lt, "indexer_keys", None) is not None
+                    else k_dev
+                )
+                lt.indexer_keys = entry["indexer_keys"].to(idx_dev).clone()
+                lt.is_indexer_initialized = True
+                n_indexer += 1
+    if evict_think_kv and -1 in snap and "cache_position_ids" in snap[-1]:
+        pos_dev = (
+            cache_t.position_ids.device
+            if getattr(cache_t, "position_ids", None) is not None
+            else snap[-1]["cache_position_ids"].device
+        )
+        cache_t.position_ids = snap[-1]["cache_position_ids"].to(pos_dev).clone()
+    out_stats = {
+        "n_blended_layers": n_rec,
+        "n_blended_conv": n_conv,
+        "n_evicted_kv": n_kv,
+    }
+    if n_indexer > 0:
+        out_stats["n_evicted_indexer"] = n_indexer
+    return out_stats
 
 
 def generate_end_to_end_zerotok(
@@ -338,7 +463,7 @@ def generate_end_to_end_zerotok(
     inferred_id = model_id or str(getattr(getattr(model, "config", None), "_name_or_path", "") or "")
     prompt_no_think, think_prefix = _format_dual_mode_prefixes(tok, prompt_str, model_id=inferred_id)
     post_close_ws = "\n\n" if prompt_no_think.endswith("</think>\n\n") else "\n"
-    device = next(model.parameters()).device
+    device = resolve_model_input_device(model)
     if device.type != "cuda":
         ensure_qwen35_device_safe_kernels()
 
@@ -1138,31 +1263,13 @@ def main() -> None:
     known.update(_load_blend_cache(worker_cache_path))
 
     offline = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes")
-    is_nem = "nemotron" in args.model.lower()
-
-    def _load_tok_model(local_only: bool) -> tuple[Any, Any, Any, Any]:
-        dev, dt = resolve_device_and_dtype("auto", "auto")
-        if not str(dev).lower().startswith("cuda"):
-            ensure_qwen35_device_safe_kernels()
-        for trust_rc in ((False, True) if is_nem else (False,)):
-            try:
-                tk = AutoTokenizer.from_pretrained(args.model, trust_remote_code=trust_rc, local_files_only=local_only)
-                mdl = AutoModelForCausalLM.from_pretrained(
-                    args.model, dtype=dt, trust_remote_code=trust_rc, local_files_only=local_only
-                ).to(dev)
-                return tk, mdl, dev, dt
-            except Exception:
-                if trust_rc or not is_nem:
-                    raise
-        raise RuntimeError(f"Unable to load {args.model}")
-
-    try:
-        tok, model, device, dtype = _load_tok_model(offline)
-    except Exception:
-        if offline:
-            raise
-        tok, model, device, dtype = _load_tok_model(True)
-    model.eval()
+    dev, dtype = resolve_device_and_dtype("auto", "auto")
+    tok, model, device = load_hf_tokenizer_and_model(
+        args.model,
+        device=dev,
+        dtype=dtype,
+        local_files_only=offline,
+    )
 
     eos_raw = tok.eos_token_id
     eos_ids = set(eos_raw if isinstance(eos_raw, list) else [eos_raw])

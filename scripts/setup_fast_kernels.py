@@ -1,4 +1,4 @@
-"""Safe installer & live CUDA self-test for Qwen3.5 Gated DeltaNet fast kernels (`fla` & `causal-conv1d`)."""
+"""Safe installer & live CUDA self-test for Qwen3.5 / Qwen4 Gated DeltaNet fast kernels (`fla` & `causal-conv1d`)."""
 from __future__ import annotations
 
 import argparse
@@ -67,18 +67,14 @@ def _uninstall_pkg(dist_name: str) -> None:
 
 
 def _verify_fla_on_gpu(use_bf16: bool) -> tuple[bool, str]:
-    """Runs a fresh-subprocess live CUDA verification of both raw FLA and transformers Qwen3.5 hooks."""
+    """Runs a fresh-subprocess live CUDA verification of raw FLA plus transformers Qwen3.5 / Qwen4 hooks."""
     if importlib.util.find_spec("fla") is None:
         return False, "not installed"
     code = f"""
-import torch
+import importlib, torch
 from fla.ops.gated_delta_rule import (
     chunk_gated_delta_rule as _raw_chunk,
     fused_recurrent_gated_delta_rule as _raw_rec,
-)
-from transformers.models.qwen3_5.modeling_qwen3_5 import (
-    torch_chunk_gated_delta_rule,
-    torch_recurrent_gated_delta_rule,
 )
 dt = torch.bfloat16 if {use_bf16!r} else torch.float16
 q = torch.randn(1, 16, 4, 64, device="cuda", dtype=dt)
@@ -96,16 +92,24 @@ ro1, _ = _raw_rec(
     initial_state=rst, output_final_state=True, use_qk_l2norm_in_kernel=True,
 )
 assert torch.isfinite(ro1).all()
-out, st = torch_chunk_gated_delta_rule(
-    q, k, v, g=g, beta=beta,
-    initial_state=None, output_final_state=True, use_qk_l2norm_in_kernel=True,
-)
-assert torch.isfinite(out).all()
-out1, _ = torch_recurrent_gated_delta_rule(
-    q[:, :1], k[:, :1], v[:, :1], g=g[:, :1], beta=beta[:, :1],
-    initial_state=st, output_final_state=True, use_qk_l2norm_in_kernel=True,
-)
-assert torch.isfinite(out1).all()
+for mod_name in (
+    "transformers.models.qwen3_5.modeling_qwen3_5",
+    "transformers.models.qwen4_exp.modeling_qwen4_exp",
+):
+    try:
+        mod = importlib.import_module(mod_name)
+    except Exception:
+        continue
+    out, st = mod.torch_chunk_gated_delta_rule(
+        q, k, v, g=g, beta=beta,
+        initial_state=None, output_final_state=True, use_qk_l2norm_in_kernel=True,
+    )
+    assert torch.isfinite(out).all()
+    out1, _ = mod.torch_recurrent_gated_delta_rule(
+        q[:, :1], k[:, :1], v[:, :1], g=g[:, :1], beta=beta[:, :1],
+        initial_state=st, output_final_state=True, use_qk_l2norm_in_kernel=True,
+    )
+    assert torch.isfinite(out1).all()
 torch.cuda.synchronize()
 print("OK")
 """
@@ -117,27 +121,31 @@ print("OK")
 
 
 def _verify_causal_conv1d_on_gpu(use_bf16: bool) -> tuple[bool, str]:
-    """Runs a fresh-subprocess live CUDA check of raw causal_conv1d and transformers hooks."""
+    """Runs a fresh-subprocess live CUDA check of raw causal_conv1d plus Qwen3.5 / Qwen4 hooks."""
     if importlib.util.find_spec("causal_conv1d") is None:
         return False, "not installed"
     code = f"""
-import torch
+import importlib, torch
 from causal_conv1d import causal_conv1d_fn as _raw_fn, causal_conv1d_update as _raw_upd
-from transformers.models.qwen3_5.modeling_qwen3_5 import (
-    causal_conv1d_fn,
-    causal_conv1d_update,
-)
 dt = torch.bfloat16 if {use_bf16!r} else torch.float16
 x = torch.randn(1, 32, 16, device="cuda", dtype=dt)
 w = torch.randn(32, 4, device="cuda", dtype=dt)
 ry = _raw_fn(x, w, None, activation="silu")
 assert torch.isfinite(ry).all()
-y = causal_conv1d_fn(x, w, None, activation="silu")
-assert torch.isfinite(y).all()
-state = torch.zeros(1, 32, 4, device="cuda", dtype=dt)
-x1 = torch.randn(1, 32, 1, device="cuda", dtype=dt)
-y1 = causal_conv1d_update(x1, state, w, None, "silu")
-assert torch.isfinite(y1).all()
+for mod_name in (
+    "transformers.models.qwen3_5.modeling_qwen3_5",
+    "transformers.models.qwen4_exp.modeling_qwen4_exp",
+):
+    try:
+        mod = importlib.import_module(mod_name)
+    except Exception:
+        continue
+    y = mod.causal_conv1d_fn(x, w, None, activation="silu")
+    assert torch.isfinite(y).all()
+    state = torch.zeros(1, 32, 4, device="cuda", dtype=dt)
+    x1 = torch.randn(1, 32, 1, device="cuda", dtype=dt)
+    y1 = mod.causal_conv1d_update(x1, state, w, None, "silu")
+    assert torch.isfinite(y1).all()
 torch.cuda.synchronize()
 print("OK")
 """
