@@ -102,18 +102,23 @@ python scripts/run_smoke_test.py --live-gpu --models Qwen/Qwen3.5-0.8B --device 
 
 ### Phases 4–7 (W4–W8): Lab GPU & Local MPS Orchestration
 
-#### Recommended Single-Command A–Z Remote GPU Run (`run_all_a_to_z.sh`)
+#### Recommended Single-Command A–Z Remote GPU Run (`run_all_a_to_z.sh` — ALL 8 Models + Qwen 4)
 ```bash
-# Does everything from A-Z on a fresh multi-GPU server in ONE command:
-# auto-provisions missing packages/fast CUDA kernels/IFEval/NLTK/frozen splits,
-# checks git push auth upfront, unpacks any synced caches, runs fast Gate 0 (~1s),
-# runs Step 0a/0b -> Phases 4/5/6 (auto-including 9B on >=22 GB GPUs) -> W7 -> Phase 7 -> Anonymity Audit,
-# shards automatically across all visible GPUs (--shards auto), and commits + pushes cleanly to GitHub.
-GITHUB_TOKEN="<your_github_pat>" CBARR_COLOR=1 bash scripts/run_all_a_to_z.sh
+# Does EVERYTHING from A-Z on a multi-GPU server (e.g., laozhi 8x L40) in ONE command:
+#   Stage 1/5: Base A-Z (Qwen3.5 0.8B/2B/4B/9B + SmolLM3-3B + W7 + B512 + IFBench-4B + R6-4B)
+#   Stage 2/5: Spotlight Upgrades (M2-ZeroTok/M2-Adapt, SmolLM3 IFBench + R6, MATH-500)
+#   Stage 3/5: Reviewer Ablations (Qwen3-4B same-family dense + s1_250 & PromptRep)
+#   Stage 4/5: Spotlight v0.7 (v0.7 ZeroTok/Adapt+State, 3-anchor symmetry, LLM-para MLP, Nemotron-Nano-9B-v2)
+#   Stage 5/5: Qwen 4 Suite (Qwen/Qwen4-35B-A3B-FP8 + DeltaNet/QSA/PLE surgery + official sampling + unified Phase 7)
+# Auto-detects ~/maplecg_nfs/.cbarr_hf_cache on laozhi when HF_HOME is unset.
+GITHUB_TOKEN="<your_github_pat>" CBARR_COLOR=1 bash scripts/run_all_a_to_z.sh --gpu-boost --push
 
-# Or commit results locally only (no remote push) / pin specific GPUs:
-bash scripts/run_all_a_to_z.sh --no-push
-bash scripts/run_all_a_to_z.sh --gpu 0,1,2,3
+# Common options:
+bash scripts/run_all_a_to_z.sh --gpu-boost --no-push                    # commit locally without pushing
+bash scripts/run_all_a_to_z.sh --gpu-boost --offload-ple-cpu --push     # 1-GPU/worker Qwen4 FP8 on 48GB L40s
+bash scripts/run_all_a_to_z.sh --gpu-boost --qwen4-bf16 --push          # use full BF16 Qwen/Qwen4-35B-A3B
+bash scripts/run_all_a_to_z.sh --gpu 0,1,2,3 --no-push                  # pin specific GPU IDs
+bash scripts/run_all_a_to_z.sh --base-only --no-push                    # Stage 1 only (original 5 models)
 ```
 
 #### Parallel 4-Worker Split + Step 5 Combiner (Multi-Machine or Per-GPU Shell Orchestration)

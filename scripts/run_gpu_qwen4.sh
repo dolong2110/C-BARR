@@ -63,6 +63,12 @@ while [[ $# -gt 0 ]]; do
     --data-dir) DATA_DIR="$2"; shift 2 ;;
     --shards) SHARDS="$2"; shift 2 ;;
     --workers-per-gpu) WORKERS_PER_GPU="$2"; shift 2 ;;
+    --gpu-boost)
+      WORKERS_PER_GPU="max"
+      export CBARR_GPU_BOOST=1
+      export CBARR_WORKERS_PER_GPU="max"
+      shift
+      ;;
     --gpu|--gpu-ids) GPU_IDS="$2"; shift 2 ;;
     --stages) STAGES="$2"; shift 2 ;;
     --offload-ple-cpu) OFFLOAD_PLE_CPU=1; shift ;;
@@ -325,6 +331,7 @@ if should_run "sampling"; then
         --no-ifbench
         --no-push
       )
+      [ "$WORKERS_PER_GPU" = "max" ] && S_ARGS+=(--gpu-boost)
       [ -n "$GPU_IDS" ] && S_ARGS+=(--gpu "$GPU_IDS")
       [ -n "$HF_HOME_ARG" ] && S_ARGS+=(--hf-home "$HF_HOME_ARG")
       [ "$OFFLINE" = "1" ] && S_ARGS+=(--offline)
@@ -351,6 +358,15 @@ if should_run "analyze"; then
     --table-dir "$TABLE_DIR" \
     --n-boot "$N_BOOT"
   bash scripts/check_anonymity.sh
+  if [ "$IS_MOCK" = "0" ] && [ "$DO_COMMIT" = "1" ]; then
+    SYNC_PUSH=()
+    [ "$DO_PUSH" = "1" ] && SYNC_PUSH=(--push)
+    "$PYTHON_BIN" scripts/sync_results.py \
+      --mode pack \
+      --out-dir "$OUT_DIR" \
+      --commit-msg "results(qwen4): unified Phase 7 tables/figures with ${MODEL_SLUG}" \
+      "${SYNC_PUSH[@]}" || echo "[WARN] Final sync_results skipped/failed"
+  fi
 fi
 
 banner "COMPLETED QWEN4 EVALUATION SUITE ($MODEL_ID)"

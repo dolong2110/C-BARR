@@ -506,6 +506,80 @@ class TestQwen4Support(unittest.TestCase):
             stats = json.loads((out_dir / "stats_summary.json").read_text(encoding="utf-8"))
             self.assertIn("Qwen/Qwen4-35B-A3B-FP8", stats["models"])
 
+    def test_run_all_a_to_z_full_orchestrates_base_and_qwen4(self) -> None:
+        """Verifies unified scripts/run_all_a_to_z.sh chains Stage 1 (base) + Stage 5 (Qwen 4) in one command."""
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = pathlib.Path(tmp)
+            data_dir = tmp_p / "data"
+            out_dir = tmp_p / "outputs"
+            fig_dir = tmp_p / "figs"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            manifest: dict[str, str] = {}
+            for split_name, n_keep in (
+                ("seed_60.jsonl", 12),
+                ("dev_60.jsonl", 12),
+                ("eval_450.jsonl", 18),
+                ("ifeval_diag_491.jsonl", 6),
+                ("ifeval_diag_341_strict.jsonl", 6),
+            ):
+                src_lines = (ROOT / "data" / split_name).read_text(encoding="utf-8").splitlines()
+                by_slice: dict[str, list[str]] = {}
+                for ln in src_lines:
+                    by_slice.setdefault(json.loads(ln)["slice"], []).append(ln)
+                picked: list[str] = []
+                idx = 0
+                while len(picked) < n_keep:
+                    added = False
+                    for sl in sorted(by_slice):
+                        if idx < len(by_slice[sl]) and len(picked) < n_keep:
+                            picked.append(by_slice[sl][idx])
+                            added = True
+                    if not added:
+                        break
+                    idx += 1
+                dst = data_dir / split_name
+                dst.write_text("\n".join(picked) + "\n", encoding="utf-8")
+                manifest[split_name] = hashlib.sha256(dst.read_bytes()).hexdigest()
+            (data_dir / "manifest_sha256.json").write_text(
+                json.dumps(manifest, indent=2), encoding="utf-8"
+            )
+
+            proc = subprocess.run(
+                [
+                    "bash",
+                    str(ROOT / "scripts" / "run_all_a_to_z.sh"),
+                    "--full",
+                    "--mock",
+                    "--no-push",
+                    "--no-setup",
+                    "--skip-preflight",
+                    "--strict-only",
+                    "--no-spotlight",
+                    "--no-reviewer",
+                    "--no-v07",
+                    "--models",
+                    "Qwen/Qwen3.5-0.8B",
+                    "--data-dir",
+                    str(data_dir),
+                    "--out-dir",
+                    str(out_dir),
+                    "--fig-dir",
+                    str(fig_dir),
+                ],
+                cwd=str(ROOT),
+                env={**os.environ, "PYTHON_BIN": sys.executable, "CBARR_COLOR": "0"},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+            self.assertTrue((out_dir / "Qwen__Qwen3.5-0.8B" / "matrix_summary_strict341.json").is_file())
+            self.assertTrue((out_dir / "Qwen__Qwen4-35B-A3B-FP8" / "matrix_summary_strict341.json").is_file())
+            stats = json.loads((out_dir / "stats_summary.json").read_text(encoding="utf-8"))
+            self.assertIn("Qwen/Qwen3.5-0.8B", stats["models"])
+            self.assertIn("Qwen/Qwen4-35B-A3B-FP8", stats["models"])
+
 
 if __name__ == "__main__":
     unittest.main()
