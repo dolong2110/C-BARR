@@ -9216,8 +9216,8 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 <!-- CBARR_RUN_END:20261125T131848Z -->
 
 <!-- CBARR_RUN_START:20261206T003042Z -->
-### Run `20261206T003042Z` — **RUNNING (after W7: Prefill MLP Probe (Qwen/Qwen3.5-4B))** (Updated 2026-12-06 00:42:55 UTC)
-- **Code Version**: `v0.8.2` | **Git Commit**: `52e718d` | **Results Release**: `v0.8.2-res.52` | **Last Loop**: `W7: Prefill MLP Probe (Qwen/Qwen3.5-4B)` | **Wall Time**: `12m 05.0s` (725.0s)
+### Run `20261206T003042Z` — **RUNNING (after W7: Prefill MLP Probe (HuggingFaceTB/SmolLM3-3B))** (Updated 2026-12-06 00:47:08 UTC)
+- **Code Version**: `v0.8.2` | **Git Commit**: `a0e6e66` | **Results Release**: `v0.8.2-res.53` | **Last Loop**: `W7: Prefill MLP Probe (HuggingFaceTB/SmolLM3-3B)` | **Wall Time**: `16m 17.0s` (977.0s)
 - **Hardware**: 8x NVIDIA L40 (44.4 GB, SM 8.9, CUDA 13.2, BF16=True) | PyTorch `2.15.0+cu132` | Transformers `5.23.0` | Kernels: `fla=True, causal_conv1d=True`
 - **Command**: `scripts/run_gpu_phases_4_to_6.sh --part all --setup-mode auto --shards auto --auto-9b --with-w7 --auto-b512 --auto-r6 --commit --push --gpu-boost --push --hf-home <HOME>/maplecg_nfs/.cbarr_hf_cache`
 - **Raw Log**: `outputs/logs/cbarr_20261206T003042Z.log`
@@ -9237,7 +9237,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
   "dtype": "auto",
   "gate2_probe_tokens": 32,
   "git_branch": "",
-  "git_rev": "52e718d",
+  "git_rev": "a0e6e66",
   "include_b512": true,
   "is_mock": false,
   "lam_utility": 0.05,
@@ -9287,6 +9287,12 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | W7: DeltaNet Blend (Qwen/Qwen3.5-4B) (cached) | PASS | 5.0s (5.0s) |
 | W7: DeltaNet Conv+KV Blend (Qwen/Qwen3.5-4B) (cached) | PASS | 5.0s (5.0s) |
 | W7: Prefill MLP Probe (Qwen/Qwen3.5-4B) | PASS | 1m 02.0s (62.0s) |
+| W7: Stage-2 SolveFirst Replay (Qwen/Qwen3.5-4B) (cached) | PASS | 0.0s (0.0s) |
+| Phase 5 / W5: HuggingFaceTB/SmolLM3-3B (strict341) (cached) | PASS | 36.0s (36.0s) |
+| Phase 5 / W5: HuggingFaceTB/SmolLM3-3B (Contingency R3 B=512) (cached) | PASS | 35.0s (35.0s) |
+| Phase 5 / W5: HuggingFaceTB/SmolLM3-3B (diag491) (cached) | PASS | 35.0s (35.0s) |
+| W7: Dense KV Eviction (HuggingFaceTB/SmolLM3-3B) (cached) | PASS | 5.0s (5.0s) |
+| W7: Prefill MLP Probe (HuggingFaceTB/SmolLM3-3B) | PASS | 56.0s (56.0s) |
 
 #### 3. Gate-3 Live 12-Item Smoke Check
 | Model | Items | D13 <=250 | No Reminder Leak | SmolLM3 Frozen Date |
@@ -9297,7 +9303,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 #### 4. Calibration & Gate-2 Classifier Results (Per Model)
 | Model | Code Ver | tau_prob | tau_h_high | Dev Esc (R1) | G1 Skip | Intercept | Coef (`H1, Hm, Hmax, I, sym`) | Train@0.5 (Acc/Prec/Rec/F1/AUC) | Val-All@tau (Acc/Prec/Rec/F1/AUC) | Val-G2@tau (F1/AUC) | Dev `B1b->M2` Macro (Tok) | Time |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `HuggingFaceTB/SmolLM3-3B` | `v0.6.3` (`8e1cb11-dirty`) | 0.400 | 3.144 | 46.7% (OK) | 16.7% | -0.37 | [0.26, 0.53, -0.09, -0.43, -1.45] | 75/28/71/40/0.806 | 48/16/100/28/0.698 | 36/0.806 (n=40) | 76.0%->74.0% (960->407t) | 0.1s |
+| `HuggingFaceTB/SmolLM3-3B` | `v0.8.2` (`a0e6e66-dirty`) | 0.400 | 3.144 | 46.7% (OK) | 16.7% | -0.37 | [0.26, 0.53, -0.09, -0.43, -1.45] | 75/28/71/40/0.806 | 48/16/100/28/0.698 | 36/0.806 (n=40) | 76.0%->74.0% (960->407t) | 0.1s |
 | `HuggingFaceTB/SmolLM3-3B` | `v0.7.3` (`c81ac3a-dirty`) | 0.375 | 2.751 | 48.3% (OK) | 16.7% | 1.15 | [0.47, -0.27, -0.38, -0.80, -1.71] | 65/13/75/22/0.821 | 45/18/78/30/0.475 | 38/0.576 (n=40) | 80.0%->71.0% (872->369t) | 0.1s |
 | `HuggingFaceTB/SmolLM3-3B` | `v0.7.3` (`62dc01b-dirty`) | 0.500 | 3.148 | 50.0% (OK) | 16.7% | -1.38 | [0.49, -0.12, 0.21, 0.61, -1.68] | 67/32/90/47/0.760 | 50/14/40/21/0.418 | 29/0.418 (n=40) | 79.0%->82.0% (922->373t) | 0.1s |
 | `HuggingFaceTB/SmolLM3-3B` | `v0.7.3` (`17b1f69-dirty`) | 0.425 | 3.327 | 35.0% (OK) | 16.7% | -0.23 | [0.29, -0.26, 0.16, -0.63, -1.49] | 67/25/75/38/0.752 | 55/20/67/31/0.575 | 35/0.632 (n=40) | 80.0%->80.0% (890->367t) | 0.2s |
@@ -9313,7 +9319,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 
 #### 5. Evaluation Matrix & Section 6 Diagnostics (Per Model x Pool)
 
-- **`HuggingFaceTB/SmolLM3-3B` (`strict341`**, n_diag=341) — ver=`v0.6.3` (`8e1cb11-dirty`) | dtype=`torch.bfloat16` | wall=`24.8s` (calib=0.1s, eval=0.3s, diag=0.1s) | tau=0.400, esc=46.7%
+- **`HuggingFaceTB/SmolLM3-3B` (`strict341`**, n_diag=341) — ver=`v0.8.2` (`a0e6e66-dirty`) | dtype=`torch.bfloat16` | wall=`22.1s` (calib=0.1s, eval=0.3s, diag=0.1s) | tau=0.400, esc=46.7%
   - **4-Regime**: Helped=13.6%, Hurt=9.6%, Flip=23.1%, TiePass=60.0%, TieFail=16.9%
   - **Section 6 Causal (`|E_hurt|=58`)**: rho_rec=63.8%, rho_int=36.2% | A1_strip=100.0%, B2a_post=63.8%, B1_pre=62.1%, B2b_raw=34.5%, A2_swap=55.2%, B3_cut=60.3%
 
@@ -9336,7 +9342,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | M2_B512 | 67.9% | 80.0% | 72.0% | 72.0% | 65.0% | 81.7% | 36.7% | 38.9% | 64.1% | 61.1% | 511 | 1.31 | 0.295 (raw) |
 | **Oracle_UB** | 88.2% | 97.3% | 97.3% | 89.3% | 83.3% | 95.0% | 66.7% | 88.0% | 88.5% | 84.7% | 287 | 1.00 | - |
 
-- **`HuggingFaceTB/SmolLM3-3B` (`diag491`**, n_diag=491) — ver=`v0.6.3` (`8e1cb11-dirty`) | dtype=`torch.bfloat16` | wall=`26.2s` (calib=0.1s, eval=0.3s, diag=0.1s) | tau=0.400, esc=46.7%
+- **`HuggingFaceTB/SmolLM3-3B` (`diag491`**, n_diag=491) — ver=`v0.8.2` (`a0e6e66-dirty`) | dtype=`torch.bfloat16` | wall=`21.2s` (calib=0.1s, eval=0.3s, diag=0.1s) | tau=0.400, esc=46.7%
   - **4-Regime**: Helped=13.6%, Hurt=9.6%, Flip=23.1%, TiePass=60.0%, TieFail=16.9%
   - **Section 6 Causal (`|E_hurt|=80`)**: rho_rec=62.5%, rho_int=37.5% | A1_strip=100.0%, B2a_post=62.5%, B1_pre=58.8%, B2b_raw=33.8%, A2_swap=60.0%, B3_cut=62.5%
   - *Eval-450 table identical to `strict341` above (omitted duplicate table).*
@@ -9624,7 +9630,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
   - *Eval-450 table identical to `strict341` above (omitted duplicate table).*
 
 #### 6. Optional W7 Extensions
-- **`HuggingFaceTB__SmolLM3-3B`**: DenseKVEvict(n=80: a=0.00:86.2%) | PrefillMLP(layer_-1, tau=0.850, Macro=66.8%, OAA250=69.6%, U0.05=63.4%, Tok=308, OrigPrecF1=86.0%->81.1%, ParaPrecF1=78.9%->81.7%) | Stage2SolveFirst(replayed=139, Macro=68.5%->67.0%, OAA250=72.0%->69.6%) | IFBenchOOD(N=300: B0=17.7%/B1b=13.0%/M2=18.0%, OAA250=18.0%, Tok=663, p_vs_B1b=0.0275) | StateAdapt(M2_ZeroTok=69.1%, M2_Adapt=77.2%@531t) | MATH500(N=200: B0=74.5%/B1b=61.5%/M2_Adapt=76.0%)
+- **`HuggingFaceTB__SmolLM3-3B`**: DenseKVEvict(n=80: a=0.00:86.2%) | PrefillMLP(layer_-1, tau=0.850, Macro=66.8%, OAA250=69.6%, U0.05=63.4%, Tok=308, OrigPrecF1=86.0%->81.5%, ParaPrecF1=78.9%->82.2%) | Stage2SolveFirst(replayed=139, Macro=68.5%->67.0%, OAA250=72.0%->69.6%) | IFBenchOOD(N=300: B0=17.7%/B1b=13.0%/M2=18.0%, OAA250=18.0%, Tok=663, p_vs_B1b=0.0275) | StateAdapt(M2_ZeroTok=69.1%, M2_Adapt=77.2%@531t) | MATH500(N=200: B0=74.5%/B1b=61.5%/M2_Adapt=76.0%)
 - **`HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s42`**: StateAdapt(M2_ZeroTok=67.6%, M2_Adapt=71.8%@480t)
 - **`HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s43`**: StateAdapt(M2_ZeroTok=69.7%, M2_Adapt=69.8%@500t)
 - **`HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s44`**: StateAdapt(M2_ZeroTok=68.7%, M2_Adapt=69.4%@484t)
