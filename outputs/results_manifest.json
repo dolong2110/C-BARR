@@ -1,10 +1,10 @@
 {
-  "results_seq": 76,
-  "results_version": "v0.8.7-res.76",
+  "results_seq": 77,
+  "results_version": "v0.8.7-res.77",
   "code_version": "0.8.7",
-  "git_rev": "4efe16d-dirty",
-  "sync_label": "checkpoint-Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s44:20261206T144618Z",
-  "updated_utc": "2026-12-06T15:07:31Z",
+  "git_rev": "3a70eb5-dirty",
+  "sync_label": "script-all-in-one:20261206T144618Z",
+  "updated_utc": "2026-12-06T15:09:48Z",
   "consistent_code_versions": false,
   "version_warnings": [
     "Multiple code versions across model results: 0.8.2, 0.8.7",
@@ -633,20 +633,20 @@
     }
   },
   "phase7_sha256": {
-    "stats_summary.json": "b0f8112106876159b9689972388a589cd0de3fe95c96e11e4eb214377f05d6a5",
-    "paper_tables.tex": "4126f5f05f3f0657a542748accdd8363470352b40275f53709fcba6551f7a02f",
-    "PAPER_WRITING_DIGEST.md": "7563461fc60ef1eeacc38eef98cf9fa2e092deba99bc598f931f576810da50a2",
+    "stats_summary.json": "8c4358cf9b82386ff8cf977195586e54db1092b582a3a9a9f51deb1baa6e9938",
+    "paper_tables.tex": "f841a9716aa3ef41ec881338c4e870ca743e2a715bb04dc04a71dbceb1e3e41e",
+    "PAPER_WRITING_DIGEST.md": "488043b2ff459a7a08ced7d173c0cf85166c1dab9c36abb2ef6998b511abd7ab",
     "PAPER_QUALITATIVE_EXAMPLES.md": "6b99d685341fa5171b65598db0b47972e740c6754b77955ccc740309ae1a89da",
     "llm_paraphrased_ifeval_450.jsonl": "6b001e8af8866f40c7dd07b0dd8303f1508d2c3e0b943b5d0f6216bd4dfc510f",
-    "paper/figures/fig0_cbarr_overview.pdf": "c3da8f00f6a37a562e620c5231040f8e4fd9d8194c2ede884670b0e3e6d2ced7",
-    "paper/figures/fig1_pareto_frontier.pdf": "149967014e246ffa80dad37e0f4f97cb9ec1a2727d72baeaa2aac161810773c4",
-    "paper/figures/fig2_bsr_sla_curve.pdf": "ade9d68cc63672604fc6c169c6552862e6061fc517fb7e21c79f57fe65b1365a",
-    "paper/figures/fig3_ehurt_causal_recovery.pdf": "efc29459be9ea0fa47b5065d3c756fecd5861d82ce74d454fefb4835d3bb54eb",
-    "paper/figures/fig4_horizons_and_w7.pdf": "c002d3ff1941bd872658658a5c077d56346b3c558498f6533782dcca9c50e0ab",
+    "paper/figures/fig0_cbarr_overview.pdf": "b15cdbbcb581c72520d8c0e7cf6bba83761bd362db4eec2d5627f4562cb7448e",
+    "paper/figures/fig1_pareto_frontier.pdf": "f97bbe9f7108885ad7759d9600011dbf1b48dc4df3edc8ebfbf8371ca91b4765",
+    "paper/figures/fig2_bsr_sla_curve.pdf": "2bdd316fb8b8b4866bf8e580faf09c88fabb620fa58afe75776808c40acae988",
+    "paper/figures/fig3_ehurt_causal_recovery.pdf": "292931e3478ba225634b5c1f5a11c0454cc2926acd92088129b08aab78597130",
+    "paper/figures/fig4_horizons_and_w7.pdf": "6ecfb73543fc9c7ab9df5cfcf361e3cf94ca59b2e9effe429b17d831a834a73b",
     "paper/tables/tab1_main_results.tex": "65b9fae3bbaede02b071e6dd54ed32a5d133ea5bc65d41ad25f82121920a9648",
     "paper/tables/tab2_scale_pathology.tex": "8316618e59ade54a57fc5d162488d1941a6db0de8afb7313218b9c9c1ceeb926",
     "paper/tables/tab3_diagnostic_control.tex": "131f49514d98f5ed470d8b6913072ce4c29475c8a4c9520183135a6e1a86666e",
-    "paper/tables/tab4_extensions_w7.tex": "059d166b1051cdad759debd888cff30e558b6f59d6ebeff2236deb31eae547c5",
+    "paper/tables/tab4_extensions_w7.tex": "339d6dadb2123c08f044a057424a71bf360e4c0ae782a4824b7d86fa39c1261d",
     "paper/tables/tab5_appendix_ood_r6_l2.tex": "614a656dcba324d22ce09099581494f59edcc901a4875365b2aff2028b56a7e5"
   }
 }
