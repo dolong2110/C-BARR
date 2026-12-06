@@ -693,6 +693,39 @@ class TestQwen4Support(unittest.TestCase):
         _ = eng._tokenize_formatted_prompt(rendered_off, in_dev)
         self.assertEqual(strict_tok.seen_add_special, [False])
 
+    def test_prewarm_hf_hub_kernels_for_fp8_and_offline_guard(self) -> None:
+        """v0.8.8: prewarm_hf_hub_kernels caches finegrained-fp8 and never locks FP8 shards offline."""
+        from scripts.gpu_pool import prewarm_hf_hub_kernels
+
+        # Non-FP8 / non-Qwen4 models return True immediately without touching HF Hub kernels
+        self.assertTrue(prewarm_hf_hub_kernels("Qwen/Qwen3.5-4B"))
+
+        fake_mod = mock.MagicMock()
+        with (
+            mock.patch.dict(os.environ, {"HF_HUB_OFFLINE": "0"}),
+            mock.patch(
+                "transformers.integrations.finegrained_fp8.load_finegrained_fp8_kernel",
+                return_value=fake_mod,
+            ) as mock_fg8,
+            mock.patch("transformers.integrations.hub_kernels.lazy_load_kernel", return_value=fake_mod),
+        ):
+            self.assertTrue(prewarm_hf_hub_kernels("Qwen/Qwen4-35B-A3B-FP8"))
+            mock_fg8.assert_called_once()
+
+        # If kernel loading fails, returns False cleanly (never crashes prewarm)
+        with (
+            mock.patch.dict(os.environ, {"HF_HUB_OFFLINE": "0"}),
+            mock.patch(
+                "transformers.integrations.finegrained_fp8.load_finegrained_fp8_kernel",
+                side_effect=RuntimeError("hub down"),
+            ),
+            mock.patch(
+                "transformers.integrations.hub_kernels.lazy_load_kernel",
+                side_effect=RuntimeError("hub down"),
+            ),
+        ):
+            self.assertFalse(prewarm_hf_hub_kernels("Qwen/Qwen4-35B-A3B-FP8"))
+
 
 if __name__ == "__main__":
     unittest.main()

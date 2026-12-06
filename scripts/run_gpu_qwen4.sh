@@ -143,6 +143,10 @@ if [ "$IS_MOCK" = "0" ]; then
     echo "[Qwen4] Installing required Qwen4 tokenizer dependencies (tiktoken, xgrammar)..."
     "$PYTHON_BIN" -m pip install -q tiktoken xgrammar
   fi
+  if [ "$OFFLINE" = "0" ]; then
+    echo "[Qwen4] Pre-caching required Hugging Face Hub runtime kernels for $MODEL_ID..."
+    "$PYTHON_BIN" -c 'import sys; from scripts.gpu_pool import prewarm_hf_hub_kernels; ok = prewarm_hf_hub_kernels(sys.argv[1]); print(f"[Qwen4] Hub kernel prewarm status: {ok}")' "$MODEL_ID"
+  fi
 fi
 
 should_run() {

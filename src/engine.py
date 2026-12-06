@@ -631,18 +631,31 @@ def load_hf_tokenizer_and_model(
         assert last_exc is not None
         raise last_exc
 
-    try:
-        tok = _load_tok(use_local_only)
-    except OSError:
-        if use_local_only:
+    if is_q4 and not use_local_only:
+        # Prefer local cached checkpoint files without setting HF_HUB_OFFLINE=1 (so lazy FP8 kernels stay online)
+        try:
+            tok = _load_tok(True)
+        except Exception:
+            tok = _load_tok(False)
+        try:
+            loaded = _load_model(True)
+        except (torch.OutOfMemoryError, MemoryError):
             raise
-        tok = _load_tok(True)
-    try:
-        loaded = _load_model(use_local_only)
-    except OSError:
-        if use_local_only:
-            raise
-        loaded = _load_model(True)
+        except Exception:
+            loaded = _load_model(False)
+    else:
+        try:
+            tok = _load_tok(use_local_only)
+        except OSError:
+            if use_local_only:
+                raise
+            tok = _load_tok(True)
+        try:
+            loaded = _load_model(use_local_only)
+        except OSError:
+            if use_local_only:
+                raise
+            loaded = _load_model(True)
 
     if getattr(loaded, "hf_device_map", None) is None:
         loaded = loaded.to(device)
@@ -975,8 +988,10 @@ class CBARRDualModeEngine:
                 attention_mask=attention_mask,
                 **gen_kwargs,
             )
-        except (TypeError, ValueError):
-            if gen_kwargs.pop("output_logits", False):
+        except (TypeError, ValueError) as exc:
+            if (isinstance(exc, TypeError) or "output_logits" in str(exc)) and gen_kwargs.pop(
+                "output_logits", False
+            ):
                 gen_kwargs["output_scores"] = True
                 out = self.model.generate(
                     input_ids=inp_ids,
@@ -1096,16 +1111,21 @@ class CBARRDualModeEngine:
                 add_t = torch.tensor([add_ids], dtype=seq.dtype, device=seq.device)
                 seq = torch.cat([seq, add_t], dim=1)
         attn_mask = torch.ones_like(seq)
-        return self._decode_generate_core(
-            inp_ids=seq,
-            attention_mask=attn_mask,
-            prompt_len_for_penalty=int(kv_state["prompt_len_for_penalty"]),
-            max_new_tokens=max_new_tokens,
-            log_entropies=False,
-            seed_key=fallback_prompt_str,
-            past_key_values=kv_state["past_key_values"],
-            return_past=False,
-        )
+        try:
+            return self._decode_generate_core(
+                inp_ids=seq,
+                attention_mask=attn_mask,
+                prompt_len_for_penalty=int(kv_state["prompt_len_for_penalty"]),
+                max_new_tokens=max_new_tokens,
+                log_entropies=False,
+                seed_key=fallback_prompt_str,
+                past_key_values=kv_state["past_key_values"],
+                return_past=False,
+            )
+        except (torch.OutOfMemoryError, MemoryError):
+            raise
+        except Exception:
+            return self._decode_raw(fallback_prompt_str, max_new_tokens=max_new_tokens, log_entropies=False)
 
     def _slice_precomputed_s1(
         self, b1b_s1: dict[str, Any] | None, budget_b: int

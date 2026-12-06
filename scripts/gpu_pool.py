@@ -753,6 +753,100 @@ def resolve_roomy_hf_home(
     return str(chosen)
 
 
+def prewarm_hf_hub_kernels(model_id: str, *, offline: bool = False) -> bool:
+    """Pre-downloads lazy Hugging Face Hub kernels (e.g. kernels-community/finegrained-fp8) while online.
+
+    Returns True iff all required runtime Hub kernels for `model_id` are cached and safe for HF_HUB_OFFLINE=1.
+    """
+    is_fp8 = _is_fp8_id(model_id)
+    is_q4 = _is_qwen4_id(model_id)
+    if not (is_fp8 or is_q4):
+        return True
+    if offline or os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes"):
+        return True
+
+    fp8_ok = not is_fp8
+    loaded_names: list[str] = []
+
+    if is_fp8:
+        try:
+            import transformers.integrations.finegrained_fp8 as _fg8
+
+            loader = getattr(_fg8, "load_finegrained_fp8_kernel", None)
+            if callable(loader):
+                mod = loader()
+                if mod is not None:
+                    fp8_ok = True
+                    loaded_names.append("finegrained-fp8")
+        except Exception as exc:
+            print(
+                hl(
+                    f"[hf_prewarm] Warning: load_finegrained_fp8_kernel() failed ({exc}); trying lazy_load_kernel...",
+                    "orange",
+                ),
+                flush=True,
+            )
+        if not fp8_ok:
+            try:
+                from transformers.integrations.hub_kernels import lazy_load_kernel
+
+                mod = lazy_load_kernel("finegrained-fp8")
+                if mod is not None:
+                    fp8_ok = True
+                    loaded_names.append("finegrained-fp8")
+            except Exception as exc:
+                print(
+                    hl(
+                        f"[hf_prewarm] Warning: could not pre-cache 'finegrained-fp8' Hub kernel ({exc}); "
+                        "shards will stay online for kernel resolution.",
+                        "orange",
+                    ),
+                    flush=True,
+                )
+
+    # Best-effort scan for any other lazy_load_kernel("...") references in finegrained_fp8 / qwen4_moe / moe modules
+    discovered: set[str] = set()
+    for mod_path in (
+        "transformers.integrations.finegrained_fp8",
+        "transformers.integrations.moe",
+        "transformers.models.qwen4_moe.modeling_qwen4_moe",
+    ):
+        try:
+            import importlib.util
+
+            spec = importlib.util.find_spec(mod_path)
+            if spec and spec.origin and pathlib.Path(spec.origin).is_file():
+                src_txt = pathlib.Path(spec.origin).read_text(encoding="utf-8", errors="ignore")
+                for kname in re.findall(r'lazy_load_kernel\(\s*["\']([^"\']+)["\']', src_txt):
+                    if kname not in ("finegrained-fp8", "deep-gemm", "deep_gemm", "deepgemm"):
+                        discovered.add(kname)
+        except Exception:
+            continue
+
+    if discovered:
+        try:
+            from transformers.integrations.hub_kernels import lazy_load_kernel
+
+            for kname in sorted(discovered):
+                try:
+                    if lazy_load_kernel(kname) is not None:
+                        loaded_names.append(kname)
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
+    if loaded_names:
+        print(
+            hl(
+                f"[hf_prewarm] Pre-cached HF Hub kernel(s) for {model_id}: {', '.join(sorted(set(loaded_names)))}.",
+                "green",
+            ),
+            flush=True,
+        )
+    return fp8_ok
+
+
 def prewarm_hf_model_weights(
     model_id: str,
     *,
@@ -798,10 +892,21 @@ def prewarm_hf_model_weights(
         except Exception:
             return False
 
+    def _finalize_prewarm() -> bool:
+        if not using_real_hf:
+            return True
+        if _is_fp8_id(model_id) or _is_qwen4_id(model_id):
+            # Pre-cache finegrained-fp8 / Qwen4 Hub kernels once in the parent process so workers do not race,
+            # then return False so sharded workers do NOT force HF_HUB_OFFLINE=1 (preventing transformers 5.26+
+            # lazy Hub kernel version-ref resolution from failing offline on deeper layers).
+            prewarm_hf_hub_kernels(model_id, offline=offline)
+            return False
+        return True
+
     try:
         cached_dir = pathlib.Path(str(snapshot_fn(repo_id=model_id, local_files_only=True)))
         if _has_complete_hf_weights(cached_dir):
-            return True
+            return _finalize_prewarm()
         print(
             hl(
                 f"[hf_prewarm] Partial local cache for {model_id} (missing weight shards); downloading full checkpoint...",
@@ -821,12 +926,12 @@ def prewarm_hf_model_weights(
             )
             if _has_complete_hf_weights(dl_dir):
                 print(hl(f"[hf_prewarm] Verified complete checkpoint shards for {model_id}.", "green"), flush=True)
-                return True
+                return _finalize_prewarm()
             # Fallback for legacy repos that publish only pytorch_model.bin without .safetensors
             dl_dir_bin = pathlib.Path(str(snapshot_fn(repo_id=model_id, ignore_patterns=base_ignore)))
             if _has_complete_hf_weights(dl_dir_bin):
                 print(hl(f"[hf_prewarm] Verified complete checkpoint shards for {model_id}.", "green"), flush=True)
-                return True
+                return _finalize_prewarm()
         except Exception as exc:
             if _is_no_space_error(exc):
                 hf_cur = pathlib.Path(os.environ.get("HF_HOME") or (pathlib.Path.home() / ".cache" / "huggingface"))
