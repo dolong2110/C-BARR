@@ -4,10 +4,10 @@
   "code_version": "0.8.8",
   "git_rev": "a7c4bde-dirty",
   "run_id": "20261206T173048Z_pr6",
-  "sync_seq": 12,
-  "result_version": "v0.8.8+m12",
-  "sync_label": "checkpoint-HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s42:20261206T173048Z_pr6",
-  "updated_utc": "2026-12-06T17:31:54Z",
+  "sync_seq": 13,
+  "result_version": "v0.8.8+m13",
+  "sync_label": "spotlight-u1b-HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s42",
+  "updated_utc": "2026-12-06T17:38:02Z",
   "calibration": {
     "code_version": "0.8.8",
     "git_rev": "a7c4bde-dirty",
@@ -34,7 +34,7 @@
   },
   "artifact_sha256": {
     "calibration_summary.json": "5e3ee7cd73575dcf368b8ae15a55572d14136522325fa78370758b54a5487e7a",
-    "ext_m2_state_adaptive.json": "33b0b1c6d72fd378d25fca763f788546af7fca9b4919de542cbf4fd31a00c378",
+    "ext_m2_state_adaptive.json": "6edf3b62324089d9bffd12c54585899de88149c118052cccda265d912549f0bd",
     "matrix_summary.json": "a54365a13794ef5dd3705efbb182cfd3016bffc35a4c8ad9aad40b632a98934e",
     "matrix_summary_strict341.json": "a54365a13794ef5dd3705efbb182cfd3016bffc35a4c8ad9aad40b632a98934e",
     "tables_rows.tex": "75372b88a38c4bcf5f84549f3c23e1a036fceb72da49c689a16627fa22cf2720",
