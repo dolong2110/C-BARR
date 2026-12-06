@@ -1,8 +1,8 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
   "code_version": "0.8.7",
-  "git_rev": "0fcd4bf-dirty",
-  "run_id": "20261206T151229Z_pr6",
+  "git_rev": "b8809e7-dirty",
+  "run_id": "20261206T154211Z_pr6",
   "diag_pool": "strict341",
   "diag_n_items": 341,
   "status": "completed",
@@ -12,8 +12,8 @@
   },
   "training_params": {
     "code_version": "0.8.7",
-    "git_rev": "0fcd4bf-dirty",
-    "run_id": "20261206T151229Z_pr6",
+    "git_rev": "b8809e7-dirty",
+    "run_id": "20261206T154211Z_pr6",
     "model": "HuggingFaceTB/SmolLM3-3B",
     "diag_pool": "strict341",
     "device": "cuda",
@@ -45,10 +45,10 @@
     "b1b_max_new_tokens": 2048
   },
   "timing_sec": {
-    "calibration": 0.13,
-    "eval_matrix": 0.24,
+    "calibration": 0.2,
+    "eval_matrix": 0.23,
     "section6_diagnostics": 0.06,
-    "total_wall": 24.49
+    "total_wall": 22.63
   },
   "calibrated_params": {
     "coef": [
