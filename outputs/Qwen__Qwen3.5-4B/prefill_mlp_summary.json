@@ -48,15 +48,15 @@
     },
     "mlp_orig": {
       "prec": {
-        "precision": 83.13253012048193,
-        "recall": 79.3103448275862,
-        "f1": 81.17647058823529,
+        "precision": 83.33333333333334,
+        "recall": 80.45977011494253,
+        "f1": 81.87134502923976,
         "n_pos": 87
       },
       "plan": {
-        "precision": 82.66666666666667,
+        "precision": 81.57894736842105,
         "recall": 67.3913043478261,
-        "f1": 74.25149700598803,
+        "f1": 73.80952380952381,
         "n_pos": 92
       }
     }
@@ -84,49 +84,11 @@
         "n_pos": 87
       },
       "plan": {
-        "precision": 84.21052631578947,
+        "precision": 83.11688311688312,
         "recall": 69.56521739130434,
-        "f1": 76.1904761904762,
+        "f1": 75.7396449704142,
         "n_pos": 92
       }
-    }
-  },
-  "llm_paraphrase_stress": {
-    "regex_llm_para": {
-      "prec": {
-        "precision": 71.875,
-        "recall": 52.87356321839081,
-        "f1": 60.9271523178808,
-        "n_pos": 87
-      },
-      "plan": {
-        "precision": 82.75862068965517,
-        "recall": 52.17391304347826,
-        "f1": 64.0,
-        "n_pos": 92
-      }
-    },
-    "mlp_llm_para": {
-      "prec": {
-        "precision": 80.23255813953489,
-        "recall": 79.3103448275862,
-        "f1": 79.76878612716763,
-        "n_pos": 87
-      },
-      "plan": {
-        "precision": 78.37837837837837,
-        "recall": 63.04347826086957,
-        "f1": 69.87951807228914,
-        "n_pos": 92
-      }
-    },
-    "meta": {
-      "paraphraser_model": "Qwen/Qwen3.5-9B",
-      "cache_path": "outputs/llm_paraphrased_ifeval_450.jsonl",
-      "n_total": 450,
-      "n_ifeval": 150,
-      "n_ifeval_verified_preserved": 96,
-      "verified_preservation_pct": 64.0
     }
   },
   "model": "Qwen/Qwen3.5-4B",

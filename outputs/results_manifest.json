@@ -1,14 +1,14 @@
 {
-  "results_seq": 52,
-  "results_version": "v0.7.3-res.52",
-  "code_version": "0.7.3",
-  "git_rev": "a3cd6f5-dirty",
-  "sync_label": "spotlight-v07-complete",
-  "updated_utc": "2026-11-25T23:35:46Z",
+  "results_seq": 53,
+  "results_version": "v0.8.2-res.53",
+  "code_version": "0.8.2",
+  "git_rev": "d64744c-dirty",
+  "sync_label": "checkpoint-Qwen3.5-4B:20261206T003042Z",
+  "updated_utc": "2026-12-06T00:43:05Z",
   "consistent_code_versions": false,
   "version_warnings": [
-    "Multiple code versions across model results: 0.6.3, 0.6.8, 0.7.3",
-    "Repo VERSION is v0.7.3, while models have versions: ['0.6.3', '0.6.8', '0.7.3']"
+    "Multiple code versions across model results: 0.6.3, 0.6.8, 0.7.3, 0.8.2",
+    "Repo VERSION is v0.8.2, while models have versions: ['0.6.3', '0.6.8', '0.7.3', '0.8.2']"
   ],
   "models": {
     "HuggingFaceTB__SmolLM3-3B": {
@@ -343,39 +343,39 @@
     },
     "Qwen__Qwen3.5-4B": {
       "model": "Qwen/Qwen3.5-4B",
-      "code_version": "0.6.3",
-      "git_rev": "ce6547d-dirty",
-      "run_id": "20261121T164216Z",
-      "sync_seq": 16,
-      "result_version": "v0.6.3+m16",
+      "code_version": "0.8.2",
+      "git_rev": "52e718d-dirty",
+      "run_id": "20261206T003042Z",
+      "sync_seq": 17,
+      "result_version": "v0.8.2+m17",
       "diag_pools": {
         "default": {
-          "code_version": "0.6.3",
-          "git_rev": "ce6547d-dirty",
-          "run_id": "20261121T164216Z",
+          "code_version": "0.8.2",
+          "git_rev": "52e718d-dirty",
+          "run_id": "20261206T003042Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "strict341": {
-          "code_version": "0.6.3",
-          "git_rev": "ce6547d-dirty",
-          "run_id": "20261121T164216Z",
+          "code_version": "0.8.2",
+          "git_rev": "52e718d-dirty",
+          "run_id": "20261206T003042Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "diag491": {
-          "code_version": "0.6.3",
-          "git_rev": "ce6547d-dirty",
-          "run_id": "20261121T164216Z",
+          "code_version": "0.8.2",
+          "git_rev": "52e718d-dirty",
+          "run_id": "20261206T003042Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         }
       },
       "artifact_sha256": {
-        "calibration_summary.json": "cd5d0a61a6c0bfe234340e40001b06eb864705008583a6f612f45481430e4366",
+        "calibration_summary.json": "96e3249bbbf572bc81098b4214675e2a80842edd84b2fef92a7f7641e7871d81",
         "eval_450_m2v2_comparison.json": "3978f8972bcd132071a529794379f67fbb90fb3080b07036be2fc139bd2ef3cf",
         "ext_deltanet_blend.json": "860a52427057dd258bbb0b2392b2656d9504ab5b571fcef83faed083f7f78d2e",
         "ext_deltanet_blend_conv_kv.json": "d30d016b5b92c866a41dbd512715b73600eaee9e37f46201cf66348c5ccfe749",
@@ -383,10 +383,10 @@
         "ext_ifbench_ood.json": "f45536655acd29c05ad6c03659d52bf9e630312d82966b335bdf7c8f0e65c8b2",
         "ext_m2_state_adaptive.json": "79b10b08fe8c17ee462cf9cf02e6e80a8a9e2819a4d1d18a839929a9121109e4",
         "ext_math500_eval.json": "a7c6089a088d836a7b5c56b15f1d768140f3f8cbfd58ceabad58862f190b839d",
-        "matrix_summary.json": "f83ec3446ec293dc87c98e47e87b0fbeb91d5fe510ab17be51b72d1810700369",
-        "matrix_summary_diag491.json": "f83ec3446ec293dc87c98e47e87b0fbeb91d5fe510ab17be51b72d1810700369",
-        "matrix_summary_strict341.json": "51b3b63f73c102786c3db734f5f867e8a13b8cae7cb0a3d8cfc59e0b4d8edb87",
-        "prefill_mlp_summary.json": "44d5b34c031ed7c5f1ab51ab50abcbe78b5026b7809ed1add58150e49ea29a82",
+        "matrix_summary.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
+        "matrix_summary_diag491.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
+        "matrix_summary_strict341.json": "c3fd1ddfd51bcbec68ad62e6293e92f37d0271b0bc31b00a0ce51821119cb370",
+        "prefill_mlp_summary.json": "80f80c8308626749373ad07bc8bbd92ddcbb195b016badc882efc20b322458e6",
         "tables_rows.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
         "tables_rows_diag491.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
         "tables_rows_strict341.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
@@ -633,20 +633,20 @@
     }
   },
   "phase7_sha256": {
-    "stats_summary.json": "01b7fd58ebcd54684da3058d1726de8866f9c01f46e2995b4a4a51eec3737b14",
-    "paper_tables.tex": "97c8fced3ef741ec354b9198631bdc18bfcabcadab80bb8738de4cf064ff7c8a",
-    "PAPER_WRITING_DIGEST.md": "5b533ab9cac4c2f6be447e30b65db850548f5537a3d28f7c2627f44d2837d27f",
+    "stats_summary.json": "18d22ba4b9016643253fbc1ccc5ff2ecc3fae460bfc9b41cce38590de372c0d2",
+    "paper_tables.tex": "ac60e59b0d4993ef1ae4e750d2630fe5359245cd588d2a9c8bd52e52ec236651",
+    "PAPER_WRITING_DIGEST.md": "156f5c7c1fb2baa6d34be299997dde7e7e1bcdc1823aa2545acb7415c30f7638",
     "PAPER_QUALITATIVE_EXAMPLES.md": "6b99d685341fa5171b65598db0b47972e740c6754b77955ccc740309ae1a89da",
     "llm_paraphrased_ifeval_450.jsonl": "6b001e8af8866f40c7dd07b0dd8303f1508d2c3e0b943b5d0f6216bd4dfc510f",
-    "paper/figures/fig0_cbarr_overview.pdf": "b5ac376b803e146d9f1bde40f48b3e2e367d030ea6a9f90a4c15f6f0928a829f",
-    "paper/figures/fig1_pareto_frontier.pdf": "6f55ff7d96ccb8f3279774c06d488b7682d347e4d8caa458fce287c57ecc45b6",
-    "paper/figures/fig2_bsr_sla_curve.pdf": "f089118345c222d4443e9d11fea0dccfb4c9fdde66de36511fb1fb65fec74d4d",
-    "paper/figures/fig3_ehurt_causal_recovery.pdf": "b638c6aa806527ee85a26a3dac281064eff90766d5cf8df969a0afc45ca6aead",
-    "paper/figures/fig4_horizons_and_w7.pdf": "291b8c9977d2e8f679baed11c388356b6d15b1af9e0cd96d6b098dce44d9a2c0",
+    "paper/figures/fig0_cbarr_overview.pdf": "92374ab21fdbe65cb4fea34a376e059c5745177e91a69729742dff7a8745f9a7",
+    "paper/figures/fig1_pareto_frontier.pdf": "f21b8ea427533599078c0e98e901b972c23b450dc4ee21b82330efe4409c0895",
+    "paper/figures/fig2_bsr_sla_curve.pdf": "2fee7758e53948818773e9ec517e6e554d7849b70984fb86c4025e49ce594cd2",
+    "paper/figures/fig3_ehurt_causal_recovery.pdf": "3ddc452af46b14cb24f5ca2b23cbcda6e7285535e76ecf06e14588e7c9064919",
+    "paper/figures/fig4_horizons_and_w7.pdf": "9f4afcb89e751d6d6f6897583d75f12a44f37796da8f2839a7e369a729247c24",
     "paper/tables/tab1_main_results.tex": "65b9fae3bbaede02b071e6dd54ed32a5d133ea5bc65d41ad25f82121920a9648",
     "paper/tables/tab2_scale_pathology.tex": "36e91ba1f0177e7b886a400d67ef74f83c7127097301bfdfee97c004b97330ad",
     "paper/tables/tab3_diagnostic_control.tex": "131f49514d98f5ed470d8b6913072ce4c29475c8a4c9520183135a6e1a86666e",
-    "paper/tables/tab4_extensions_w7.tex": "a0e29c0cdc61d0051af30c60252f2f93d042ee7c2ca6e629d76b9c32237818b2",
-    "paper/tables/tab5_appendix_ood_r6_l2.tex": "93bc45ae87ed53a88455710286876420aa57dedaa147454601c29dc4ffef162b"
+    "paper/tables/tab4_extensions_w7.tex": "5fece44019cd68b90652954bd4ee84f8a42211713089f6231165c440cfdbead0",
+    "paper/tables/tab5_appendix_ood_r6_l2.tex": "5b4a9d1d0a04eedd3bc0db6d7bc49a20ea7af1b106ab64b4685b81938d0f3c3d"
   }
 }
