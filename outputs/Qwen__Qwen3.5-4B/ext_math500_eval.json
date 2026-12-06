@@ -1,7 +1,7 @@
 {
   "model": "Qwen/Qwen3.5-4B",
-  "code_version": "0.8.2",
-  "git_rev": "d9f4e9f-dirty",
+  "code_version": "0.8.7",
+  "git_rev": "cd3ddba-dirty",
   "calibration_source": "outputs/Qwen__Qwen3.5-4B/calibration_summary.json",
   "n_problems": 200,
   "systems": {
