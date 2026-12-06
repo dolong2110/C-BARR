@@ -1,7 +1,7 @@
 {
   "model": "Qwen/Qwen3-4B",
-  "code_version": "0.8.8",
-  "git_rev": "bd9668c-dirty",
+  "code_version": "0.8.9",
+  "git_rev": "af67d1c-dirty",
   "n_eval": 450,
   "systems": {
     "B0": {
