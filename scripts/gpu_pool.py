@@ -88,13 +88,13 @@ def model_vram_per_worker_gb(
     is_fp8 = _is_fp8_id(model_id)
     is_hybrid = ("qwen3.5" in low) or is_q4
     if is_q4 and params_b >= 20.0:
-        # Calibrated against live L40 telemetry (transformers 5.26 Qwen4MoeForConditionalGeneration):
-        # FP8 weights + BF16 20.5B PLE + MergeModulelist conversion staging peak at ~89 GiB VRAM (~96 GiB w/ KV).
-        # With CBARR_OFFLOAD_PLE_CPU=1, PLE (~41 GiB) stays in host RAM while MoE runs on GPU (~52 GiB FP8 / ~76 GiB BF16).
+        # Calibrated against live 8xL40 gpustat telemetry (transformers 5.26 Qwen4MoeForConditionalGeneration):
+        # Full-VRAM FP8 uses 34.2 + 22.5 = 56.7 GiB total across 2xL40 (leaves ~32 GiB free -> 4x 2-GPU workers on 8xL40).
+        # With CBARR_OFFLOAD_PLE_CPU=1, PLE (~19.1 GiB FP8) + visual (~1.2 GiB) move to host RAM (~36.4 GiB on GPU).
         if _ple_offload_enabled():
-            base = (52.0 if boost else 56.0) if is_fp8 else (76.0 if boost else 80.0)
+            base = (39.5 if boost else 41.5) if is_fp8 else (76.0 if boost else 80.0)
         else:
-            base = (96.0 if boost else 102.0) if is_fp8 else (124.0 if boost else 130.0)
+            base = (64.0 if boost else 68.0) if is_fp8 else (124.0 if boost else 130.0)
     elif boost:
         # Calibrated against live BF16 L40 telemetry (Qwen3.5-9B = 17.6 GiB, Qwen3.5-4B = 9.4 GiB peak).
         if params_b >= 11.0:

@@ -402,19 +402,19 @@ class TestQwen4Support(unittest.TestCase):
             v_bf16 = model_vram_per_worker_gb("Qwen/Qwen4-35B-A3B", stage="matrix")
             v_fp8 = model_vram_per_worker_gb("Qwen/Qwen4-35B-A3B-FP8", stage="matrix")
             self.assertGreater(v_bf16, 120.0)
-            self.assertGreater(v_fp8, 90.0)
-            self.assertLess(v_fp8, 110.0)
+            self.assertGreater(v_fp8, 60.0)
+            self.assertLess(v_fp8, 72.0)
 
             eight_l40 = [
                 {"id": str(i), "free_gb": 44.4, "total_gb": 46.0, "util_pct": 0.0}
                 for i in range(8)
             ]
-            # Live-calibrated FP8 (~96-102 GiB) -> 2 symmetric 4-GPU workers across 8x48GB L40 (zero idle GPUs!)
+            # Live-calibrated FP8 (56.7 GiB measured -> 64 GiB budget) packs 4x 2-GPU workers across all 8 L40s!
             self.assertEqual(
                 compute_slots_from_free_mem(
                     eight_l40, "Qwen/Qwen4-35B-A3B-FP8", workers_per_gpu="max", cpu_count=64
                 ),
-                ["0,1,2,3", "4,5,6,7"],
+                ["0,1", "2,3", "4,5", "6,7"],
             )
             # BF16 (~124-130 GiB) -> 2 composite 4-GPU workers across 8x48GB L40
             self.assertEqual(
@@ -428,10 +428,10 @@ class TestQwen4Support(unittest.TestCase):
                 {"id": "0", "free_gb": 78.0, "total_gb": 80.0, "util_pct": 0.0},
                 {"id": "1", "free_gb": 78.0, "total_gb": 80.0, "util_pct": 0.0},
             ]
-            # Without PLE offload, Qwen4MoeForConditionalGeneration FP8 (~96 GiB) spans both 80GB H100s safely
+            # Full-VRAM FP8 (64-68 GiB) fits on EACH 80GB H100 independently; BF16 spans both
             self.assertEqual(
                 compute_slots_from_free_mem(two_h100, "Qwen/Qwen4-35B-A3B-FP8", cpu_count=64),
-                ["0,1"],
+                ["0", "1"],
             )
             self.assertEqual(
                 compute_slots_from_free_mem(two_h100, "Qwen/Qwen4-35B-A3B", cpu_count=64),
@@ -448,19 +448,9 @@ class TestQwen4Support(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CBARR_OFFLOAD_PLE_CPU": "1"}):
             v_fp8_off = model_vram_per_worker_gb("Qwen/Qwen4-35B-A3B-FP8", stage="matrix")
             r_fp8_off = host_ram_per_worker_gb("Qwen/Qwen4-35B-A3B-FP8", stage="matrix")
-            self.assertLess(v_fp8_off, 60.0)
+            self.assertLess(v_fp8_off, 43.0)
             self.assertGreater(r_fp8_off, 30.0)
-            # With PLE offloaded to host RAM, FP8 fits 1 worker per 80GB H100 and 4x 2-GPU workers on 8x48GB L40!
-            two_h100 = [
-                {"id": "0", "free_gb": 78.0, "total_gb": 80.0, "util_pct": 0.0},
-                {"id": "1", "free_gb": 78.0, "total_gb": 80.0, "util_pct": 0.0},
-            ]
-            self.assertEqual(
-                compute_slots_from_free_mem(
-                    two_h100, "Qwen/Qwen4-35B-A3B-FP8", cpu_count=64, host_avail_gb=256.0
-                ),
-                ["0", "1"],
-            )
+            # With PLE offloaded to host RAM (~36.4 GiB GPU), FP8 fits 1 worker on EACH 48GB L40 card (8 workers!)
             eight_l40 = [
                 {"id": str(i), "free_gb": 44.4, "total_gb": 46.0, "util_pct": 0.0}
                 for i in range(8)
@@ -473,7 +463,7 @@ class TestQwen4Support(unittest.TestCase):
                     cpu_count=64,
                     host_avail_gb=512.0,
                 ),
-                ["0,1", "2,3", "4,5", "6,7"],
+                ["0", "1", "2", "3", "4", "5", "6", "7"],
             )
 
     def test_run_gpu_qwen4_sh_mock_end_to_end(self) -> None:
