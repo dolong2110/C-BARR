@@ -1,12 +1,15 @@
 {
-  "results_seq": 68,
-  "results_version": "v0.8.2-res.68",
-  "code_version": "0.8.2",
-  "git_rev": "1f0f99f-dirty",
-  "sync_label": "spotlight-v07-complete",
-  "updated_utc": "2026-12-06T01:55:29Z",
-  "consistent_code_versions": true,
-  "version_warnings": [],
+  "results_seq": 69,
+  "results_version": "v0.8.7-res.69",
+  "code_version": "0.8.7",
+  "git_rev": "22f15cc-dirty",
+  "sync_label": "checkpoint-Qwen3.5-4B:20261206T144618Z",
+  "updated_utc": "2026-12-06T14:58:30Z",
+  "consistent_code_versions": false,
+  "version_warnings": [
+    "Multiple code versions across model results: 0.8.2, 0.8.7",
+    "Repo VERSION is v0.8.7, while models have versions: ['0.8.2', '0.8.7']"
+  ],
   "models": {
     "HuggingFaceTB__SmolLM3-3B": {
       "model": "HuggingFaceTB/SmolLM3-3B",
@@ -340,39 +343,39 @@
     },
     "Qwen__Qwen3.5-4B": {
       "model": "Qwen/Qwen3.5-4B",
-      "code_version": "0.8.2",
-      "git_rev": "52e718d-dirty",
-      "run_id": "20261206T003042Z",
-      "sync_seq": 23,
-      "result_version": "v0.8.2+m23",
+      "code_version": "0.8.7",
+      "git_rev": "22f15cc-dirty",
+      "run_id": "20261206T144618Z",
+      "sync_seq": 24,
+      "result_version": "v0.8.7+m24",
       "diag_pools": {
         "default": {
-          "code_version": "0.8.2",
-          "git_rev": "52e718d-dirty",
-          "run_id": "20261206T003042Z",
+          "code_version": "0.8.7",
+          "git_rev": "22f15cc-dirty",
+          "run_id": "20261206T144618Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "strict341": {
-          "code_version": "0.8.2",
-          "git_rev": "52e718d-dirty",
-          "run_id": "20261206T003042Z",
+          "code_version": "0.8.7",
+          "git_rev": "22f15cc-dirty",
+          "run_id": "20261206T144618Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "diag491": {
-          "code_version": "0.8.2",
-          "git_rev": "52e718d-dirty",
-          "run_id": "20261206T003042Z",
+          "code_version": "0.8.7",
+          "git_rev": "22f15cc-dirty",
+          "run_id": "20261206T144618Z",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         }
       },
       "artifact_sha256": {
-        "calibration_summary.json": "96e3249bbbf572bc81098b4214675e2a80842edd84b2fef92a7f7641e7871d81",
+        "calibration_summary.json": "50a74a0c42a5525a030068da76f633a1a2c32b6b96d9daa59b766c94d5b442ac",
         "eval_450_m2v2_comparison.json": "3978f8972bcd132071a529794379f67fbb90fb3080b07036be2fc139bd2ef3cf",
         "ext_deltanet_blend.json": "860a52427057dd258bbb0b2392b2656d9504ab5b571fcef83faed083f7f78d2e",
         "ext_deltanet_blend_conv_kv.json": "d30d016b5b92c866a41dbd512715b73600eaee9e37f46201cf66348c5ccfe749",
@@ -380,10 +383,10 @@
         "ext_ifbench_ood.json": "f45536655acd29c05ad6c03659d52bf9e630312d82966b335bdf7c8f0e65c8b2",
         "ext_m2_state_adaptive.json": "9c212a32f6352703bccf91d4f9482bb38ff73e0b954d4a2f8ac4a5316fcdd6bb",
         "ext_math500_eval.json": "43fd53d5574b348972da144cdbf5d070d15cf2b17945e13f84a6ce3537d8a0ff",
-        "matrix_summary.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
-        "matrix_summary_diag491.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
-        "matrix_summary_strict341.json": "c3fd1ddfd51bcbec68ad62e6293e92f37d0271b0bc31b00a0ce51821119cb370",
-        "prefill_mlp_summary.json": "913cf4d3743c6df45f1a9f5912fba9cbd3291d4dbb48f2ef1186a5e9d415e9e9",
+        "matrix_summary.json": "7250006563708af66fa6605d59cbe90d1616997d891db5dd00e5cd4eb1cd21d7",
+        "matrix_summary_diag491.json": "7250006563708af66fa6605d59cbe90d1616997d891db5dd00e5cd4eb1cd21d7",
+        "matrix_summary_strict341.json": "71616d2c80be2849bd2ae2eeefe04c4a699d44d332e2630c25f107f229497684",
+        "prefill_mlp_summary.json": "80f80c8308626749373ad07bc8bbd92ddcbb195b016badc882efc20b322458e6",
         "tables_rows.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
         "tables_rows_diag491.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
         "tables_rows_strict341.tex": "425c20004965c01965a42dff2ed44ef049f31f2c04396ab701554ba20227733b",
