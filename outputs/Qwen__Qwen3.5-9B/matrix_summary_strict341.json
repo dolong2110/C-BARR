@@ -1,8 +1,8 @@
 {
   "model": "Qwen/Qwen3.5-9B",
-  "code_version": "0.6.3",
-  "git_rev": "f1c829c-dirty",
-  "run_id": "20261121T164216Z",
+  "code_version": "0.8.2",
+  "git_rev": "f682413-dirty",
+  "run_id": "20261206T003042Z",
   "diag_pool": "strict341",
   "diag_n_items": 341,
   "status": "completed",
@@ -11,9 +11,9 @@
     "dtype": "torch.bfloat16"
   },
   "training_params": {
-    "code_version": "0.6.3",
-    "git_rev": "f1c829c-dirty",
-    "run_id": "20261121T164216Z",
+    "code_version": "0.8.2",
+    "git_rev": "f682413-dirty",
+    "run_id": "20261206T003042Z",
     "model": "Qwen/Qwen3.5-9B",
     "diag_pool": "strict341",
     "device": "cuda",
@@ -40,6 +40,7 @@
     ],
     "include_b512": false,
     "stage2_bridge": "classic",
+    "reasoning_effort": null,
     "b0_max_new_tokens": 1024,
     "b1b_max_new_tokens": 2048
   },
@@ -47,7 +48,7 @@
     "calibration": 0.12,
     "eval_matrix": 0.29,
     "section6_diagnostics": 0.09,
-    "total_wall": 24.07
+    "total_wall": 24.39
   },
   "calibrated_params": {
     "coef": [
