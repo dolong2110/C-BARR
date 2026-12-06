@@ -20689,8 +20689,8 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 <!-- CBARR_RUN_END:20261206T160049Z -->
 
 <!-- CBARR_RUN_START:20261206T170353Z -->
-### Run `20261206T170353Z` — **RUNNING (after Phase 7 / W8: Analysis, Tables & Figures)** (Updated 2026-12-06 17:27:28 UTC)
-- **Code Version**: `v0.8.8` | **Git Commit**: `6eb4f4e` | **Results Release**: `v0.8.8-res.92` | **Last Loop**: `Phase 7 / W8: Analysis, Tables & Figures` | **Wall Time**: `23m 26.0s` (1406.0s)
+### Run `20261206T170353Z` — **PASSED** (Updated 2026-12-06 17:27:50 UTC)
+- **Code Version**: `v0.8.8` | **Git Commit**: `bcd2cec` | **Results Release**: `v0.8.8-res.92` | **Last Loop**: `Submission Audit: Double-Blind Anonymity` | **Wall Time**: `23m 49.0s` (1429.0s)
 - **Hardware**: 8x NVIDIA L40 (44.4 GB, SM 8.9, CUDA 13.2, BF16=True) | PyTorch `2.15.0+cu132` | Transformers `5.26.0` | Kernels: `fla=True, causal_conv1d=True`
 - **Command**: `scripts/run_gpu_phases_4_to_6.sh --part all --setup-mode auto --shards auto --auto-9b --with-w7 --auto-b512 --auto-r6 --commit --push --gpu-boost --push --hf-home <HOME>/maplecg_nfs/.cbarr_hf_cache`
 - **Raw Log**: `outputs/logs/cbarr_20261206T170353Z.log`
@@ -20710,7 +20710,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
   "dtype": "auto",
   "gate2_probe_tokens": 32,
   "git_branch": "",
-  "git_rev": "6eb4f4e",
+  "git_rev": "bcd2cec",
   "include_b512": true,
   "is_mock": false,
   "lam_utility": 0.05,
@@ -20775,6 +20775,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | Contingency R6 Sampled (T=0.6, seed=43): Qwen/Qwen3.5-4B (cached) | PASS | 36.0s (36.0s) |
 | Contingency R6 Sampled (T=0.6, seed=44): Qwen/Qwen3.5-4B (cached) | PASS | 36.0s (36.0s) |
 | Phase 7 / W8: Analysis, Tables & Figures | PASS | 1m 28.0s (88.0s) |
+| Submission Audit: Double-Blind Anonymity | PASS | 0.0s (0.0s) |
 
 #### 3. Gate-3 Live 12-Item Smoke Check
 | Model | Items | D13 <=250 | No Reminder Leak | SmolLM3 Frozen Date |

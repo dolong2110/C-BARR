@@ -7987,21 +7987,25 @@
     }
   },
   "version_audit": {
-    "analyzer_code_version": "0.8.7",
-    "analyzer_git_rev": "dae2298-dirty",
-    "consistent_across_models": true,
-    "matches_analyzer_version": true,
+    "analyzer_code_version": "0.8.8",
+    "analyzer_git_rev": "6eb4f4e-dirty",
+    "consistent_across_models": false,
+    "matches_analyzer_version": false,
     "versions_seen": [
-      "0.8.7"
+      "0.8.7",
+      "0.8.8"
     ],
-    "mismatched_models": [],
+    "mismatched_models": [
+      "Qwen/Qwen3-4B",
+      "nvidia/NVIDIA-Nemotron-Nano-9B-v2"
+    ],
     "models": {
       "HuggingFaceTB/SmolLM3-3B": {
-        "code_version": "0.8.7",
-        "git_rev": "c9add3d-dirty",
-        "run_id": "20261206T144618Z",
-        "sync_seq": 28,
-        "result_version": "v0.8.7+m28",
+        "code_version": "0.8.8",
+        "git_rev": "1a6adfc-dirty",
+        "run_id": "20261206T170353Z",
+        "sync_seq": 29,
+        "result_version": "v0.8.8+m29",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3-4B": {
@@ -8010,38 +8014,38 @@
         "run_id": "20261206T152112Z",
         "sync_seq": 23,
         "result_version": "v0.8.7+m23",
-        "matches_analyzer_version": true
+        "matches_analyzer_version": false
       },
       "Qwen/Qwen3.5-0.8B": {
-        "code_version": "0.8.7",
-        "git_rev": "a0fc993-dirty",
-        "run_id": "20261206T144618Z",
-        "sync_seq": 15,
-        "result_version": "v0.8.7+m15",
+        "code_version": "0.8.8",
+        "git_rev": "961080d-dirty",
+        "run_id": "20261206T170353Z",
+        "sync_seq": 16,
+        "result_version": "v0.8.8+m16",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3.5-2B": {
-        "code_version": "0.8.7",
-        "git_rev": "1d292e5-dirty",
-        "run_id": "20261206T144618Z",
-        "sync_seq": 15,
-        "result_version": "v0.8.7+m15",
+        "code_version": "0.8.8",
+        "git_rev": "cbd1b4d-dirty",
+        "run_id": "20261206T170353Z",
+        "sync_seq": 16,
+        "result_version": "v0.8.8+m16",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3.5-4B": {
-        "code_version": "0.8.7",
-        "git_rev": "22f15cc-dirty",
-        "run_id": "20261206T144618Z",
-        "sync_seq": 30,
-        "result_version": "v0.8.7+m30",
+        "code_version": "0.8.8",
+        "git_rev": "f1064ba-dirty",
+        "run_id": "20261206T170353Z",
+        "sync_seq": 31,
+        "result_version": "v0.8.8+m31",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3.5-9B": {
-        "code_version": "0.8.7",
-        "git_rev": "36b9fe5-dirty",
-        "run_id": "20261206T144618Z",
-        "sync_seq": 17,
-        "result_version": "v0.8.7+m17",
+        "code_version": "0.8.8",
+        "git_rev": "8b05d2f-dirty",
+        "run_id": "20261206T170353Z",
+        "sync_seq": 18,
+        "result_version": "v0.8.8+m18",
         "matches_analyzer_version": true
       },
       "nvidia/NVIDIA-Nemotron-Nano-9B-v2": {
@@ -8050,7 +8054,7 @@
         "run_id": "20261206T155201Z",
         "sync_seq": 6,
         "result_version": "v0.8.7+m6",
-        "matches_analyzer_version": true
+        "matches_analyzer_version": false
       }
     }
   },
@@ -10431,44 +10435,6 @@
               "f1": 70.80745341614906,
               "n_pos": 92
             }
-          }
-        },
-        "llm_paraphrase_stress": {
-          "regex_llm_para": {
-            "prec": {
-              "precision": 71.875,
-              "recall": 52.87356321839081,
-              "f1": 60.9271523178808,
-              "n_pos": 87
-            },
-            "plan": {
-              "precision": 82.75862068965517,
-              "recall": 52.17391304347826,
-              "f1": 64.0,
-              "n_pos": 92
-            }
-          },
-          "mlp_llm_para": {
-            "prec": {
-              "precision": 78.57142857142857,
-              "recall": 88.50574712643679,
-              "f1": 83.24324324324324,
-              "n_pos": 87
-            },
-            "plan": {
-              "precision": 84.84848484848484,
-              "recall": 60.86956521739131,
-              "f1": 70.88607594936708,
-              "n_pos": 92
-            }
-          },
-          "meta": {
-            "paraphraser_model": "Qwen/Qwen3.5-9B",
-            "cache_path": "outputs/llm_paraphrased_ifeval_450.jsonl",
-            "n_total": 450,
-            "n_ifeval": 150,
-            "n_ifeval_verified_preserved": 96,
-            "verified_preservation_pct": 64.0
           }
         },
         "model": "HuggingFaceTB/SmolLM3-3B",
@@ -13899,44 +13865,6 @@
               "f1": 75.7396449704142,
               "n_pos": 92
             }
-          }
-        },
-        "llm_paraphrase_stress": {
-          "regex_llm_para": {
-            "prec": {
-              "precision": 71.875,
-              "recall": 52.87356321839081,
-              "f1": 60.9271523178808,
-              "n_pos": 87
-            },
-            "plan": {
-              "precision": 82.75862068965517,
-              "recall": 52.17391304347826,
-              "f1": 64.0,
-              "n_pos": 92
-            }
-          },
-          "mlp_llm_para": {
-            "prec": {
-              "precision": 80.23255813953489,
-              "recall": 79.3103448275862,
-              "f1": 79.76878612716763,
-              "n_pos": 87
-            },
-            "plan": {
-              "precision": 78.66666666666666,
-              "recall": 64.13043478260869,
-              "f1": 70.65868263473052,
-              "n_pos": 92
-            }
-          },
-          "meta": {
-            "paraphraser_model": "Qwen/Qwen3.5-9B",
-            "cache_path": "outputs/llm_paraphrased_ifeval_450.jsonl",
-            "n_total": 450,
-            "n_ifeval": 150,
-            "n_ifeval_verified_preserved": 96,
-            "verified_preservation_pct": 64.0
           }
         },
         "model": "Qwen/Qwen3.5-4B",
