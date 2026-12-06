@@ -1,7 +1,7 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
   "code_version": "0.8.2",
-  "git_rev": "e9f330f-dirty",
+  "git_rev": "7565d48-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.058333333333333334,
@@ -406,5 +406,17 @@
       ],
       "tok_savings_vs_base_pct": -38.31150571666178
     }
+  },
+  "zerotok_e2e_latency_audit": {
+    "n_escalated_benchmarked": 88,
+    "escalated_m2_mean_s": 16.281225815100253,
+    "escalated_m2_p95_s": 31.5902761484643,
+    "escalated_zerotok_mean_s": 15.392248569797216,
+    "escalated_zerotok_p95_s": 32.10643444242887,
+    "escalated_speedup_m2_over_zt": 1.057754865461788,
+    "mean_surgery_overhead_ms": 0.6512728181074966,
+    "eval450_m2_mean_s": 9.498071873940793,
+    "eval450_zerotok_mean_s": 9.32422743485931,
+    "eval450_zerotok_p95_s": 25.674644279293698
   }
 }
