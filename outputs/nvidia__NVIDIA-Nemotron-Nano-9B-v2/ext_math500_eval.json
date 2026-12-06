@@ -1,7 +1,7 @@
 {
   "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
-  "code_version": "0.8.7",
-  "git_rev": "bfebdd1-dirty",
+  "code_version": "0.8.8",
+  "git_rev": "9d26a51-dirty",
   "calibration_source": "outputs/nvidia__NVIDIA-Nemotron-Nano-9B-v2/calibration_summary.json",
   "n_problems": 200,
   "systems": {
