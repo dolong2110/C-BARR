@@ -4,10 +4,10 @@
   "code_version": "0.8.7",
   "git_rev": "a5ae4a1-dirty",
   "run_id": "20261206T152112Z",
-  "sync_seq": 19,
-  "result_version": "v0.8.7+m19",
-  "sync_label": "option-a3-state-adapt-Qwen__Qwen3-4B",
-  "updated_utc": "2026-12-06T15:26:27Z",
+  "sync_seq": 20,
+  "result_version": "v0.8.7+m20",
+  "sync_label": "option-b-ext-baselines-Qwen__Qwen3-4B",
+  "updated_utc": "2026-12-06T15:26:48Z",
   "calibration": {
     "code_version": "0.8.7",
     "git_rev": "a5ae4a1-dirty",
@@ -43,7 +43,7 @@
   "artifact_sha256": {
     "calibration_summary.json": "e195b398e9ac277046d4479007e6b2ea997dd610486e04f588cf40ad79667083",
     "ext_deltanet_blend_evict_kv.json": "bfe6a2540324a98aa91a39469f056c699b2ffbf723506348cc40d9bc6278917c",
-    "ext_external_baselines.json": "41fe4ad897fc36fc0aef135e6d48054c0ced3cdf567f6a8d5d88f2ac769884ab",
+    "ext_external_baselines.json": "dba2b43f0507d2e032c97f1d4cfca7f5339e73e9855e4374183414179d171d65",
     "ext_ifbench_ood.json": "f26c779f191e03d025a868647c44ca6f540b56d773e3192a15050cb96715e563",
     "ext_m2_state_adaptive.json": "3f234b17e782102ea24f6c63ac3673e62688acfbce7c2a0ff6370c6bfcb4ac1e",
     "ext_math500_eval.json": "b22d4eae2959456fc37574124b249f4bb2a839f0e0d2c2e37d7d9c1d8b01244c",
