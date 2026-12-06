@@ -302,7 +302,12 @@ if should_run "F"; then
       --out-dir "$OUT_DIR"
       --llm-paraphrase
       --llm-paraphrase-model "$PARAPHRASE_MODEL"
+      --shards "$SHARDS"
+      --workers-per-gpu "$WORKERS_PER_GPU"
     )
+    if [ -n "$GPU_IDS" ]; then
+      F_ARGS+=(--gpu-ids "$GPU_IDS")
+    fi
     if [ "$IS_MOCK" = "1" ]; then
       F_ARGS+=(--mock)
     fi
@@ -498,7 +503,10 @@ if should_run "A"; then
     "${COMMON_GPU_FLAGS[@]}"
 
   # Prefill MLP + LLM-paraphrased stress test
-  F_NEM=(--model "$NEMOTRON_MODEL" --out-dir "$OUT_DIR" --llm-paraphrase --llm-paraphrase-model "$PARAPHRASE_MODEL")
+  F_NEM=(--model "$NEMOTRON_MODEL" --out-dir "$OUT_DIR" --llm-paraphrase --llm-paraphrase-model "$PARAPHRASE_MODEL" --shards "$SHARDS" --workers-per-gpu "$WORKERS_PER_GPU")
+  if [ -n "$GPU_IDS" ]; then
+    F_NEM+=(--gpu-ids "$GPU_IDS")
+  fi
   if [ "$IS_MOCK" = "1" ]; then
     F_NEM+=(--mock)
   fi

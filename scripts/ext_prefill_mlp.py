@@ -464,6 +464,103 @@ def _extract_hf_prefill_features(
     return np.vstack(vecs).astype(np.float32)
 
 
+def _extract_hf_prefill_features_sharded(
+    model_id: str,
+    rows: list[dict[str, Any]],
+    layer_idx: int | None = None,
+    *,
+    shards: str = "auto",
+    workers_per_gpu: str = "auto",
+    gpu_ids: str = "",
+) -> np.ndarray:
+    """Shards HF prefill hidden-state extraction across all available CUDA GPUs when >=2 slots are free."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    if str(shards).strip().lower() == "1" or len(rows) < 16 or not torch.cuda.is_available():
+        return _extract_hf_prefill_features(model_id, rows, layer_idx=layer_idx)
+
+    from scripts.gpu_pool import prewarm_hf_model_weights, select_worker_gpu_slots
+
+    cands = [x.strip() for x in str(gpu_ids or "").split(",") if x.strip()] or None
+    if cands is None:
+        vis = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+        if vis:
+            cands = [x.strip() for x in vis.split(",") if x.strip()]
+    slots = select_worker_gpu_slots(
+        model_id,
+        candidate_ids=cands,
+        workers_per_gpu=str(workers_per_gpu or "auto"),
+        max_gpus=8,
+        stage="mlp",
+    )
+    if str(shards).strip().lower() == "auto":
+        n_workers = min(len(slots), len(rows))
+    else:
+        n_workers = min(max(1, int(shards)), len(slots), len(rows))
+    if n_workers < 2:
+        return _extract_hf_prefill_features(model_id, rows, layer_idx=layer_idx)
+
+    chosen_slots = slots[:n_workers]
+    prewarmed = prewarm_hf_model_weights(model_id)
+    print(
+        f"[prefill_mlp] Sharding {len(rows)} prefill forwards for {model_id} across "
+        f"{n_workers} GPU worker(s) on slots {chosen_slots}",
+        flush=True,
+    )
+    prompts = [str(r["item"]["prompt"]) for r in rows]
+    tmp_dir = pathlib.Path(tempfile.mkdtemp(prefix="cbarr_mlp_shards_"))
+    try:
+        procs: list[tuple[int, pathlib.Path, list[int], subprocess.Popen[str]]] = []
+        for s_idx, slot in enumerate(chosen_slots):
+            idxs = list(range(s_idx, len(prompts), n_workers))
+            in_p = tmp_dir / f"in_{s_idx}.json"
+            out_p = tmp_dir / f"out_{s_idx}.npy"
+            in_p.write_text(json.dumps([prompts[i] for i in idxs], ensure_ascii=False), encoding="utf-8")
+            cmd = [
+                sys.executable,
+                str(pathlib.Path(__file__).resolve()),
+                "--model",
+                model_id,
+                "--layer",
+                str(-1 if layer_idx is None else layer_idx),
+                "--shards",
+                "1",
+                "--extract-worker-in",
+                str(in_p),
+                "--extract-worker-out",
+                str(out_p),
+            ]
+            env = dict(os.environ)
+            env["CUDA_VISIBLE_DEVICES"] = slot.replace("+", ",")
+            env["TOKENIZERS_PARALLELISM"] = "false"
+            env["PYTHONUNBUFFERED"] = "1"
+            if prewarmed:
+                env["HF_HUB_OFFLINE"] = "1"
+            procs.append((s_idx, out_p, idxs, subprocess.Popen(cmd, env=env)))
+            if s_idx + 1 < n_workers:
+                time.sleep(1.5)
+
+        failed = []
+        for s_idx, _out_p, _idxs, p in procs:
+            rc = p.wait()
+            if rc != 0:
+                failed.append((s_idx, rc))
+        if failed:
+            raise RuntimeError(f"[prefill_mlp] Sharded extract workers failed: {failed}")
+
+        first_arr = np.load(procs[0][1])
+        merged = np.empty((len(prompts), first_arr.shape[1]), dtype=np.float32)
+        for _s_idx, out_p, idxs, _p in procs:
+            arr = np.load(out_p).astype(np.float32)
+            for local_i, orig_i in enumerate(idxs):
+                merged[orig_i] = arr[local_i]
+        return merged
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def _expected_feature_keys(rows_by_split: dict[str, list[dict[str, Any]]]) -> list[str]:
     return [
         f"{split_name}::{r['item'].get('uid', idx)}"
@@ -748,7 +845,19 @@ def main() -> None:
         help="Shared JSONL cache path for LLM-paraphrased eval_450 (defaults to <out-dir>/llm_paraphrased_ifeval_450.jsonl).",
     )
     parser.add_argument("--mock", action="store_true", help="Use deterministic synthetic embeddings")
+    parser.add_argument("--shards", type=str, default="auto", help="Parallel GPU shards ('auto' or int)")
+    parser.add_argument("--workers-per-gpu", type=str, default="auto", help="Workers per GPU ('auto', 'max', or int)")
+    parser.add_argument("--gpu-ids", type=str, default="", help="Optional comma-separated candidate GPU IDs")
+    parser.add_argument("--extract-worker-in", type=str, default="", help="Internal sharded prompt JSON input")
+    parser.add_argument("--extract-worker-out", type=str, default="", help="Internal sharded .npy output")
     args = parser.parse_args()
+
+    if args.extract_worker_in and args.extract_worker_out:
+        prompts_in = json.loads(pathlib.Path(args.extract_worker_in).read_text(encoding="utf-8"))
+        layer_arg = None if args.layer < 0 else args.layer
+        vecs = _extract_hf_prefill_features(args.model, [], layer_idx=layer_arg, prompt_override=prompts_in)
+        np.save(args.extract_worker_out, vecs)
+        return
 
     tag = args.model.replace("/", "__")
     model_dir = pathlib.Path(args.out_dir) / tag
@@ -844,7 +953,14 @@ def main() -> None:
 
         def _hf_extract(splits: dict[str, list[dict[str, Any]]]) -> dict[str, np.ndarray]:
             combined = splits["seed"] + splits["dev"] + splits["eval"] + splits["eval_para"]
-            all_x = _extract_hf_prefill_features(args.model, combined, layer_idx=layer_arg)
+            all_x = _extract_hf_prefill_features_sharded(
+                args.model,
+                combined,
+                layer_idx=layer_arg,
+                shards=args.shards,
+                workers_per_gpu=args.workers_per_gpu,
+                gpu_ids=args.gpu_ids,
+            )
             n1 = len(splits["seed"])
             n2 = n1 + len(splits["dev"])
             n3 = n2 + len(splits["eval"])
@@ -865,8 +981,13 @@ def main() -> None:
                 lp_npz,
                 {"eval_llm_para": eval_llm_para_rows},
                 lambda sp: {
-                    "eval_llm_para": _extract_hf_prefill_features(
-                        args.model, sp["eval_llm_para"], layer_idx=layer_arg
+                    "eval_llm_para": _extract_hf_prefill_features_sharded(
+                        args.model,
+                        sp["eval_llm_para"],
+                        layer_idx=layer_arg,
+                        shards=args.shards,
+                        workers_per_gpu=args.workers_per_gpu,
+                        gpu_ids=args.gpu_ids,
                     )
                 },
                 use_cache=not args.no_cache,

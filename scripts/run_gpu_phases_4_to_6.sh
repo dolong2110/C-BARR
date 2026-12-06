@@ -1293,15 +1293,15 @@ for pkg in ('fla', 'causal_conv1d'):
       log_banner "=== [Step 0a: Live GPU 12-Item Smoke] All smoke items already cached — skipping GPU launch ==="
       run_stage "Step 0a: Live GPU 12-Item Smoke (cached)" "$PY_BIN" scripts/run_smoke_test.py --live-gpu --resume --device "$DEVICE_ARG" --dtype "$DTYPE" --out-dir "$OUT_DIR" ${smoke_args[@]+"${smoke_args[@]}"}
     else
-      if ! smoke_gpu="$(select_gpu_pool_slots --model "Qwen/Qwen3.5-4B" --candidates "$PINNED_GPU_CSV" --stage smoke --single --wait-sec "$CBARR_WAIT_GPU_SEC")"; then
-        record_stage_timing "Step 0a: Live GPU 12-Item Smoke" "FAIL(no_free_gpu)" 0
-        log_banner "=== [Step 0a: Live GPU 12-Item Smoke] FAILED: no GPU with sufficient free VRAM became available ==="
-        return 1
-      fi
-      if [ -n "$smoke_gpu" ] && [ "$smoke_gpu" != "NO_CUDA" ]; then
-        CUDA_VISIBLE_DEVICES="$smoke_gpu" run_stage "Step 0a: Live GPU 12-Item Smoke" "$PY_BIN" scripts/run_smoke_test.py --live-gpu --resume --device "$DEVICE_ARG" --dtype "$DTYPE" --out-dir "$OUT_DIR" ${smoke_args[@]+"${smoke_args[@]}"}
+      local smoke_pool_args=()
+      smoke_pool_args=(--shards "$SHARDS_ARG" --workers-per-gpu "$WORKERS_PER_GPU_ARG")
+      if [ -n "$PINNED_GPU_CSV" ]; then
+        smoke_pool_args+=(--gpu-ids "$PINNED_GPU_CSV")
+        CUDA_VISIBLE_DEVICES="$PINNED_GPU_CSV" run_stage "Step 0a: Live GPU 12-Item Smoke (multi-GPU)" \
+          "$PY_BIN" scripts/run_smoke_test.py --live-gpu --resume --device "$DEVICE_ARG" --dtype "$DTYPE" --out-dir "$OUT_DIR" "${smoke_pool_args[@]}" ${smoke_args[@]+"${smoke_args[@]}"}
       else
-        run_stage "Step 0a: Live GPU 12-Item Smoke" "$PY_BIN" scripts/run_smoke_test.py --live-gpu --resume --device "$DEVICE_ARG" --dtype "$DTYPE" --out-dir "$OUT_DIR" ${smoke_args[@]+"${smoke_args[@]}"}
+        run_stage "Step 0a: Live GPU 12-Item Smoke (multi-GPU)" \
+          env -u CUDA_VISIBLE_DEVICES "$PY_BIN" scripts/run_smoke_test.py --live-gpu --resume --device "$DEVICE_ARG" --dtype "$DTYPE" --out-dir "$OUT_DIR" "${smoke_pool_args[@]}" ${smoke_args[@]+"${smoke_args[@]}"}
       fi
     fi
     RAN_LIVE_SMOKE=1
@@ -1437,8 +1437,18 @@ run_w7_stage() {
     run_stage "W7: Prefill MLP Probe (${w7_model}) (cached)" \
       "$PY_BIN" scripts/ext_prefill_mlp.py --model "$w7_model" --out-dir "$OUT_DIR"
   else
-    _run_single_gpu_ext "W7: Prefill MLP Probe (${w7_model})" "$w7_model" mlp \
-      "$PY_BIN" scripts/ext_prefill_mlp.py --model "$w7_model" --out-dir "$OUT_DIR" ${w7_flags[@]+"${w7_flags[@]}"}
+    local mlp_gpu_flags=()
+    if [ "$IS_MOCK" -eq 0 ]; then
+      mlp_gpu_flags=(--shards "$SHARDS_ARG" --workers-per-gpu "$WORKERS_PER_GPU_ARG")
+      [ -n "$PINNED_GPU_CSV" ] && mlp_gpu_flags+=(--gpu-ids "$PINNED_GPU_CSV")
+    fi
+    if [ -n "$PINNED_GPU_CSV" ]; then
+      CUDA_VISIBLE_DEVICES="$PINNED_GPU_CSV" run_stage "W7: Prefill MLP Probe (${w7_model})" \
+        "$PY_BIN" scripts/ext_prefill_mlp.py --model "$w7_model" --out-dir "$OUT_DIR" ${mlp_gpu_flags[@]+"${mlp_gpu_flags[@]}"} ${w7_flags[@]+"${w7_flags[@]}"}
+    else
+      run_stage "W7: Prefill MLP Probe (${w7_model})" \
+        env -u CUDA_VISIBLE_DEVICES "$PY_BIN" scripts/ext_prefill_mlp.py --model "$w7_model" --out-dir "$OUT_DIR" ${mlp_gpu_flags[@]+"${mlp_gpu_flags[@]}"} ${w7_flags[@]+"${w7_flags[@]}"}
+    fi
   fi
 
   if [ "$IS_MOCK" -eq 0 ] && "$PY_BIN" scripts/compare_m2_v2.py --model "$w7_model" --out-dir "$OUT_DIR" --check-cached >/dev/null 2>&1; then

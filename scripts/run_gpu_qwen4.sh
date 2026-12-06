@@ -285,7 +285,8 @@ fi
 # ------------------------------------------------------------------------------
 if should_run "mlp"; then
   banner "Stage 7: Zero-Generation Prefill MLP Probe ($MODEL_ID)"
-  MLP_ARGS=(--model "$MODEL_ID" --out-dir "$OUT_DIR")
+  MLP_ARGS=(--model "$MODEL_ID" --out-dir "$OUT_DIR" --shards "$SHARDS" --workers-per-gpu "$WORKERS_PER_GPU")
+  [ -n "$GPU_IDS" ] && MLP_ARGS+=(--gpu-ids "$GPU_IDS")
   [ "$IS_MOCK" = "1" ] && MLP_ARGS+=(--mock)
   "$PYTHON_BIN" scripts/ext_prefill_mlp.py "${MLP_ARGS[@]}"
   checkpoint_sync "mlp-${MODEL_SLUG}"
