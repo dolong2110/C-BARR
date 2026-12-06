@@ -9216,8 +9216,8 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 <!-- CBARR_RUN_END:20261125T131848Z -->
 
 <!-- CBARR_RUN_START:20261206T003042Z -->
-### Run `20261206T003042Z` — **RUNNING (after Contingency R6 Sampled (T=0.6, seed=44): Qwen/Qwen3.5-4B (cached))** (Updated 2026-12-06 00:52:54 UTC)
-- **Code Version**: `v0.8.2` | **Git Commit**: `8b5b80f` | **Results Release**: `v0.8.2-res.59` | **Last Loop**: `Contingency R6 Sampled (T=0.6, seed=44): Qwen/Qwen3.5-4B (cached)` | **Wall Time**: `22m 05.0s` (1325.0s)
+### Run `20261206T003042Z` — **RUNNING (after Phase 7 / W8: Analysis, Tables & Figures)** (Updated 2026-12-06 00:54:38 UTC)
+- **Code Version**: `v0.8.2` | **Git Commit**: `2656f71` | **Results Release**: `v0.8.2-res.60` | **Last Loop**: `Phase 7 / W8: Analysis, Tables & Figures` | **Wall Time**: `23m 45.0s` (1425.0s)
 - **Hardware**: 8x NVIDIA L40 (44.4 GB, SM 8.9, CUDA 13.2, BF16=True) | PyTorch `2.15.0+cu132` | Transformers `5.23.0` | Kernels: `fla=True, causal_conv1d=True`
 - **Command**: `scripts/run_gpu_phases_4_to_6.sh --part all --setup-mode auto --shards auto --auto-9b --with-w7 --auto-b512 --auto-r6 --commit --push --gpu-boost --push --hf-home <HOME>/maplecg_nfs/.cbarr_hf_cache`
 - **Raw Log**: `outputs/logs/cbarr_20261206T003042Z.log`
@@ -9237,7 +9237,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
   "dtype": "auto",
   "gate2_probe_tokens": 32,
   "git_branch": "",
-  "git_rev": "8b5b80f",
+  "git_rev": "2656f71",
   "include_b512": true,
   "is_mock": false,
   "lam_utility": 0.05,
@@ -9301,6 +9301,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | Contingency R6 Sampled (T=0.6, seed=42): Qwen/Qwen3.5-4B (cached) | PASS | 35.0s (35.0s) |
 | Contingency R6 Sampled (T=0.6, seed=43): Qwen/Qwen3.5-4B (cached) | PASS | 35.0s (35.0s) |
 | Contingency R6 Sampled (T=0.6, seed=44): Qwen/Qwen3.5-4B (cached) | PASS | 36.0s (36.0s) |
+| Phase 7 / W8: Analysis, Tables & Figures | PASS | 1m 28.0s (88.0s) |
 
 #### 3. Gate-3 Live 12-Item Smoke Check
 | Model | Items | D13 <=250 | No Reminder Leak | SmolLM3 Frozen Date |
@@ -9653,16 +9654,16 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 - **`nvidia__NVIDIA-Nemotron-Nano-9B-v2`**: DeltaNetBlend(n=137: a=0.00:85.4%, a=0.25:86.1%, a=0.50:89.1%, a=0.75:86.9%, a=1.00:89.8%) | DeltaNetConvKV(n=137: a=0.00:89.1%, a=0.25:90.5%, a=0.50:89.8%, a=0.75:92.0%, a=1.00:95.6%) | PrefillMLP(layer_-1, tau=0.850, Macro=64.8%, OAA250=69.1%, U0.05=64.5%, Tok=233, OrigPrecF1=86.0%->84.9%, ParaPrecF1=78.9%->87.2%) | IFBenchOOD(N=300: B0=21.7%/B1b=18.3%/M2=22.7%, OAA250=22.7%, Tok=404, p_vs_B1b=0.0596) | StateAdapt(M2_ZeroTok=76.3%, M2_Adapt=63.6%@389t) | MATH500(N=200: B0=83.0%/B1b=68.5%/M2_Adapt=84.5%)
 
 #### 7. Phase 7 Statistical Audit & Gate-4 Summary
-- **Version Mismatch Alert**: analyzer=`v0.7.3` | versions seen across models=`['0.6.3', '0.6.8', '0.7.3']` | mismatched=`['HuggingFaceTB/SmolLM3-3B', 'Qwen/Qwen3-4B', 'Qwen/Qwen3.5-0.8B', 'Qwen/Qwen3.5-2B', 'Qwen/Qwen3.5-4B', 'Qwen/Qwen3.5-9B']`
+- **Version Mismatch Alert**: analyzer=`v0.8.2` | versions seen across models=`['0.6.8', '0.7.3', '0.8.2']` | mismatched=`['Qwen/Qwen3-4B', 'nvidia/NVIDIA-Nemotron-Nano-9B-v2']`
 | Model | Version | Clean-446 (max delta) | M2 Macro | B1b Macro | M2 OAA_250 | Delta OAA_250 [95% CI] | Tok Red | p_holm vs B1b | p(M2 vs B0) | p(M2 vs Pre) | Gate 4 | R2 (rec / int) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `HuggingFaceTB/SmolLM3-3B` | `v0.6.3+m14` | 448 (0.5 pp) | 68.5% | 69.4% | 72.0% | +68.4 [64.0, 72.7] pp | 62.0% | 1 | 0.1524 | 0.7539 | CHECK | 62.5% / 37.5% |
+| `HuggingFaceTB/SmolLM3-3B` | `v0.8.2+m15` | 448 (0.5 pp) | 68.5% | 69.4% | 72.0% | +68.4 [64.0, 72.7] pp | 62.0% | 1 | 0.1524 | 0.7539 | CHECK | 62.5% / 37.5% |
 | `Qwen/Qwen3-4B` | `v0.6.8+m11` | 448 (0.4 pp) | 82.3% | 69.6% | 82.0% | +78.9 [74.9, 82.7] pp | 73.0% | 1.035e-10 | 1 | 1 | PASS | 80.7% / 19.3% |
-| `Qwen/Qwen3.5-0.8B` | `v0.6.3+m9` | 448 (0.2 pp) | 53.6% | 2.7% | 56.2% | +56.2 [51.6, 60.9] pp | 78.2% | 7.792e-67 | 1 | 0.2295 | PASS | 76.1% / 23.9% |
-| `Qwen/Qwen3.5-2B` | `v0.6.3+m9` | 448 (0.1 pp) | 69.6% | 13.7% | 71.3% | +71.3 [67.1, 75.6] pp | 79.7% | 5.977e-64 | 0.3593 | 0.6072 | PASS | 90.2% / 9.8% |
-| `Qwen/Qwen3.5-4B` | `v0.6.3+m16` | 448 (0.4 pp) | 84.6% | 30.2% | 84.9% | +84.7 [81.3, 88.0] pp | 79.2% | 5.104e-62 | 1 | 0.424 | PASS | 96.1% / 3.9% |
-| `Qwen/Qwen3.5-9B` | `v0.6.3+m9` | 448 (0.4 pp) | 86.0% | 38.3% | 86.0% | +86.0 [82.7, 89.1] pp | 77.2% | 5.684e-50 | 0.6177 | 0.5488 | PASS | 95.1% / 4.9% |
-| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | `v0.7.3+m2` | 448 (0.2 pp) | 64.8% | 50.3% | 69.1% | +66.4 [62.0, 70.7] pp | 72.1% | 8.134e-05 | 0.07031 | 0.7744 | PASS | 85.4% / 14.6% |
+| `Qwen/Qwen3.5-0.8B` | `v0.8.2+m10` | 448 (0.2 pp) | 53.6% | 2.7% | 56.2% | +56.2 [51.6, 60.9] pp | 78.2% | 7.792e-67 | 1 | 0.2295 | PASS | 76.1% / 23.9% |
+| `Qwen/Qwen3.5-2B` | `v0.8.2+m10` | 448 (0.1 pp) | 69.6% | 13.7% | 71.3% | +71.3 [67.1, 75.6] pp | 79.7% | 5.977e-64 | 0.3593 | 0.6072 | PASS | 90.2% / 9.8% |
+| `Qwen/Qwen3.5-4B` | `v0.8.2+m17` | 448 (0.4 pp) | 84.6% | 30.2% | 84.9% | +84.7 [81.3, 88.0] pp | 79.2% | 5.104e-62 | 1 | 0.424 | PASS | 96.1% / 3.9% |
+| `Qwen/Qwen3.5-9B` | `v0.8.2+m10` | 448 (0.4 pp) | 86.0% | 38.3% | 86.0% | +86.0 [82.7, 89.1] pp | 77.2% | 5.684e-50 | 0.6177 | 0.5488 | PASS | 95.1% / 4.9% |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | `v0.7.3+m2` | 448 (0.2 pp) | 64.8% | 50.3% | 69.1% | +74.0 [69.8, 78.0] pp | 72.1% | 0.0006031 | 0.07031 | 1 | PASS | 85.4% / 14.6% |
 
 #### 8. Confirmatory Audit & Appendix B Summary
 - **`HuggingFaceTB/SmolLM3-3B` (Confirmatory 4-pair Holm)**: M2_vs_B1b: p_holm4=0.961 (midp=0.817), M2_vs_B0: p_holm4=0.61 (midp=0.476), M2_vs_B2a: p_holm4=0.961 (midp=0.817), M2_vs_M1c: p_holm4=0.961 (midp=0.817)
@@ -9689,10 +9690,10 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 - **`Qwen/Qwen3.5-9B` (Conformal & Oracle Audit)**: DevDeg=1.7%, CRC<=3.3%, Hoef<=24.7%, EvalDeg(vs B1b)=1.11% (5/450), EvalDeg(vs B0)=4.44% (20/450), OracleRet(Macro)=91.5% (1.30x tok)
 - **`Qwen/Qwen3.5-9B` (Probe Horizons)**: K=1:85.2%(382t), K=4:85.8%(385t), K=8:85.3%(379t), K=16:85.7%(382t), K=32:86.0%(380t)
 - **`Qwen/Qwen3.5-9B` (Gate-2 L2 Sensitivity)**: C=0.1:85.9%(esc=50%), C=0.25:86.0%(esc=43%), C=0.5:85.9%(esc=42%), C=1:86.0%(esc=33%)
-- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Confirmatory 4-pair Holm)**: M2_vs_B1b: p_holm4=4.07e-05 (midp=2.84e-05), M2_vs_B0: p_holm4=0.0703 (midp=0.0391), M2_vs_B2a: p_holm4=1.03e-27 (midp=5.53e-28), M2_vs_M1c: p_holm4=7.18e-05 (midp=3.89e-05)
-- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Conformal & Oracle Audit)**: DevDeg=5.0%, CRC<=6.6%, Hoef<=28.0%, EvalDeg(vs B1b)=7.11% (32/450), EvalDeg(vs B0)=1.56% (7/450), OracleRet(Macro)=84.3% (1.06x tok)
-- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Probe Horizons)**: K=1:64.8%(231t), K=4:64.8%(231t), K=8:64.8%(231t), K=16:64.8%(231t), K=32:64.8%(231t)
-- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Gate-2 L2 Sensitivity)**: C=0.1:64.8%(esc=17%), C=0.25:64.8%(esc=17%), C=0.5:64.8%(esc=17%), C=1:64.8%(esc=17%)
+- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Confirmatory 4-pair Holm)**: M2_vs_B1b: p_holm4=0.000241 (midp=0.000164), M2_vs_B0: p_holm4=0.0703 (midp=0.0391), M2_vs_B2a: p_holm4=2.34e-21 (midp=1.28e-21), M2_vs_M1c: p_holm4=0.000108 (midp=5.83e-05)
+- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Conformal & Oracle Audit)**: DevDeg=5.0%, CRC<=6.6%, Hoef<=28.0%, EvalDeg(vs B1b)=4.67% (21/450), EvalDeg(vs B0)=1.56% (7/450), OracleRet(Macro)=94.4% (1.06x tok)
+- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Probe Horizons)**: K=1:72.6%(231t), K=4:72.6%(231t), K=8:72.6%(231t), K=16:72.6%(232t), K=32:72.6%(231t)
+- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2` (Gate-2 L2 Sensitivity)**: C=0.1:72.6%(esc=17%), C=0.25:72.6%(esc=17%), C=0.5:72.6%(esc=17%), C=1:72.6%(esc=18%)
 - **Pooled E_hurt (diag_341_strict)**: A1=100.0% (1051/1051), B2a=87.7% (922/1051), p_midp(B2a vs A1)=1.47e-39
 - **Pooled E_hurt (diag_491)**: A1=100.0% (610/610), B2a=87.9% (536/610), p_midp(B2a vs A1)=5.29e-23
 - **R6 Multi-Seed (`HuggingFaceTB/SmolLM3-3B`, k=3 [42, 43, 44], T=0.6)**: M2 Macro=66.4+/-0.8%, Tok=354+/-11, Delta_B1b=-8.2 pp
