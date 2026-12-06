@@ -4,10 +4,10 @@
   "code_version": "0.8.9",
   "git_rev": "fbeb6e5-dirty",
   "run_id": "20261206T211909Z",
-  "sync_seq": 16,
-  "result_version": "v0.8.9+m16",
-  "sync_label": "checkpoint-Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s43:20261206T211909Z",
-  "updated_utc": "2026-12-06T21:32:49Z",
+  "sync_seq": 17,
+  "result_version": "v0.8.9+m17",
+  "sync_label": "spotlight-u1b-Qwen__Qwen3.5-4B__T0.6_tp0.95_pp1.5_s43",
+  "updated_utc": "2026-12-06T21:44:36Z",
   "calibration": {
     "code_version": "0.8.9",
     "git_rev": "fbeb6e5-dirty",
@@ -34,7 +34,7 @@
   },
   "artifact_sha256": {
     "calibration_summary.json": "d137cc2c073e46258952917ff3f41120bed3721f1d258ed3a7d7340ef33f5c6b",
-    "ext_m2_state_adaptive.json": "a5f81ba2db118fe4201a44a2a3df8197593c52019deb532008a1933ecc57e1af",
+    "ext_m2_state_adaptive.json": "fd1bd11dbc1d52dc0f2ef5bc58f18b5fe7fafcf314b28b2c6da7ea8589f36ba5",
     "matrix_summary.json": "6b0a370d43f888cd10feb4dbb54705e57127ebf85db3390218ab9e66e7417c51",
     "matrix_summary_strict341.json": "6b0a370d43f888cd10feb4dbb54705e57127ebf85db3390218ab9e66e7417c51",
     "tables_rows.tex": "569c21009e8cfc39b2c9ee34b94efa67ad250a3270f446fce1d325f4a8e82c52",
