@@ -1,10 +1,10 @@
 {
-  "results_seq": 61,
-  "results_version": "v0.8.2-res.61",
+  "results_seq": 62,
+  "results_version": "v0.8.2-res.62",
   "code_version": "0.8.2",
-  "git_rev": "fc00a65-dirty",
-  "sync_label": "script-all-in-one:20261206T003042Z",
-  "updated_utc": "2026-12-06T00:55:14Z",
+  "git_rev": "6c60f24-dirty",
+  "sync_label": "checkpoint-HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s42:20261206T005754Z_pr6",
+  "updated_utc": "2026-12-06T00:58:58Z",
   "consistent_code_versions": false,
   "version_warnings": [
     "Multiple code versions across model results: 0.6.8, 0.7.3, 0.8.2",
@@ -16,8 +16,8 @@
       "code_version": "0.8.2",
       "git_rev": "a0e6e66-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 15,
-      "result_version": "v0.8.2+m15",
+      "sync_seq": 17,
+      "result_version": "v0.8.2+m17",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -49,8 +49,8 @@
         "eval_450_m2v2_comparison.json": "7db0523f01b4fd950c8ef12cb9fa3d03c8bca186880eb2e3c453ca8498c8c78f",
         "ext_deltanet_blend_evict_kv.json": "1ed0eb3177b9bb93576b4e5364dc82246fe2c5c549aa874ecc1617feb036fb58",
         "ext_external_baselines.json": "83ea94a1f228f0a43c9d3c14cb91e69556e1b865a6abc53d1fb27efb1120041c",
-        "ext_ifbench_ood.json": "694088595a85ef704ad50e7a3f58351b6f895db3fa580a7f7a77a45d45e4f22c",
-        "ext_m2_state_adaptive.json": "5ea0c0984c1802a916b65fb20ac907c372253ccaffa948ca2a5097cd3b87c592",
+        "ext_ifbench_ood.json": "98f97487372ca7332cab4725796e1ad3b6297f4984e33a15135f1a1a54effa71",
+        "ext_m2_state_adaptive.json": "706506f942534c4219647082f84987c5152220a32d774d81125b2943dc8bbff8",
         "ext_math500_eval.json": "4b15b91a4f71cdf6731cc46f9b366fc883c90764fa25e25353b44c1c81cd63a7",
         "matrix_summary.json": "6265bae71df1b303a3ff0f5db7bca9ec39a61f77a465022354e3b83314e3b7dc",
         "matrix_summary_diag491.json": "6265bae71df1b303a3ff0f5db7bca9ec39a61f77a465022354e3b83314e3b7dc",
@@ -76,34 +76,34 @@
     },
     "HuggingFaceTB__SmolLM3-3B__T0.6_tp0.95_pp1.5_s42": {
       "model": "HuggingFaceTB/SmolLM3-3B",
-      "code_version": "0.7.3",
-      "git_rev": "c81ac3a-dirty",
-      "run_id": "20261125T090346Z_pr6",
-      "sync_seq": 5,
-      "result_version": "v0.7.3+m5",
+      "code_version": "0.8.2",
+      "git_rev": "6c60f24-dirty",
+      "run_id": "20261206T005754Z_pr6",
+      "sync_seq": 6,
+      "result_version": "v0.8.2+m6",
       "diag_pools": {
         "default": {
-          "code_version": "0.7.3",
-          "git_rev": "c81ac3a-dirty",
-          "run_id": "20261125T090346Z_pr6",
+          "code_version": "0.8.2",
+          "git_rev": "6c60f24-dirty",
+          "run_id": "20261206T005754Z_pr6",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         },
         "strict341": {
-          "code_version": "0.7.3",
-          "git_rev": "c81ac3a-dirty",
-          "run_id": "20261125T090346Z_pr6",
+          "code_version": "0.8.2",
+          "git_rev": "6c60f24-dirty",
+          "run_id": "20261206T005754Z_pr6",
           "seed": 42,
           "lam_utility": 0.05,
           "dtype": "torch.bfloat16"
         }
       },
       "artifact_sha256": {
-        "calibration_summary.json": "3397c1b0a34e8f59918e5d90d91e24539d3a1b45a9ae65502d397edc4691416c",
+        "calibration_summary.json": "247c668a99cb19393680e1cb51b4dd72a167c8af70ca38abfb2ed5586218da2c",
         "ext_m2_state_adaptive.json": "3c19af6b698e92960beb31435a0fc38cc5a175ee598e32a11ea8b1c999215d0c",
-        "matrix_summary.json": "4f7709a56f08e13468e85d7d698439af1727461d578f65f92eed70c27512c7c2",
-        "matrix_summary_strict341.json": "4f7709a56f08e13468e85d7d698439af1727461d578f65f92eed70c27512c7c2",
+        "matrix_summary.json": "073f1dd4b534b200e762105845e8866bbef8ce3c8ce5d1c995d9679dc2a564af",
+        "matrix_summary_strict341.json": "073f1dd4b534b200e762105845e8866bbef8ce3c8ce5d1c995d9679dc2a564af",
         "tables_rows.tex": "75372b88a38c4bcf5f84549f3c23e1a036fceb72da49c689a16627fa22cf2720",
         "tables_rows_strict341.tex": "75372b88a38c4bcf5f84549f3c23e1a036fceb72da49c689a16627fa22cf2720",
         "seed_60_cache.jsonl.gz": "ca3e9c041d635a45ddc1c551236d7ea75f6a9cc8e3cf7a0819795a878983f898",
@@ -264,8 +264,8 @@
       "code_version": "0.8.2",
       "git_rev": "585414b-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 10,
-      "result_version": "v0.8.2+m10",
+      "sync_seq": 11,
+      "result_version": "v0.8.2+m11",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -286,7 +286,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "803f2df74a46e73a7a70eeb79ade5d5789fc0ffd5ebfdde461238b1aaafccfa7",
-        "ext_m2_state_adaptive.json": "1dc32e6843f02ba4a4d3d08df4a9dba6c1c8b56865ced5064a21a4f8bd115733",
+        "ext_m2_state_adaptive.json": "831e628937c0bd1308997db318ddb61429f658dff2a10ea69e21dace646c4f71",
         "matrix_summary.json": "f67f2aa9205e15f744ccc86a1788e36a5ff4a37d3213862a6e2f73c571b2818a",
         "matrix_summary_strict341.json": "f67f2aa9205e15f744ccc86a1788e36a5ff4a37d3213862a6e2f73c571b2818a",
         "tables_rows.tex": "e868b6a918e2d701765a405db120e9d0091dd327b2386f464a8f9be29d4c2847",
@@ -305,8 +305,8 @@
       "code_version": "0.8.2",
       "git_rev": "80414e2-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 10,
-      "result_version": "v0.8.2+m10",
+      "sync_seq": 11,
+      "result_version": "v0.8.2+m11",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -327,7 +327,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "22d1598d8298607e054af2c5dfa792bb2ca9275cde1b85cfa960dfae8a00b182",
-        "ext_m2_state_adaptive.json": "cbe8a9009441f5285ae4ff62b7d1ceb5423bac4283bd5e05c020076df644bd52",
+        "ext_m2_state_adaptive.json": "bb4792f355f6c6fbd7f34fd97025e38c757df6e926b1cc87b18ae9eaef9ea109",
         "matrix_summary.json": "bee8542b4019f46125f186783eb8de9c65f9415594267e3fa3f79745b4c8768a",
         "matrix_summary_strict341.json": "bee8542b4019f46125f186783eb8de9c65f9415594267e3fa3f79745b4c8768a",
         "tables_rows.tex": "ebbab5e557c28b572f073f4be3b35fc725b4d63bfe2fe6792cf4d91f7351a698",
@@ -346,8 +346,8 @@
       "code_version": "0.8.2",
       "git_rev": "52e718d-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 17,
-      "result_version": "v0.8.2+m17",
+      "sync_seq": 18,
+      "result_version": "v0.8.2+m18",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -381,7 +381,7 @@
         "ext_deltanet_blend_conv_kv.json": "d30d016b5b92c866a41dbd512715b73600eaee9e37f46201cf66348c5ccfe749",
         "ext_external_baselines.json": "2ef7c21f57fb14f6067e0c3246a7e44a2efc1fa8e6714ac112581825a2d8e6fc",
         "ext_ifbench_ood.json": "f45536655acd29c05ad6c03659d52bf9e630312d82966b335bdf7c8f0e65c8b2",
-        "ext_m2_state_adaptive.json": "79b10b08fe8c17ee462cf9cf02e6e80a8a9e2819a4d1d18a839929a9121109e4",
+        "ext_m2_state_adaptive.json": "f620d7bed5762a0017e6090fdcf22737b86edd94546fe96f3dc03b8626fa45a5",
         "ext_math500_eval.json": "a7c6089a088d836a7b5c56b15f1d768140f3f8cbfd58ceabad58862f190b839d",
         "matrix_summary.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
         "matrix_summary_diag491.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
@@ -530,8 +530,8 @@
       "code_version": "0.8.2",
       "git_rev": "f682413-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 10,
-      "result_version": "v0.8.2+m10",
+      "sync_seq": 11,
+      "result_version": "v0.8.2+m11",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -552,7 +552,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "75950a94277d1261dcd3f838b61d1536f11a176f06f13f3395a10d5e7cfa4657",
-        "ext_m2_state_adaptive.json": "fe19bc14f8e3910a3346caa55f401b2e89ddb41e817770c18d4d443059fdebef",
+        "ext_m2_state_adaptive.json": "a912bdcfa8afe9c14de12fe2a7981fa4adb9d5dfb28092b4848a55a00d3fb786",
         "ext_math500_eval.json": "6e775dc38a16f20e9bdbe330328064786fbbd67a07abe3898cc3e84f3d70b34a",
         "matrix_summary.json": "5e1aaf7a68eccd87eec2c04d2cef8596d4bb6d97f1f3e180e679d188dcec9d6d",
         "matrix_summary_strict341.json": "5e1aaf7a68eccd87eec2c04d2cef8596d4bb6d97f1f3e180e679d188dcec9d6d",
