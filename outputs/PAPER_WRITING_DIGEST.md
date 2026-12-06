@@ -1,6 +1,6 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.8.2` (`1f1998b-dirty`)
+- **Analyzer Code Version**: `v0.8.2` (`1f0f99f-dirty`)
 - **Evaluated Backbones (7)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`, `nvidia/NVIDIA-Nemotron-Nano-9B-v2`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
@@ -12,7 +12,7 @@
 | `Qwen/Qwen3.5-2B` | 67.7% (333t) | 13.7% (1879t, 82.4%, 80.2%) | **69.6%** (382t, 7.6%, 0.22%) | 69.6% (75.0%) | -- | 87.2% | 79.7% | +55.9 [+50.6, +61.2] pp | 0.08 pp | PASS |
 | `Qwen/Qwen3.5-4B` | 84.1% (312t) | 30.2% (1735t, 58.4%, 63.8%) | **84.6%** (360t, 2.7%, 0.22%) | 85.4% (91.7%) | 86.1% | 94.2% | 79.2% | +54.3 [+49.2, +59.3] pp | 0.36 pp | PASS |
 | `Qwen/Qwen3.5-9B` | 87.5% (310t) | 38.3% (1668t, 51.3%, 53.1%) | **86.0%** (380t, 2.4%, 0.22%) | 86.3% (88.3%) | -- | 93.9% | 77.2% | +47.7 [+42.4, +52.9] pp | 0.40 pp | PASS |
-| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | 74.8% (191t) | 60.8% (828t, 21.1%, 16.7%) | **72.6%** (231t, 3.3%, 0.22%) | 65.1% (63.3%) | 65.7% | 76.9% | 72.1% | +11.8 [+7.6, +16.2] pp | 0.16 pp | PASS |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | 74.8% (191t) | 60.8% (828t, 21.1%, 16.7%) | **72.6%** (231t, 3.3%, 0.22%) | 72.9% (63.3%) | 73.7% | 80.3% | 72.1% | +11.8 [+7.6, +16.2] pp | 0.16 pp | PASS |
 | `Qwen/Qwen3-4B` | 82.3% (279t) | 69.6% (1271t, 51.1%, 16.2%) | **82.3%** (344t, 4.7%, 0.22%) | 82.8% (93.3%) | 84.4% | 91.4% | 73.0% | +12.7 [+8.4, +17.0] pp | 0.36 pp | PASS |
 | `HuggingFaceTB/SmolLM3-3B` | 67.2% (249t) | 69.4% (977t, 32.0%, 11.3%) | **68.5%** (371t, 9.6%, 0.22%) | 69.9% (83.3%) | 67.9% | 88.2% | 62.0% | -0.9 [-5.7, +3.7] pp | 0.48 pp | PARITY/CHECK |
 
@@ -57,7 +57,7 @@
 | `Qwen/Qwen3.5-2B` | 0.0% | 1.6% | 23.0% | 1.11% (5/450) | 1.56% (7/450) | CRC=True, Hoef=True | 79.8% | 1.24x |
 | `Qwen/Qwen3.5-4B` | 1.7% | 3.3% | 24.7% | 0.67% (3/450) | 1.11% (5/450) | CRC=True, Hoef=True | 89.7% | 1.20x |
 | `Qwen/Qwen3.5-9B` | 1.7% | 3.3% | 24.7% | 1.11% (5/450) | 4.44% (20/450) | CRC=True, Hoef=True | 91.5% | 1.30x |
-| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | 5.0% | 6.6% | 28.0% | 4.67% (21/450) | 1.56% (7/450) | CRC=True, Hoef=True | 94.4% | 1.06x |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | 3.3% | 4.9% | 26.4% | 4.67% (21/450) | 1.56% (7/450) | CRC=True, Hoef=True | 90.4% | 1.16x |
 | `Qwen/Qwen3-4B` | 0.0% | 1.6% | 23.0% | 3.33% (15/450) | 2.44% (11/450) | CRC=False, Hoef=True | 90.0% | 1.21x |
 | `HuggingFaceTB/SmolLM3-3B` | 11.7% | 13.1% | 34.7% | 10.44% (47/450) | 4.22% (19/450) | CRC=True, Hoef=True | 77.7% | 1.29x |
 
@@ -128,9 +128,9 @@
 ### `nvidia/NVIDIA-Nemotron-Nano-9B-v2`
 - **DeltaNet Recurrent State Blend (`conv=False, evict_kv=False`)** (`n=137`): `alpha=0.00`: **85.4%** (Inhib=84.4%, Struct=94.1%); `alpha=0.25`: **86.1%** (Inhib=82.2%, Struct=94.1%); `alpha=0.50`: **89.1%** (Inhib=88.9%, Struct=94.1%); `alpha=0.75`: **86.9%** (Inhib=91.1%, Struct=91.2%); `alpha=1.00`: **89.8%** (Inhib=95.6%, Struct=94.1%)
 - **DeltaNet Joint Recurrent + 1D Conv + `<think>` KV Eviction** (`n=137`): `alpha=0.00`: **89.1%** (Inhib=95.6%, Struct=97.1%); `alpha=0.25`: **90.5%** (Inhib=95.6%, Struct=98.5%); `alpha=0.50`: **89.8%** (Inhib=95.6%, Struct=98.5%); `alpha=0.75`: **92.0%** (Inhib=88.9%, Struct=98.5%); `alpha=1.00`: **95.6%** (Inhib=91.1%, Struct=98.5%)
-- **Prefill MLP Probe (`layer_-1`, `tau=0.850`)**: Eval Macro=64.8%, OAA_250=69.1%, U_0.05=64.5%, Tok=233 | Canonical Prec F1: Regex=86.0% vs MLP=84.9% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=87.2% (86.2%)**
-- **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=76.3% (OAA_250=76.0%, 245t) | **`M2_Adapt` Macro=63.6%** (389t, vs B1b `+13.2pp` `p=5.46e-05`, vs B0 `-3.4pp` `p=0.111`)
-- **Published External Baselines (`eval_450`)**: `S1_B250`=58.9% (486t, 16.58s, M2 Δ=`+5.9pp` `p=0.00664`) | `PromptRep_B0`=66.9% (204t, 7.05s, M2 Δ=`-2.1pp` `p=0.289`) | `PromptRep_B250`=57.2% (483t, 16.22s, M2 Δ=`+7.7pp` `p=0.000374`)
+- **Prefill MLP Probe (`layer_-1`, `tau=0.850`)**: Eval Macro=72.6%, OAA_250=76.9%, U_0.05=72.2%, Tok=233 | Canonical Prec F1: Regex=86.0% vs MLP=86.4% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=88.5% (88.5%)**
+- **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=83.7% (OAA_250=83.3%, 245t) | **`M2_Adapt` Macro=74.0%** (389t, vs B1b `+13.2pp` `p=1.65e-06`, vs B0 `-0.8pp` `p=1`)
+- **Published External Baselines (`eval_450`)**: `S1_B250`=58.9% (486t, 16.58s, M2 Δ=`+13.7pp` `p=4.17e-09`) | `PromptRep_B0`=66.9% (204t, 7.05s, M2 Δ=`+5.7pp` `p=0.00354`) | `PromptRep_B250`=57.2% (483t, 16.22s, M2 Δ=`+15.4pp` `p=8.48e-12`)
 - **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=83.0% (472t) | B1b=68.5% (1567t, exh=29.0%) | M2_250=82.0% (596t) | **M2_Adapt=84.5%** (L1-2=96.2%, L4-5=70.0%, 1298t)
 
 
