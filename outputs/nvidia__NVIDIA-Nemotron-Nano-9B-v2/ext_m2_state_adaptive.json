@@ -1,7 +1,7 @@
 {
   "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
-  "code_version": "0.8.8",
-  "git_rev": "9d26a51-dirty",
+  "code_version": "0.8.9",
+  "git_rev": "cd10a9c-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.2,
