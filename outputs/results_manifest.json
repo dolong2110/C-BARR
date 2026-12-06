@@ -1,10 +1,10 @@
 {
-  "results_seq": 65,
-  "results_version": "v0.8.2-res.65",
+  "results_seq": 66,
+  "results_version": "v0.8.2-res.66",
   "code_version": "0.8.2",
-  "git_rev": "386d5c9-dirty",
-  "sync_label": "script-part-r6:20261206T005754Z_pr6",
-  "updated_utc": "2026-12-06T01:03:05Z",
+  "git_rev": "9324c8d-dirty",
+  "sync_label": "spotlight-complete",
+  "updated_utc": "2026-12-06T01:06:36Z",
   "consistent_code_versions": false,
   "version_warnings": [
     "Multiple code versions across model results: 0.6.8, 0.7.3, 0.8.2",
@@ -16,8 +16,8 @@
       "code_version": "0.8.2",
       "git_rev": "a0e6e66-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 17,
-      "result_version": "v0.8.2+m17",
+      "sync_seq": 18,
+      "result_version": "v0.8.2+m18",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -51,7 +51,7 @@
         "ext_external_baselines.json": "83ea94a1f228f0a43c9d3c14cb91e69556e1b865a6abc53d1fb27efb1120041c",
         "ext_ifbench_ood.json": "98f97487372ca7332cab4725796e1ad3b6297f4984e33a15135f1a1a54effa71",
         "ext_m2_state_adaptive.json": "706506f942534c4219647082f84987c5152220a32d774d81125b2943dc8bbff8",
-        "ext_math500_eval.json": "4b15b91a4f71cdf6731cc46f9b366fc883c90764fa25e25353b44c1c81cd63a7",
+        "ext_math500_eval.json": "7718c1a06c3974d7604d17c8d0866e1f3f6b72ffb7be85dbf92bb63ec6b934d0",
         "matrix_summary.json": "6265bae71df1b303a3ff0f5db7bca9ec39a61f77a465022354e3b83314e3b7dc",
         "matrix_summary_diag491.json": "6265bae71df1b303a3ff0f5db7bca9ec39a61f77a465022354e3b83314e3b7dc",
         "matrix_summary_strict341.json": "e2402d10fcb3933debd5eedee210c83fdf15d2ec4757c65b7921fff2d730b99b",
@@ -79,8 +79,8 @@
       "code_version": "0.8.2",
       "git_rev": "6c60f24-dirty",
       "run_id": "20261206T005754Z_pr6",
-      "sync_seq": 6,
-      "result_version": "v0.8.2+m6",
+      "sync_seq": 7,
+      "result_version": "v0.8.2+m7",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -101,7 +101,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "247c668a99cb19393680e1cb51b4dd72a167c8af70ca38abfb2ed5586218da2c",
-        "ext_m2_state_adaptive.json": "3c19af6b698e92960beb31435a0fc38cc5a175ee598e32a11ea8b1c999215d0c",
+        "ext_m2_state_adaptive.json": "d061f7b05284acaf0528adb641e9834b46073deb50c398f4a74dd0b6b008af9c",
         "matrix_summary.json": "073f1dd4b534b200e762105845e8866bbef8ce3c8ce5d1c995d9679dc2a564af",
         "matrix_summary_strict341.json": "073f1dd4b534b200e762105845e8866bbef8ce3c8ce5d1c995d9679dc2a564af",
         "tables_rows.tex": "75372b88a38c4bcf5f84549f3c23e1a036fceb72da49c689a16627fa22cf2720",
@@ -120,8 +120,8 @@
       "code_version": "0.8.2",
       "git_rev": "b9968e4-dirty",
       "run_id": "20261206T005754Z_pr6",
-      "sync_seq": 6,
-      "result_version": "v0.8.2+m6",
+      "sync_seq": 7,
+      "result_version": "v0.8.2+m7",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -142,7 +142,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "4e2a2ce203f6e6557014cc7ade8c540d5c9045ee6ccc9515732fee3e21d04fec",
-        "ext_m2_state_adaptive.json": "57de8e80eefdb5a4679b281894aa38e65415e2bade7f461d6d7a71a2fc52c24f",
+        "ext_m2_state_adaptive.json": "c2742aecf87d893aa85af06d248bfd083d982c1e85f322ba1a93c7e626fb6522",
         "matrix_summary.json": "5680ee8e391f2233ddf2e9655bc89d07fe9ff7f8207160cb0a30cab29cfeeb8c",
         "matrix_summary_strict341.json": "5680ee8e391f2233ddf2e9655bc89d07fe9ff7f8207160cb0a30cab29cfeeb8c",
         "tables_rows.tex": "498978a66a9c22edda2ea35b3c4c3fd392bd3bcbd2efdd6130de6f48a9b4e437",
@@ -161,8 +161,8 @@
       "code_version": "0.8.2",
       "git_rev": "3b2428d-dirty",
       "run_id": "20261206T005754Z_pr6",
-      "sync_seq": 5,
-      "result_version": "v0.8.2+m5",
+      "sync_seq": 6,
+      "result_version": "v0.8.2+m6",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -183,7 +183,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "a4cbb19b79d6fb76f0aab5c6523aee63db25546a0b621bd5279f9d42c04d4dd7",
-        "ext_m2_state_adaptive.json": "87707ed5412281d76f2df363cf2557a576fed8b24a494c3086ce97301e814b24",
+        "ext_m2_state_adaptive.json": "5de0225c0674a4dd51a1f6897dc0306569e1e01d6112c6b774c4f30b15775db5",
         "matrix_summary.json": "cd6f51b64cf19a8d3be8d9382154344ab5fba726c048f9d3e17aff27b8404a27",
         "matrix_summary_strict341.json": "cd6f51b64cf19a8d3be8d9382154344ab5fba726c048f9d3e17aff27b8404a27",
         "tables_rows.tex": "e177685b775ca9a7e8ba0d61ba51aafe85720f48db1d63e698d286be4c8bbdfe",
@@ -346,8 +346,8 @@
       "code_version": "0.8.2",
       "git_rev": "52e718d-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 18,
-      "result_version": "v0.8.2+m18",
+      "sync_seq": 19,
+      "result_version": "v0.8.2+m19",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -382,7 +382,7 @@
         "ext_external_baselines.json": "2ef7c21f57fb14f6067e0c3246a7e44a2efc1fa8e6714ac112581825a2d8e6fc",
         "ext_ifbench_ood.json": "f45536655acd29c05ad6c03659d52bf9e630312d82966b335bdf7c8f0e65c8b2",
         "ext_m2_state_adaptive.json": "f620d7bed5762a0017e6090fdcf22737b86edd94546fe96f3dc03b8626fa45a5",
-        "ext_math500_eval.json": "a7c6089a088d836a7b5c56b15f1d768140f3f8cbfd58ceabad58862f190b839d",
+        "ext_math500_eval.json": "43fd53d5574b348972da144cdbf5d070d15cf2b17945e13f84a6ce3537d8a0ff",
         "matrix_summary.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
         "matrix_summary_diag491.json": "d87b136a9d020aeb443b1b66c4c60c3ba05b9ff42f8eebc1efd57fb1ddacfea8",
         "matrix_summary_strict341.json": "c3fd1ddfd51bcbec68ad62e6293e92f37d0271b0bc31b00a0ce51821119cb370",
@@ -410,8 +410,8 @@
       "code_version": "0.8.2",
       "git_rev": "ed0020d-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 7,
-      "result_version": "v0.8.2+m7",
+      "sync_seq": 8,
+      "result_version": "v0.8.2+m8",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -432,7 +432,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "63c8a2c6e44d1933e214168806a48f1c103f95502d496e850d0d152971c1ba91",
-        "ext_m2_state_adaptive.json": "ce2bac5b0d0041bff47a9a442bd803bf94247066e65d66b195a7ab3e0b2e935e",
+        "ext_m2_state_adaptive.json": "5c01bc2bb62d143d5779a728ff8eaa8a9b3e85a2c3c83286288c4de4cac48315",
         "matrix_summary.json": "657314cdcdd0b7c2976441287465e6d6f9ff329094cebc8ecfaea0991963190c",
         "matrix_summary_strict341.json": "657314cdcdd0b7c2976441287465e6d6f9ff329094cebc8ecfaea0991963190c",
         "tables_rows.tex": "d5b92386c321703f8598fe18d96e3aeae663ab21c30aff23b1e630a718fe8e07",
@@ -450,8 +450,8 @@
       "code_version": "0.8.2",
       "git_rev": "ff317a5-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 7,
-      "result_version": "v0.8.2+m7",
+      "sync_seq": 8,
+      "result_version": "v0.8.2+m8",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -472,7 +472,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "83cbd3c57c3cc98b97b6c6c3de54828f18d61d9f713e26f0b9fa07ba1369a827",
-        "ext_m2_state_adaptive.json": "2ab7e953f526b0afc025ad99d04b9014828850cc39cf707ed398a4ad811000c1",
+        "ext_m2_state_adaptive.json": "824e6e1caa75f0cb8522a777600b7dd2d03cb88586d66382e052bbe140ad7159",
         "matrix_summary.json": "e1fcc6119ad6749c39cbfbfdb084a136d8905fa790625685cecb27c6b79b441d",
         "matrix_summary_strict341.json": "e1fcc6119ad6749c39cbfbfdb084a136d8905fa790625685cecb27c6b79b441d",
         "tables_rows.tex": "569c21009e8cfc39b2c9ee34b94efa67ad250a3270f446fce1d325f4a8e82c52",
@@ -490,8 +490,8 @@
       "code_version": "0.8.2",
       "git_rev": "8b5b80f-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 7,
-      "result_version": "v0.8.2+m7",
+      "sync_seq": 8,
+      "result_version": "v0.8.2+m8",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -512,7 +512,7 @@
       },
       "artifact_sha256": {
         "calibration_summary.json": "2965f6fc335a935e1386487f946a785f7521952f97fb0350569c8c03067858b4",
-        "ext_m2_state_adaptive.json": "1d9ccd1591677973e22f34f6c6c466f1add31bd2787b4fa10926bc687cab9e5a",
+        "ext_m2_state_adaptive.json": "26e5e12238b1d5588386665fec17fd36cd0d0659e70e3a3ca728bfdaf137c82c",
         "matrix_summary.json": "2e3cfa9baeee44527f16d36c0e88b53f57198419dd7c84b32353ff6621315379",
         "matrix_summary_strict341.json": "2e3cfa9baeee44527f16d36c0e88b53f57198419dd7c84b32353ff6621315379",
         "tables_rows.tex": "4d12d9e299f4d25faf9f7b706a48984298a56e7a37956a3ad89752cbdc0220da",
@@ -530,8 +530,8 @@
       "code_version": "0.8.2",
       "git_rev": "f682413-dirty",
       "run_id": "20261206T003042Z",
-      "sync_seq": 11,
-      "result_version": "v0.8.2+m11",
+      "sync_seq": 12,
+      "result_version": "v0.8.2+m12",
       "diag_pools": {
         "default": {
           "code_version": "0.8.2",
@@ -553,7 +553,7 @@
       "artifact_sha256": {
         "calibration_summary.json": "75950a94277d1261dcd3f838b61d1536f11a176f06f13f3395a10d5e7cfa4657",
         "ext_m2_state_adaptive.json": "a912bdcfa8afe9c14de12fe2a7981fa4adb9d5dfb28092b4848a55a00d3fb786",
-        "ext_math500_eval.json": "6e775dc38a16f20e9bdbe330328064786fbbd67a07abe3898cc3e84f3d70b34a",
+        "ext_math500_eval.json": "7cedb10c7dbdca4dbb113fc910144709282973ad22f046814d3fdc3557658725",
         "matrix_summary.json": "5e1aaf7a68eccd87eec2c04d2cef8596d4bb6d97f1f3e180e679d188dcec9d6d",
         "matrix_summary_strict341.json": "5e1aaf7a68eccd87eec2c04d2cef8596d4bb6d97f1f3e180e679d188dcec9d6d",
         "tables_rows.tex": "97b88557302c9c2308c0dc8c5f117e370c9afa430d1432909b0ffb5461b05a59",
@@ -633,16 +633,16 @@
     }
   },
   "phase7_sha256": {
-    "stats_summary.json": "bb0a76ae84ca90f667defb4b48d4d79d113eb403176b61c5cbd537d925510d39",
+    "stats_summary.json": "98cafff0f7cd06b7c628f0ed4c00f083829f15c167f84d4004a4b01aacbe51e5",
     "paper_tables.tex": "456042d96311af94a03c259e84c89dd08d3b7a1504bddbc0fc8650e0276933bc",
-    "PAPER_WRITING_DIGEST.md": "ab797bd4fd7c4b4753a750e31ab938715fea61a12e9db1685dba86891304fb7d",
+    "PAPER_WRITING_DIGEST.md": "0b6896c549e9521c6babc4f1d18a61fa9d5ac5454396c90de3694b86e950f49d",
     "PAPER_QUALITATIVE_EXAMPLES.md": "6b99d685341fa5171b65598db0b47972e740c6754b77955ccc740309ae1a89da",
     "llm_paraphrased_ifeval_450.jsonl": "6b001e8af8866f40c7dd07b0dd8303f1508d2c3e0b943b5d0f6216bd4dfc510f",
-    "paper/figures/fig0_cbarr_overview.pdf": "0307968615522504d38fdc5753259cb1bea8312f37b8ab65630824b2a7e12e5d",
-    "paper/figures/fig1_pareto_frontier.pdf": "a0eb52e37c3e87a29b26f069b2c603a837c288010e409e8bfd8e0ceb0df8d5a5",
-    "paper/figures/fig2_bsr_sla_curve.pdf": "c91204a9f84666d9bbde5b8d1377a1b4653451bfcd15631905e074f319e4c928",
-    "paper/figures/fig3_ehurt_causal_recovery.pdf": "edb21c00d9d2b0a6672a130c430cd11dc540d53fc500724c4017e3a5c2eaecdd",
-    "paper/figures/fig4_horizons_and_w7.pdf": "60bd99cd90b0c3ef8d73bbd6636b642de5ef8e4fbc132413005e4e8b0c2695f0",
+    "paper/figures/fig0_cbarr_overview.pdf": "bf732b189d01bbf4c1a8c1729315a05099dc4848d663ab97079e2072612540e3",
+    "paper/figures/fig1_pareto_frontier.pdf": "a923aea8fea40758d247351d6480631857fcbfe5aa9e96a612ee031f15339748",
+    "paper/figures/fig2_bsr_sla_curve.pdf": "298fd858f95889808120ca39aa6742a8a5b767b85153106b3c1f41d8a446f7ac",
+    "paper/figures/fig3_ehurt_causal_recovery.pdf": "5826a7d22f2bbb48a06e43340b1646d9cee4691c4db373ba4e6bbb0bc4256d8b",
+    "paper/figures/fig4_horizons_and_w7.pdf": "66ba368001c2732c9b18d4a0a11bbe7852473e4c38b1bfbdbdb9a95476e19c82",
     "paper/tables/tab1_main_results.tex": "65b9fae3bbaede02b071e6dd54ed32a5d133ea5bc65d41ad25f82121920a9648",
     "paper/tables/tab2_scale_pathology.tex": "b218a91ea2f75a0ac57ed2bda75aba1f73ef493ff15b85d7a72424e0e9c1ba3f",
     "paper/tables/tab3_diagnostic_control.tex": "131f49514d98f5ed470d8b6913072ce4c29475c8a4c9520183135a6e1a86666e",
