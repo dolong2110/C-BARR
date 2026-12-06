@@ -681,6 +681,7 @@ class TestQwen4Support(unittest.TestCase):
         self.assertEqual(len(model_calls), 1)
         self.assertTrue(model_calls[0].get("trust_remote_code"))
         self.assertEqual(model_calls[0].get("dtype"), "auto")
+        self.assertIs(model_calls[0].get("use_kernels"), False)
 
         eng = CBARRDualModeEngine.__new__(CBARRDualModeEngine)
         eng.model_id = "Qwen/Qwen4-35B-A3B-FP8"

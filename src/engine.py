@@ -567,6 +567,14 @@ def load_hf_tokenizer_and_model(
                     if cls not in loader_classes:
                         loader_classes.append(cls)
 
+        allow_hf_kernels = os.environ.get("CBARR_USE_HF_KERNELS", "").lower() in ("1", "true", "yes")
+        try:
+            from transformers import PreTrainedModel as _PTM
+
+            has_use_kernels_api = hasattr(_PTM, "set_use_kernels")
+        except Exception:
+            has_use_kernels_api = False
+
         def _attempt(cls: Any, trust_rc: bool) -> Any:
             extra: dict[str, Any] = {"local_files_only": local_only}
             if trust_rc:
@@ -576,10 +584,19 @@ def load_hf_tokenizer_and_model(
                 extra["low_cpu_mem_usage"] = True
             if safe_max_mem is not None:
                 extra["max_memory"] = safe_max_mem
+            # Transformers 5.26+ enables remote HF Hub kernel downloads (e.g. kernels-community/activation)
+            # by default, which fails inside HF_HUB_OFFLINE=1 sharded workers after loading all weights.
+            # Local fla + causal_conv1d kernels remain natively active without HF Hub remote kernels.
+            if has_use_kernels_api and not allow_hf_kernels and (local_only or is_q4):
+                extra["use_kernels"] = False
             try:
                 return cls.from_pretrained(model_id, dtype=eff_dtype, **extra)
             except TypeError:
-                return cls.from_pretrained(model_id, torch_dtype=eff_dtype, **extra)
+                extra_fallback = {k: v for k, v in extra.items() if k != "use_kernels"}
+                try:
+                    return cls.from_pretrained(model_id, dtype=eff_dtype, **extra_fallback)
+                except TypeError:
+                    return cls.from_pretrained(model_id, torch_dtype=eff_dtype, **extra_fallback)
 
         rc_order = (True, False) if is_q4 else ((False, True) if allow_remote_fallback else (False,))
         last_exc: Exception | None = None
@@ -593,12 +610,17 @@ def load_hf_tokenizer_and_model(
                         torch.cuda.empty_cache()
                     raise
                 except Exception as exc:
-                    last_exc = exc
+                    err_msg = str(exc)
+                    err_cls = type(exc)
+                    # Drop traceback frames immediately so partially loaded multi-GPU weights are freed before retry
+                    exc.__traceback__ = None
+                    del exc
                     gc.collect()
                     if torch.cuda.is_available():
                         torch.cuda.empty_cache()
-                    if "out of memory" in str(exc).lower():
-                        raise
+                    if "out of memory" in err_msg.lower():
+                        raise err_cls(err_msg)
+                    last_exc = RuntimeError(f"{err_cls.__name__}: {err_msg}")
         if is_q4 and last_exc is not None and "qwen4" in str(last_exc).lower():
             raise RuntimeError(
                 f"Failed to load Qwen4 model {model_id!r} ({last_exc}). "
