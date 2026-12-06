@@ -334,13 +334,13 @@
     "device": "cuda",
     "dtype": "torch.bfloat16"
   },
-  "code_version": "0.6.3",
-  "git_rev": "8e1cb11-dirty",
-  "run_id": "20261121T164216Z",
+  "code_version": "0.8.2",
+  "git_rev": "a0e6e66-dirty",
+  "run_id": "20261206T003042Z",
   "training_params": {
-    "code_version": "0.6.3",
-    "git_rev": "8e1cb11-dirty",
-    "run_id": "20261121T164216Z",
+    "code_version": "0.8.2",
+    "git_rev": "a0e6e66-dirty",
+    "run_id": "20261206T003042Z",
     "model": "HuggingFaceTB/SmolLM3-3B",
     "diag_pool": "diag491",
     "device": "cuda",
@@ -368,6 +368,7 @@
     ],
     "include_b512": true,
     "stage2_bridge": "classic",
+    "reasoning_effort": null,
     "b0_max_new_tokens": 1024,
     "b1b_max_new_tokens": 2048
   }

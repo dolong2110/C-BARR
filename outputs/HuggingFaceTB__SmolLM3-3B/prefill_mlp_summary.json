@@ -30,7 +30,7 @@
     }
   },
   "gate1_semantic_probe": {
-    "tau_prec": 0.25,
+    "tau_prec": 0.3,
     "tau_plan": 0.5,
     "regex_orig": {
       "prec": {
@@ -48,9 +48,9 @@
     },
     "mlp_orig": {
       "prec": {
-        "precision": 76.53061224489795,
+        "precision": 77.31958762886599,
         "recall": 86.20689655172413,
-        "f1": 81.08108108108108,
+        "f1": 81.52173913043478,
         "n_pos": 87
       },
       "plan": {
@@ -78,9 +78,9 @@
     },
     "mlp_para": {
       "prec": {
-        "precision": 76.76767676767676,
+        "precision": 77.55102040816327,
         "recall": 87.35632183908046,
-        "f1": 81.72043010752688,
+        "f1": 82.16216216216216,
         "n_pos": 87
       },
       "plan": {
@@ -89,44 +89,6 @@
         "f1": 70.80745341614906,
         "n_pos": 92
       }
-    }
-  },
-  "llm_paraphrase_stress": {
-    "regex_llm_para": {
-      "prec": {
-        "precision": 71.875,
-        "recall": 52.87356321839081,
-        "f1": 60.9271523178808,
-        "n_pos": 87
-      },
-      "plan": {
-        "precision": 82.75862068965517,
-        "recall": 52.17391304347826,
-        "f1": 64.0,
-        "n_pos": 92
-      }
-    },
-    "mlp_llm_para": {
-      "prec": {
-        "precision": 77.0,
-        "recall": 88.50574712643679,
-        "f1": 82.3529411764706,
-        "n_pos": 87
-      },
-      "plan": {
-        "precision": 84.84848484848484,
-        "recall": 60.86956521739131,
-        "f1": 70.88607594936708,
-        "n_pos": 92
-      }
-    },
-    "meta": {
-      "paraphraser_model": "Qwen/Qwen3.5-9B",
-      "cache_path": "outputs/llm_paraphrased_ifeval_450.jsonl",
-      "n_total": 450,
-      "n_ifeval": 150,
-      "n_ifeval_verified_preserved": 96,
-      "verified_preservation_pct": 64.0
     }
   },
   "model": "HuggingFaceTB/SmolLM3-3B",
