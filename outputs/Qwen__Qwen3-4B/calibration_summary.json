@@ -329,18 +329,18 @@
       }
     }
   },
-  "wall_time_sec": 0.11,
+  "wall_time_sec": 0.63,
   "runtime": {
     "device": "cuda",
     "dtype": "torch.bfloat16"
   },
-  "code_version": "0.6.8",
-  "git_rev": "3e0aae8-dirty",
-  "run_id": "20261122T225308Z",
+  "code_version": "0.8.2",
+  "git_rev": "ec3907c-dirty",
+  "run_id": "20261206T010640Z",
   "training_params": {
-    "code_version": "0.6.8",
-    "git_rev": "3e0aae8-dirty",
-    "run_id": "20261122T225308Z",
+    "code_version": "0.8.2",
+    "git_rev": "ec3907c-dirty",
+    "run_id": "20261206T010640Z",
     "model": "Qwen/Qwen3-4B",
     "diag_pool": "diag491",
     "device": "cuda",
@@ -368,6 +368,7 @@
     ],
     "include_b512": true,
     "stage2_bridge": "classic",
+    "reasoning_effort": null,
     "b0_max_new_tokens": 1024,
     "b1b_max_new_tokens": 2048
   }
