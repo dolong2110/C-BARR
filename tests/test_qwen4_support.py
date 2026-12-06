@@ -247,13 +247,15 @@ class TestQwen4Support(unittest.TestCase):
                     dmap_vlm["model.language_model.layers.1.ple.ple_embedding.ngram_embedding"], "cpu"
                 )
 
-        # Verify transformers 5.26 int get_device_type() patch
+        # Verify transformers 5.26 int get_device_type() patch (both 0-arg and int-arg calls)
         from src.engine import _patch_transformers_int_device_type
         import transformers.utils.import_utils as _iu
 
         _patch_transformers_int_device_type()
         if hasattr(_iu, "get_device_type"):
-            self.assertIn(_iu.get_device_type(0), ("cuda", "cpu"))
+            self.assertIsInstance(_iu.get_device_type(), str)
+            self.assertIn(_iu.get_device_type(0), ("cuda", "rocm", "cpu"))
+            self.assertEqual(_iu.get_device_type("cpu"), "cpu")
 
     def test_live_tiny_qwen4_exp_engine_cache_surgery_and_prefill_pool(self) -> None:
         """Runs a real 4-layer Qwen4ExpForCausalLM (3 DeltaNet + 1 QSA + PLE + HC) on CPU end-to-end."""

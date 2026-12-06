@@ -342,10 +342,14 @@ def _patch_transformers_int_device_type() -> None:
         if orig is None or getattr(orig, "_cbarr_int_safe", False):
             return
 
-        def _safe_get_device_type(device: Any) -> str:
-            if isinstance(device, int):
-                return "cuda" if torch.cuda.is_available() else "cpu"
-            return orig(device)
+        def _safe_get_device_type(device: Any = None, *args: Any, **kwargs: Any) -> str:
+            if isinstance(device, int) and not isinstance(device, bool):
+                device = (
+                    torch.device(f"cuda:{device}")
+                    if torch.cuda.is_available()
+                    else torch.device("cpu")
+                )
+            return orig(device, *args, **kwargs)
 
         _safe_get_device_type._cbarr_int_safe = True  # type: ignore[attr-defined]
         _iu.get_device_type = _safe_get_device_type  # type: ignore[assignment]
