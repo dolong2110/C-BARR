@@ -1386,8 +1386,8 @@
             "M2_strict_pct": 7.06
           }
         },
-        "code_version": "0.8.8",
-        "git_rev": "a33a302-dirty"
+        "code_version": "0.8.9",
+        "git_rev": "524d2f7-dirty"
       }
     },
     "Qwen/Qwen3-4B": {
@@ -7988,7 +7988,7 @@
   },
   "version_audit": {
     "analyzer_code_version": "0.8.9",
-    "analyzer_git_rev": "6127550-dirty",
+    "analyzer_git_rev": "b75e05b-dirty",
     "consistent_across_models": false,
     "matches_analyzer_version": false,
     "versions_seen": [
@@ -8004,8 +8004,8 @@
         "code_version": "0.8.9",
         "git_rev": "6228cf9-dirty",
         "run_id": "20261206T211909Z",
-        "sync_seq": 36,
-        "result_version": "v0.8.9+m36",
+        "sync_seq": 38,
+        "result_version": "v0.8.9+m38",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3-4B": {
@@ -8020,32 +8020,32 @@
         "code_version": "0.8.9",
         "git_rev": "988d970-dirty",
         "run_id": "20261206T211909Z",
-        "sync_seq": 19,
-        "result_version": "v0.8.9+m19",
+        "sync_seq": 20,
+        "result_version": "v0.8.9+m20",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3.5-2B": {
         "code_version": "0.8.9",
         "git_rev": "6b96f24-dirty",
         "run_id": "20261206T211909Z",
-        "sync_seq": 19,
-        "result_version": "v0.8.9+m19",
+        "sync_seq": 20,
+        "result_version": "v0.8.9+m20",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3.5-4B": {
         "code_version": "0.8.9",
         "git_rev": "8e28776-dirty",
         "run_id": "20261206T211909Z",
-        "sync_seq": 38,
-        "result_version": "v0.8.9+m38",
+        "sync_seq": 39,
+        "result_version": "v0.8.9+m39",
         "matches_analyzer_version": true
       },
       "Qwen/Qwen3.5-9B": {
         "code_version": "0.8.9",
         "git_rev": "221e0be-dirty",
         "run_id": "20261206T211909Z",
-        "sync_seq": 22,
-        "result_version": "v0.8.9+m22",
+        "sync_seq": 23,
+        "result_version": "v0.8.9+m23",
         "matches_analyzer_version": true
       },
       "nvidia/NVIDIA-Nemotron-Nano-9B-v2": {
@@ -9133,8 +9133,8 @@
           "M2_strict_pct": 7.06
         }
       },
-      "code_version": "0.8.8",
-      "git_rev": "a33a302-dirty"
+      "code_version": "0.8.9",
+      "git_rev": "524d2f7-dirty"
     },
     "Qwen/Qwen3-4B": {
       "extension": "E5_ifbench_ood",
@@ -10691,8 +10691,8 @@
       },
       "ext_m2_state_adaptive": {
         "model": "HuggingFaceTB/SmolLM3-3B",
-        "code_version": "0.8.8",
-        "git_rev": "33995e1-dirty",
+        "code_version": "0.8.9",
+        "git_rev": "0103dff-dirty",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.058333333333333334,
@@ -11097,18 +11097,6 @@
             ],
             "tok_savings_vs_base_pct": -38.31150571666178
           }
-        },
-        "zerotok_e2e_latency_audit": {
-          "n_escalated_benchmarked": 88,
-          "escalated_m2_mean_s": 16.281225815100253,
-          "escalated_m2_p95_s": 31.5902761484643,
-          "escalated_zerotok_mean_s": 15.392248569797216,
-          "escalated_zerotok_p95_s": 32.10643444242887,
-          "escalated_speedup_m2_over_zt": 1.057754865461788,
-          "mean_surgery_overhead_ms": 0.6512728181074966,
-          "eval450_m2_mean_s": 9.498071873940793,
-          "eval450_zerotok_mean_s": 9.32422743485931,
-          "eval450_zerotok_p95_s": 25.674644279293698
         }
       },
       "ext_math500_eval": {
@@ -12796,8 +12784,8 @@
     "Qwen/Qwen3.5-0.8B": {
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-0.8B",
-        "code_version": "0.8.8",
-        "git_rev": "33995e1-dirty",
+        "code_version": "0.8.9",
+        "git_rev": "89e4155-dirty",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.9583333333333334,
@@ -13208,8 +13196,8 @@
     "Qwen/Qwen3.5-2B": {
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-2B",
-        "code_version": "0.8.8",
-        "git_rev": "33995e1-dirty",
+        "code_version": "0.8.9",
+        "git_rev": "9cffa9f-dirty",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.8583333333333333,
@@ -14121,8 +14109,8 @@
       },
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-4B",
-        "code_version": "0.8.8",
-        "git_rev": "33995e1-dirty",
+        "code_version": "0.8.9",
+        "git_rev": "49ba241-dirty",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.625,
@@ -14527,18 +14515,6 @@
             ],
             "tok_savings_vs_base_pct": -72.40262144549763
           }
-        },
-        "zerotok_e2e_latency_audit": {
-          "n_escalated_benchmarked": 88,
-          "escalated_m2_mean_s": 18.570686023297,
-          "escalated_m2_p95_s": 43.191231980331935,
-          "escalated_zerotok_mean_s": 19.22178489663003,
-          "escalated_zerotok_p95_s": 44.56196578317322,
-          "escalated_speedup_m2_over_zt": 0.9661270336321794,
-          "mean_surgery_overhead_ms": 2.7061691401864993,
-          "eval450_m2_mean_s": 12.749840903376628,
-          "eval450_zerotok_mean_s": 12.877166905272865,
-          "eval450_zerotok_p95_s": 36.75947985015808
         }
       },
       "ext_math500_eval": {
@@ -15095,8 +15071,8 @@
     "Qwen/Qwen3.5-9B": {
       "ext_m2_state_adaptive": {
         "model": "Qwen/Qwen3.5-9B",
-        "code_version": "0.8.8",
-        "git_rev": "33995e1-dirty",
+        "code_version": "0.8.9",
+        "git_rev": "ab8e423-dirty",
         "n_eval": 450,
         "adaptive_calibration": {
           "b1b_exhaust_cal": 0.575,
