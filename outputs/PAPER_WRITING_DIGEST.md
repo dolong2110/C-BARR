@@ -1,6 +1,6 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.8.7` (`9e93b99-dirty`)
+- **Analyzer Code Version**: `v0.8.7` (`1f63a07-dirty`)
 - **Evaluated Backbones (7)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`, `nvidia/NVIDIA-Nemotron-Nano-9B-v2`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
