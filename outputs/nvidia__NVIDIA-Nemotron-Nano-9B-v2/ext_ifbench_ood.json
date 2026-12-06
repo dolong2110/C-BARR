@@ -5,15 +5,15 @@
   "calibration_source": "outputs/nvidia__NVIDIA-Nemotron-Nano-9B-v2/calibration_summary.json",
   "calibrated_params": {
     "coef": [
-      -0.16607822147838233,
-      -0.4253765752456024,
-      0.4979517390321369,
-      1.463628166073027,
-      0.20927590772377683
+      -0.47175856387672394,
+      -0.41186550251619236,
+      0.5818248892958192,
+      1.4112519038318672,
+      -1.7940390776063606
     ],
-    "intercept": -1.6242488861641093,
+    "intercept": -1.2751587447513075,
     "tau_prob": 0.85,
-    "tau_h_high": 1.4476138353347778,
+    "tau_h_high": 1.8068472146987915,
     "m2_escalation_rate_dev": 0.16666666666666666
   },
   "n_prompts": 300,
@@ -388,6 +388,6 @@
       "M2_strict_pct": 11.76
     }
   },
-  "code_version": "0.7.3",
-  "git_rev": "a8d75c1-dirty"
+  "code_version": "0.8.2",
+  "git_rev": "96e9cc1-dirty"
 }
