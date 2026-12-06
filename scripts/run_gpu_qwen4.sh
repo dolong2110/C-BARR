@@ -113,10 +113,26 @@ if [ -n "$DEVICE_MAP" ]; then
 fi
 
 if [ "$IS_MOCK" = "0" ]; then
-  if ! "$PYTHON_BIN" -c "import transformers.models.qwen4_exp.modeling_qwen4_exp" >/dev/null 2>&1; then
-    echo "[ERROR] Installed transformers does not include qwen4_exp (needed for $MODEL_ID)." >&2
-    echo "        Upgrade with: $PYTHON_BIN -m pip install --upgrade \"transformers>=5.20.0\"" >&2
-    exit 1
+  _has_qwen4_arch() {
+    "$PYTHON_BIN" -c 'from transformers.models.auto.configuration_auto import CONFIG_MAPPING; assert "qwen4_moe" in CONFIG_MAPPING' >/dev/null 2>&1
+  }
+  if ! _has_qwen4_arch; then
+    if [ "$OFFLINE" = "1" ]; then
+      echo "[ERROR] Installed transformers does not recognize qwen4_moe (needed for $MODEL_ID; missing in --offline mode)." >&2
+      echo "        Upgrade with: $PYTHON_BIN -m pip install --upgrade \"transformers>=5.26.0\"" >&2
+      exit 1
+    fi
+    echo "[Qwen4] Upgrading transformers to >=5.26.0 (required for qwen4_moe architecture)..."
+    "$PYTHON_BIN" -m pip install -q --upgrade "transformers>=5.26.0" accelerate || true
+    if ! _has_qwen4_arch; then
+      echo "[Qwen4] PyPI wheel did not provide qwen4_moe; installing transformers from GitHub main..."
+      "$PYTHON_BIN" -m pip install -q --upgrade "git+https://github.com/huggingface/transformers.git"
+    fi
+    if ! _has_qwen4_arch; then
+      echo "[ERROR] Installed transformers still does not recognize qwen4_moe (needed for $MODEL_ID)." >&2
+      echo "        Upgrade with: $PYTHON_BIN -m pip install --upgrade \"transformers>=5.26.0\"" >&2
+      exit 1
+    fi
   fi
   if ! "$PYTHON_BIN" -c "import tiktoken, xgrammar" >/dev/null 2>&1; then
     if [ "$OFFLINE" = "1" ]; then

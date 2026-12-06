@@ -291,6 +291,8 @@ def _unwrap_kernel_fallback(fn: Any) -> Any:
 _DELTANET_MODEL_MODULES: tuple[str, ...] = (
     "transformers.models.qwen3_5.modeling_qwen3_5",
     "transformers.models.qwen3_5_moe.modeling_qwen3_5_moe",
+    "transformers.models.qwen4_moe.modeling_qwen4_moe",
+    "transformers.models.qwen4.modeling_qwen4",
     "transformers.models.qwen4_exp.modeling_qwen4_exp",
 )
 
@@ -498,8 +500,9 @@ def load_hf_tokenizer_and_model(
         if is_q4 and last_exc is not None and "qwen4" in str(last_exc).lower():
             raise RuntimeError(
                 f"Failed to load Qwen4 model {model_id!r} ({last_exc}). "
-                "Qwen4 (qwen4_exp) requires transformers>=5.20.0: "
-                "run `pip install --upgrade \"transformers>=5.20.0\"`."
+                "Qwen4 (qwen4_moe) requires transformers>=5.26.0: "
+                "run `pip install --upgrade \"transformers>=5.26.0\"` "
+                "(or `pip install git+https://github.com/huggingface/transformers.git`)."
             ) from last_exc
         assert last_exc is not None
         raise last_exc

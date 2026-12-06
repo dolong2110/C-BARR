@@ -354,12 +354,19 @@ def _resolve_decoder_layers(model: Any) -> Any | None:
 
 
 def _pool_prefill_last_token_state(h_tensor: torch.Tensor, text_cfg: Any) -> np.ndarray:
-    """Extracts last-token vector, collapsing Qwen4 multi-stream hyper-connections (hc_count * H -> H)."""
-    vec = h_tensor[0, -1, :].float()
-    hc_count = int(getattr(text_cfg, "hc_count", 1) or 1)
+    """Extracts last-token vector, collapsing Qwen4 multi-stream hyper-connections / GatedResidual streams -> H."""
     hidden_size = int(getattr(text_cfg, "hidden_size", 0) or 0)
-    if hc_count > 1 and hidden_size > 0 and vec.numel() == hc_count * hidden_size:
-        vec = vec.view(hc_count, hidden_size).mean(dim=0)
+    if h_tensor.ndim == 4:
+        # Handle either [B, n_streams, S, H] or [B, S, n_streams, H]
+        if hidden_size > 0 and h_tensor.shape[-1] == hidden_size and h_tensor.shape[1] <= 16:
+            vec = h_tensor[0, :, -1, :].float().mean(dim=0)
+        else:
+            vec = h_tensor[0, -1, :, :].float().mean(dim=0)
+        return vec.cpu().numpy()
+    vec = h_tensor[0, -1, :].float()
+    if hidden_size > 0 and vec.numel() > hidden_size and vec.numel() % hidden_size == 0:
+        n_streams = vec.numel() // hidden_size
+        vec = vec.view(n_streams, hidden_size).mean(dim=0)
     return vec.cpu().numpy()
 
 

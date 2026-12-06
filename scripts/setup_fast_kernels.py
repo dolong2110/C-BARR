@@ -94,18 +94,24 @@ ro1, _ = _raw_rec(
 assert torch.isfinite(ro1).all()
 for mod_name in (
     "transformers.models.qwen3_5.modeling_qwen3_5",
+    "transformers.models.qwen4_moe.modeling_qwen4_moe",
+    "transformers.models.qwen4.modeling_qwen4",
     "transformers.models.qwen4_exp.modeling_qwen4_exp",
 ):
     try:
         mod = importlib.import_module(mod_name)
     except Exception:
         continue
-    out, st = mod.torch_chunk_gated_delta_rule(
+    chunk_fn = getattr(mod, "torch_chunk_gated_delta_rule", None)
+    rec_fn = getattr(mod, "torch_recurrent_gated_delta_rule", None)
+    if chunk_fn is None or rec_fn is None:
+        continue
+    out, st = chunk_fn(
         q, k, v, g=g, beta=beta,
         initial_state=None, output_final_state=True, use_qk_l2norm_in_kernel=True,
     )
     assert torch.isfinite(out).all()
-    out1, _ = mod.torch_recurrent_gated_delta_rule(
+    out1, _ = rec_fn(
         q[:, :1], k[:, :1], v[:, :1], g=g[:, :1], beta=beta[:, :1],
         initial_state=st, output_final_state=True, use_qk_l2norm_in_kernel=True,
     )
@@ -134,17 +140,23 @@ ry = _raw_fn(x, w, None, activation="silu")
 assert torch.isfinite(ry).all()
 for mod_name in (
     "transformers.models.qwen3_5.modeling_qwen3_5",
+    "transformers.models.qwen4_moe.modeling_qwen4_moe",
+    "transformers.models.qwen4.modeling_qwen4",
     "transformers.models.qwen4_exp.modeling_qwen4_exp",
 ):
     try:
         mod = importlib.import_module(mod_name)
     except Exception:
         continue
-    y = mod.causal_conv1d_fn(x, w, None, activation="silu")
+    conv_fn = getattr(mod, "causal_conv1d_fn", None)
+    upd_fn = getattr(mod, "causal_conv1d_update", None)
+    if conv_fn is None or upd_fn is None:
+        continue
+    y = conv_fn(x, w, None, activation="silu")
     assert torch.isfinite(y).all()
     state = torch.zeros(1, 32, 4, device="cuda", dtype=dt)
     x1 = torch.randn(1, 32, 1, device="cuda", dtype=dt)
-    y1 = mod.causal_conv1d_update(x1, state, w, None, "silu")
+    y1 = upd_fn(x1, state, w, None, "silu")
     assert torch.isfinite(y1).all()
 torch.cuda.synchronize()
 print("OK")
