@@ -329,18 +329,18 @@
       }
     }
   },
-  "wall_time_sec": 0.2,
+  "wall_time_sec": 0.12,
   "runtime": {
     "device": "cuda",
     "dtype": "torch.bfloat16"
   },
-  "code_version": "0.8.7",
-  "git_rev": "b8809e7-dirty",
-  "run_id": "20261206T154211Z_pr6",
+  "code_version": "0.8.8",
+  "git_rev": "a7c4bde-dirty",
+  "run_id": "20261206T173048Z_pr6",
   "training_params": {
-    "code_version": "0.8.7",
-    "git_rev": "b8809e7-dirty",
-    "run_id": "20261206T154211Z_pr6",
+    "code_version": "0.8.8",
+    "git_rev": "a7c4bde-dirty",
+    "run_id": "20261206T173048Z_pr6",
     "model": "HuggingFaceTB/SmolLM3-3B",
     "diag_pool": "strict341",
     "device": "cuda",
