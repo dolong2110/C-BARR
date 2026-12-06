@@ -15638,8 +15638,8 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 <!-- CBARR_RUN_END:20261206T131057Z -->
 
 <!-- CBARR_RUN_START:20261206T144618Z -->
-### Run `20261206T144618Z` — **RUNNING (after Contingency R6 Sampled (T=0.6, seed=44): Qwen/Qwen3.5-4B (cached))** (Updated 2026-12-06 15:07:27 UTC)
-- **Code Version**: `v0.8.7` | **Git Commit**: `4efe16d` | **Results Release**: `v0.8.7-res.75` | **Last Loop**: `Contingency R6 Sampled (T=0.6, seed=44): Qwen/Qwen3.5-4B (cached)` | **Wall Time**: `21m 01.0s` (1261.0s)
+### Run `20261206T144618Z` — **RUNNING (after Phase 7 / W8: Analysis, Tables & Figures)** (Updated 2026-12-06 15:09:11 UTC)
+- **Code Version**: `v0.8.7` | **Git Commit**: `38bc63f` | **Results Release**: `v0.8.7-res.76` | **Last Loop**: `Phase 7 / W8: Analysis, Tables & Figures` | **Wall Time**: `22m 43.0s` (1363.0s)
 - **Hardware**: 8x NVIDIA L40 (44.4 GB, SM 8.9, CUDA 13.2, BF16=True) | PyTorch `2.15.0+cu132` | Transformers `5.26.0` | Kernels: `fla=True, causal_conv1d=True`
 - **Command**: `scripts/run_gpu_phases_4_to_6.sh --part all --setup-mode auto --shards auto --auto-9b --with-w7 --auto-b512 --auto-r6 --commit --push --gpu-boost --push --hf-home <HOME>/maplecg_nfs/.cbarr_hf_cache`
 - **Raw Log**: `outputs/logs/cbarr_20261206T144618Z.log`
@@ -15659,7 +15659,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
   "dtype": "auto",
   "gate2_probe_tokens": 32,
   "git_branch": "",
-  "git_rev": "4efe16d",
+  "git_rev": "38bc63f",
   "include_b512": true,
   "is_mock": false,
   "lam_utility": 0.05,
@@ -15723,6 +15723,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | Contingency R6 Sampled (T=0.6, seed=42): Qwen/Qwen3.5-4B (cached) | PASS | 37.0s (37.0s) |
 | Contingency R6 Sampled (T=0.6, seed=43): Qwen/Qwen3.5-4B (cached) | PASS | 37.0s (37.0s) |
 | Contingency R6 Sampled (T=0.6, seed=44): Qwen/Qwen3.5-4B (cached) | PASS | 36.0s (36.0s) |
+| Phase 7 / W8: Analysis, Tables & Figures | PASS | 1m 28.0s (88.0s) |
 
 #### 3. Gate-3 Live 12-Item Smoke Check
 | Model | Items | D13 <=250 | No Reminder Leak | SmolLM3 Frozen Date |
@@ -16075,14 +16076,15 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 - **`nvidia__NVIDIA-Nemotron-Nano-9B-v2`**: DeltaNetBlend(n=137: a=0.00:85.4%, a=0.25:86.1%, a=0.50:89.1%, a=0.75:86.9%, a=1.00:89.8%) | DeltaNetConvKV(n=137: a=0.00:89.1%, a=0.25:90.5%, a=0.50:89.8%, a=0.75:92.0%, a=1.00:95.6%) | PrefillMLP(layer_-1, tau=0.850, Macro=72.6%, OAA250=76.9%, U0.05=72.2%, Tok=233, OrigPrecF1=86.0%->86.4%, ParaPrecF1=78.9%->88.5%) | IFBenchOOD(N=300: B0=21.7%/B1b=18.3%/M2=22.7%, OAA250=22.7%, Tok=404, p_vs_B1b=0.0596) | StateAdapt(M2_ZeroTok=83.7%, M2_Adapt=74.0%@389t) | MATH500(N=200: B0=83.0%/B1b=68.5%/M2_Adapt=84.5%)
 
 #### 7. Phase 7 Statistical Audit & Gate-4 Summary
+- **Version Mismatch Alert**: analyzer=`v0.8.7` | versions seen across models=`['0.8.2', '0.8.7']` | mismatched=`['Qwen/Qwen3-4B', 'nvidia/NVIDIA-Nemotron-Nano-9B-v2']`
 | Model | Version | Clean-446 (max delta) | M2 Macro | B1b Macro | M2 OAA_250 | Delta OAA_250 [95% CI] | Tok Red | p_holm vs B1b | p(M2 vs B0) | p(M2 vs Pre) | Gate 4 | R2 (rec / int) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `HuggingFaceTB/SmolLM3-3B` | `v0.8.2+m21` | 448 (0.5 pp) | 68.5% | 69.4% | 72.0% | +68.4 [64.0, 72.7] pp | 62.0% | 1 | 0.1524 | 0.7539 | CHECK | 62.5% / 37.5% |
+| `HuggingFaceTB/SmolLM3-3B` | `v0.8.7+m22` | 448 (0.5 pp) | 68.5% | 69.4% | 72.0% | +68.4 [64.0, 72.7] pp | 62.0% | 1 | 0.1524 | 0.7539 | CHECK | 62.5% / 37.5% |
 | `Qwen/Qwen3-4B` | `v0.8.2+m17` | 448 (0.4 pp) | 82.3% | 69.6% | 82.0% | +78.9 [74.9, 82.7] pp | 73.0% | 1.035e-10 | 1 | 1 | PASS | 80.7% / 19.3% |
-| `Qwen/Qwen3.5-0.8B` | `v0.8.2+m12` | 448 (0.2 pp) | 53.6% | 2.7% | 56.2% | +56.2 [51.6, 60.9] pp | 78.2% | 7.792e-67 | 1 | 0.2295 | PASS | 76.1% / 23.9% |
-| `Qwen/Qwen3.5-2B` | `v0.8.2+m12` | 448 (0.1 pp) | 69.6% | 13.7% | 71.3% | +71.3 [67.1, 75.6] pp | 79.7% | 5.977e-64 | 0.3593 | 0.6072 | PASS | 90.2% / 9.8% |
-| `Qwen/Qwen3.5-4B` | `v0.8.2+m23` | 448 (0.4 pp) | 84.6% | 30.2% | 84.9% | +84.7 [81.3, 88.0] pp | 79.2% | 5.104e-62 | 1 | 0.424 | PASS | 96.1% / 3.9% |
-| `Qwen/Qwen3.5-9B` | `v0.8.2+m13` | 448 (0.4 pp) | 86.0% | 38.3% | 86.0% | +86.0 [82.7, 89.1] pp | 77.2% | 5.684e-50 | 0.6177 | 0.5488 | PASS | 95.1% / 4.9% |
+| `Qwen/Qwen3.5-0.8B` | `v0.8.7+m13` | 448 (0.2 pp) | 53.6% | 2.7% | 56.2% | +56.2 [51.6, 60.9] pp | 78.2% | 7.792e-67 | 1 | 0.2295 | PASS | 76.1% / 23.9% |
+| `Qwen/Qwen3.5-2B` | `v0.8.7+m13` | 448 (0.1 pp) | 69.6% | 13.7% | 71.3% | +71.3 [67.1, 75.6] pp | 79.7% | 5.977e-64 | 0.3593 | 0.6072 | PASS | 90.2% / 9.8% |
+| `Qwen/Qwen3.5-4B` | `v0.8.7+m24` | 448 (0.4 pp) | 84.6% | 30.2% | 84.9% | +84.7 [81.3, 88.0] pp | 79.2% | 5.104e-62 | 1 | 0.424 | PASS | 96.1% / 3.9% |
+| `Qwen/Qwen3.5-9B` | `v0.8.7+m14` | 448 (0.4 pp) | 86.0% | 38.3% | 86.0% | +86.0 [82.7, 89.1] pp | 77.2% | 5.684e-50 | 0.6177 | 0.5488 | PASS | 95.1% / 4.9% |
 | `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | `v0.8.2+m4` | 448 (0.2 pp) | 72.6% | 60.8% | 76.9% | +74.0 [69.8, 78.0] pp | 72.1% | 0.0006031 | 0.07031 | 1 | PASS | 85.4% / 14.6% |
 
 #### 8. Confirmatory Audit & Appendix B Summary
