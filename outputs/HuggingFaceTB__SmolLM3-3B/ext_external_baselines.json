@@ -1,7 +1,7 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
-  "code_version": "0.8.8",
-  "git_rev": "0c52c75-dirty",
+  "code_version": "0.8.9",
+  "git_rev": "e65af43-dirty",
   "n_eval": 450,
   "systems": {
     "B0": {
