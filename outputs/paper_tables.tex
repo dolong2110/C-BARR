@@ -53,7 +53,7 @@ Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$) & 92.0 &
 \texttt{Qwen3.5-2B} & 18 DeltaNet + 6 Attn & 1.1 & 52.7 & 82.4 & 80.2 & 7.6 & 67.7 & 13.7 & \textbf{69.6} & 79.7 \\
 \texttt{Qwen3.5-4B} & 24 DeltaNet + 8 Attn & 0.7 & 50.0 & 58.4 & 63.8 & 2.7 & 84.1 & 30.2 & \textbf{84.6} & 79.2 \\
 \texttt{Qwen3.5-9B} & 24 DeltaNet + 8 Attn & 0.9 & 43.8 & 51.3 & 53.1 & 2.4 & 87.5 & 38.3 & \textbf{86.0} & 77.2 \\
-\texttt{Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn & 6.9 & 18.4 & 21.1 & 16.7 & 3.3 & 67.0 & 50.3 & \textbf{64.8} & 72.1 \\
+\texttt{Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn & 6.9 & 18.4 & 21.1 & 16.7 & 3.3 & 74.8 & 60.8 & \textbf{72.6} & 72.1 \\
 \midrule
 \texttt{Qwen3-4B} & 36 Full GQA (Same-Family) & 3.6 & 18.0 & 51.1 & 16.2 & 4.7 & 82.3 & 69.6 & \textbf{82.3} & 73.0 \\
 \texttt{SmolLM3-3B} & 36 Full GQA (3:1 NoPE) & 13.6 & 9.6 & 32.0 & 11.3 & 9.6 & 67.2 & 69.4 & 68.5 & 62.0 \\
@@ -135,15 +135,13 @@ Dense KV Evict (\texttt{Qwen3-4B}) & KV evict (all 36L) & 93.0 & 92.9 & 100.0 & 
 Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L) & 86.2 & 94.9 & 86.0 & 80 \\
 \midrule
 Gate-1 Regex Screen (Model-Agnostic) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\to$ 78.9 & 86.7 $\to$ 76.1 & Lexical Rules & 450 \\
-Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.2 $\to$ 82.6 & 74.3 $\to$ 76.2 & Hidden $L/2$ & 450 \\
-Gate-1 Regex Screen (LLM-Para) & Orig.\ $\to$ LLM Rewrite & 86.0 $\to$ 60.9 & 86.7 $\to$ 64.0 & Lexical Rules & 450 \\
-Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ LLM Rewrite & 81.2 $\to$ 79.8 & 74.3 $\to$ 69.9 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.9 $\to$ 82.6 & 73.8 $\to$ 75.7 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Orig.\ $\to$ \texttt{IFEval++} & 84.9 $\to$ 87.2 & 79.0 $\to$ 79.8 & Hidden $L/2$ & 450 \\
+Gate-1 Regex Screen (LLM-Para) & Orig.\ $\to$ LLM Rewrite & 86.0 $\to$ 60.9 & 86.7 $\to$ 64.0 & Lexical Rules & 450 \\
 Prefill MLP Probe (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Orig.\ $\to$ LLM Rewrite & 84.9 $\to$ 85.6 & 79.0 $\to$ 73.1 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{Qwen3-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 82.3 $\to$ 84.1 & 77.3 $\to$ 78.0 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{Qwen3-4B}) & Orig.\ $\to$ LLM Rewrite & 82.3 $\to$ 81.1 & 77.3 $\to$ 70.5 & Hidden $L/2$ & 450 \\
-Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.1 $\to$ 81.7 & 69.2 $\to$ 70.8 & Hidden $L/2$ & 450 \\
-Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ LLM Rewrite & 81.1 $\to$ 82.4 & 69.2 $\to$ 70.9 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.5 $\to$ 82.2 & 69.2 $\to$ 70.8 & Hidden $L/2$ & 450 \\
 Stage-2 Bridge (\texttt{Qwen3.5-4B}) & Classic $\to$ \texttt{solve\_first} & 84.6 $\to$ 84.3 & $\text{OAA}_{250}$ 84.9 $\to$ 84.4 & $p=0.50$ (17 rep.) & 450 \\
 Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.5 $\to$ 67.0 & $\text{OAA}_{250}$ 72.0 $\to$ 69.6 & $p=0.0614$ (139 rep.) & 450 \\
 \midrule
@@ -227,10 +225,10 @@ C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.1$ & 85.9\% & 85.8\% & 78.1\% / 382 & 
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.25$ (default) & 86.0\% & 86.0\% & 78.4\% / 380 & $\tau^*=0.475$, $\|w\|_2=1.70$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.5$ & 85.9\% & 85.8\% & 78.2\% / 379 & $\tau^*=0.500$, $\|w\|_2=2.27$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=1.0$ & 86.0\% & 86.0\% & 78.7\% / 366 & $\tau^*=0.550$, $\|w\|_2=2.88$ \\
-C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.1$ & 64.8\% & 69.1\% & 64.5\% / 231 & $\tau^*=0.850$, $\|w\|_2=1.02$ \\
-C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.25$ (default) & 64.8\% & 69.1\% & 64.5\% / 231 & $\tau^*=0.850$, $\|w\|_2=1.63$ \\
-C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.5$ & 64.8\% & 69.1\% & 64.5\% / 231 & $\tau^*=0.850$, $\|w\|_2=2.21$ \\
-C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=1.0$ & 64.8\% & 69.1\% & 64.5\% / 231 & $\tau^*=0.850$, $\|w\|_2=2.94$ \\
+C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.1$ & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=1.48$ \\
+C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.25$ (default) & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=2.44$ \\
+C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.5$ & 72.6\% & 76.9\% & 72.2\% / 232 & $\tau^*=0.850$, $\|w\|_2=3.41$ \\
+C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=1.0$ & 72.6\% & 76.9\% & 72.2\% / 236 & $\tau^*=0.850$, $\|w\|_2=4.73$ \\
 C: Gate-2 L2 (\texttt{Qwen3-4B}) & $C=0.1$ & 82.6\% & 82.4\% & 75.6\% / 342 & $\tau^*=0.550$, $\|w\|_2=1.28$ \\
 C: Gate-2 L2 (\texttt{Qwen3-4B}) & $C=0.25$ (default) & 82.3\% & 82.0\% & 75.1\% / 344 & $\tau^*=0.575$, $\|w\|_2=2.13$ \\
 C: Gate-2 L2 (\texttt{Qwen3-4B}) & $C=0.5$ & 82.3\% & 82.0\% & 75.1\% / 343 & $\tau^*=0.600$, $\|w\|_2=2.91$ \\
