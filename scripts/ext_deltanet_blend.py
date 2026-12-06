@@ -278,10 +278,15 @@ def generate_with_blended_deltanet(
 
     with torch.no_grad():
         fwd_extra: dict[str, Any] = {"logits_to_keep": 1} if _supports_logits_to_keep(model) else {}
-        cache_p = DynamicCache(config=model.config)
+        cache_cfg = (
+            model.config.get_text_config()
+            if hasattr(model.config, "get_text_config")
+            else model.config
+        )
+        cache_p = DynamicCache(config=cache_cfg)
         _ = model(input_ids=inp_p, past_key_values=cache_p, use_cache=True, **fwd_extra)
 
-        cache_t = DynamicCache(config=model.config)
+        cache_t = DynamicCache(config=cache_cfg)
         _ = model(input_ids=inp_f_prefix, past_key_values=cache_t, use_cache=True, **fwd_extra)
 
         mem_stats = restore_memory_states(
@@ -487,7 +492,12 @@ def generate_end_to_end_zerotok(
 
     with torch.no_grad():
         fwd_extra: dict[str, Any] = {"logits_to_keep": 1} if _supports_logits_to_keep(model) else {}
-        cache = DynamicCache(config=model.config)
+        cache_cfg = (
+            model.config.get_text_config()
+            if hasattr(model.config, "get_text_config")
+            else model.config
+        )
+        cache = DynamicCache(config=cache_cfg)
         inp_base = torch.tensor([ids_base], dtype=torch.long, device=device)
         out = model(input_ids=inp_base, past_key_values=cache, use_cache=True, **fwd_extra)
         prompt_snap = _snapshot_cache_tensors(out.past_key_values)

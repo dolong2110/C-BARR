@@ -88,11 +88,13 @@ def model_vram_per_worker_gb(
     is_fp8 = _is_fp8_id(model_id)
     is_hybrid = ("qwen3.5" in low) or is_q4
     if is_q4 and params_b >= 20.0:
-        # Qwen4-35B-A3B has ~35B MoE decoder + ~20.5B Per-Layer N-gram Embeddings (PLE).
-        # With CBARR_OFFLOAD_PLE_CPU=1, the 20.5B PLE table stays in host RAM while MoE runs on GPU(s).
-        gpu_b = params_b if _ple_offload_enabled() else (params_b + 20.5)
-        per_b = (1.02 if boost else 1.08) if is_fp8 else (2.00 if boost else 2.05)
-        base = round(per_b * gpu_b + (2.5 if is_fp8 else 3.5), 1)
+        # Calibrated against live L40 telemetry (transformers 5.26 Qwen4MoeForConditionalGeneration):
+        # FP8 weights + BF16 20.5B PLE + MergeModulelist conversion staging peak at ~89 GiB VRAM (~96 GiB w/ KV).
+        # With CBARR_OFFLOAD_PLE_CPU=1, PLE (~41 GiB) stays in host RAM while MoE runs on GPU (~52 GiB FP8 / ~76 GiB BF16).
+        if _ple_offload_enabled():
+            base = (52.0 if boost else 56.0) if is_fp8 else (76.0 if boost else 80.0)
+        else:
+            base = (96.0 if boost else 102.0) if is_fp8 else (124.0 if boost else 130.0)
     elif boost:
         # Calibrated against live BF16 L40 telemetry (Qwen3.5-9B = 17.6 GiB, Qwen3.5-4B = 9.4 GiB peak).
         if params_b >= 11.0:
@@ -400,6 +402,21 @@ def compute_slots_from_free_mem(
                 usable_host = max(req_host, float(host_avail_gb) - float(host_reserve_gb))
                 max_total_host = max(1, int(usable_host // req_host))
                 comp_slots = comp_slots[:max_total_host]
+            # If leftover idle GPUs can expand every composite worker symmetrically (e.g. 2x3 + 2 idle -> 2x4 on 8xL40),
+            # partition contiguously across all usable GPUs for maximum per-GPU VRAM headroom and zero idle cards.
+            if comp_slots and len(usable_gpus) >= len(comp_slots) * 2:
+                n_w = len(comp_slots)
+                used_n = sum(len(s.split(",")) for s in comp_slots)
+                per_w = len(usable_gpus) // n_w
+                if per_w * n_w > used_n:
+                    ordered = sorted(
+                        usable_gpus[: per_w * n_w],
+                        key=lambda g: int(str(g["id"])) if str(g["id"]).isdigit() else 999,
+                    )
+                    comp_slots = [
+                        ",".join(str(g["id"]) for g in ordered[i * per_w : (i + 1) * per_w])
+                        for i in range(n_w)
+                    ]
             return comp_slots
         return []
 

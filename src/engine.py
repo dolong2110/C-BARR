@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 import functools
+import gc
 import hashlib
 import importlib
 import inspect
@@ -332,6 +333,33 @@ def resolve_model_input_device(model: Any, fallback: str | torch.device = "cpu")
     return torch.device(fb)
 
 
+def _patch_transformers_int_device_type() -> None:
+    """Works around transformers 5.25/5.26 hub_kernels.kernelize passing int GPU IDs to get_device_type()."""
+    try:
+        import transformers.utils.import_utils as _iu
+
+        orig = getattr(_iu, "get_device_type", None)
+        if orig is None or getattr(orig, "_cbarr_int_safe", False):
+            return
+
+        def _safe_get_device_type(device: Any) -> str:
+            if isinstance(device, int):
+                return "cuda" if torch.cuda.is_available() else "cpu"
+            return orig(device)
+
+        _safe_get_device_type._cbarr_int_safe = True  # type: ignore[attr-defined]
+        _iu.get_device_type = _safe_get_device_type  # type: ignore[assignment]
+        try:
+            import transformers.integrations.hub_kernels as _hk
+
+            if hasattr(_hk, "get_device_type"):
+                _hk.get_device_type = _safe_get_device_type  # type: ignore[assignment]
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
 def build_qwen4_ple_cpu_device_map(
     model_id: str,
     target_device: str = "cuda:0",
@@ -342,6 +370,7 @@ def build_qwen4_ple_cpu_device_map(
 
     ple_layer_ids: list[int] = [2]
     num_layers = 40
+    is_vlm = False
     try:
         cfg = AutoConfig.from_pretrained(
             model_id, local_files_only=local_files_only, trust_remote_code=True
@@ -351,6 +380,9 @@ def build_qwen4_ple_cpu_device_map(
         if raw_ple:
             ple_layer_ids = [int(x) for x in raw_ple]
         num_layers = int(getattr(text_cfg, "num_hidden_layers", num_layers))
+        mtype = getattr(cfg, "model_type", None)
+        if isinstance(mtype, str) and getattr(cfg, "vision_config", None) is not None:
+            is_vlm = True
     except Exception:
         pass
 
@@ -358,25 +390,32 @@ def build_qwen4_ple_cpu_device_map(
     if not str(target_device).lower().startswith("cuda") or n_cuda == 0:
         return {"": target_device}
 
+    prefix = "model.language_model" if is_vlm else "model"
     if n_cuda == 1:
         dev_idx = int(target_device.split(":", 1)[1]) if ":" in target_device else 0
-        dmap: dict[str, Any] = {"": dev_idx}
+        dev_str = f"cuda:{dev_idx}"
+        dmap: dict[str, Any] = {"": dev_str}
+        if is_vlm:
+            dmap["model.visual"] = "cpu"
         for pid in ple_layer_ids:
-            dmap[f"model.layers.{pid - 1}.ple.ple_embedding.ngram_embedding"] = "cpu"
+            dmap[f"{prefix}.layers.{pid - 1}.ple.ple_embedding.ngram_embedding"] = "cpu"
         return dmap
 
-    # Multi-GPU balanced layer split with PLE n-gram lookup pinned to host RAM
+    # Multi-GPU balanced layer split (string device IDs avoid transformers 5.26 int get_device_type bug)
+    last_dev = f"cuda:{n_cuda - 1}"
     dmap = {
-        "model.embed_tokens": 0,
-        "model.norm": n_cuda - 1,
-        "model.hyper_connection_mixer": n_cuda - 1,
-        "lm_head": n_cuda - 1,
+        "": last_dev,
+        f"{prefix}.embed_tokens": "cuda:0",
+        f"{prefix}.norm": last_dev,
+        "lm_head": last_dev,
     }
+    if is_vlm:
+        dmap["model.visual"] = "cpu"
     for layer_idx in range(num_layers):
         gpu_i = min(n_cuda - 1, (layer_idx * n_cuda) // max(1, num_layers))
-        dmap[f"model.layers.{layer_idx}"] = gpu_i
+        dmap[f"{prefix}.layers.{layer_idx}"] = f"cuda:{gpu_i}"
     for pid in ple_layer_ids:
-        dmap[f"model.layers.{pid - 1}.ple.ple_embedding.ngram_embedding"] = "cpu"
+        dmap[f"{prefix}.layers.{pid - 1}.ple.ple_embedding.ngram_embedding"] = "cpu"
     return dmap
 
 
@@ -429,6 +468,7 @@ def load_hf_tokenizer_and_model(
     )
     if not str(device).lower().startswith("cuda"):
         ensure_qwen35_device_safe_kernels()
+    _patch_transformers_int_device_type()
 
     offline_env = os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes") or (
         os.environ.get("TRANSFORMERS_OFFLINE", "").lower() in ("1", "true", "yes")
@@ -463,20 +503,65 @@ def load_hf_tokenizer_and_model(
             return build_qwen4_ple_cpu_device_map(
                 model_id, target_device=device, local_files_only=local_only
             )
+        if torch.cuda.is_available() and torch.cuda.device_count() >= 2:
+            # Spread weights evenly across all assigned GPUs instead of packing GPU 0/1 to 100%
+            return "balanced"
         return "auto"
 
+    def _build_safe_max_memory(chosen_dmap: str | dict[str, Any] | None) -> dict[int | str, str] | None:
+        """Reserves per-GPU VRAM headroom so transformers 5.26 MergeModulelist stacking and KV caches never OOM."""
+        if not isinstance(chosen_dmap, str) or chosen_dmap not in ("auto", "balanced", "balanced_low_0"):
+            return None
+        if not torch.cuda.is_available():
+            return None
+        n_vis = torch.cuda.device_count()
+        if n_vis < 1:
+            return None
+        mm: dict[int | str, str] = {}
+        try:
+            for gi in range(n_vis):
+                free_gib = float(torch.cuda.mem_get_info(gi)[0]) / (1024.0**3)
+                reserve_gib = 8.0 if free_gib >= 36.0 else (5.0 if free_gib >= 20.0 else 2.0)
+                cap_gib = max(1, int(free_gib - reserve_gib))
+                mm[gi] = f"{cap_gib}GiB"
+        except Exception:
+            return None
+        mm["cpu"] = "256GiB"
+        return mm
+
     def _load_model(local_only: bool) -> Any:
-        # AutoModelForCausalLM loads Qwen3_5ForCausalLM / Qwen4ExpForCausalLM / NemotronHForCausalLM
-        # natively in transformers>=5.20, dropping unused vision/MTP heads to save GPU VRAM.
+        # AutoModelForCausalLM loads Qwen3_5ForCausalLM / NemotronHForCausalLM natively (dropping vision heads).
+        # Multimodal Qwen4 checkpoints (Qwen/Qwen4-35B-A3B[-FP8]) map to Qwen4MoeForConditionalGeneration via
+        # AutoModelForImageTextToText / AutoModelForMultimodalLM when vision_config is present.
         chosen_dmap = _resolve_eff_dmap(local_only)
+        safe_max_mem = _build_safe_max_memory(chosen_dmap)
         loader_classes: list[Any] = [AutoModelForCausalLM]
         if is_q4:
             import transformers as _tf
 
+            vlm_classes: list[Any] = []
             for cls_name in ("AutoModelForImageTextToText", "AutoModelForMultimodalLM"):
                 cls = getattr(_tf, cls_name, None)
-                if cls is not None and cls not in loader_classes:
-                    loader_classes.append(cls)
+                if cls is not None and cls not in vlm_classes:
+                    vlm_classes.append(cls)
+            prefer_vlm = False
+            try:
+                from transformers import AutoConfig
+
+                q4_cfg = AutoConfig.from_pretrained(
+                    model_id, local_files_only=local_only, trust_remote_code=True
+                )
+                mtype = getattr(q4_cfg, "model_type", None)
+                if isinstance(mtype, str) and getattr(q4_cfg, "vision_config", None) is not None:
+                    prefer_vlm = True
+            except Exception:
+                pass
+            if prefer_vlm and vlm_classes:
+                loader_classes = vlm_classes + [c for c in loader_classes if c not in vlm_classes]
+            else:
+                for cls in vlm_classes:
+                    if cls not in loader_classes:
+                        loader_classes.append(cls)
 
         def _attempt(cls: Any, trust_rc: bool) -> Any:
             extra: dict[str, Any] = {"local_files_only": local_only}
@@ -484,6 +569,9 @@ def load_hf_tokenizer_and_model(
                 extra["trust_remote_code"] = True
             if chosen_dmap is not None:
                 extra["device_map"] = chosen_dmap
+                extra["low_cpu_mem_usage"] = True
+            if safe_max_mem is not None:
+                extra["max_memory"] = safe_max_mem
             try:
                 return cls.from_pretrained(model_id, dtype=eff_dtype, **extra)
             except TypeError:
@@ -495,8 +583,18 @@ def load_hf_tokenizer_and_model(
             for trust_rc in rc_order:
                 try:
                     return _attempt(cls, trust_rc)
+                except (torch.OutOfMemoryError, MemoryError):
+                    gc.collect()
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    raise
                 except Exception as exc:
                     last_exc = exc
+                    gc.collect()
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    if "out of memory" in str(exc).lower():
+                        raise
         if is_q4 and last_exc is not None and "qwen4" in str(last_exc).lower():
             raise RuntimeError(
                 f"Failed to load Qwen4 model {model_id!r} ({last_exc}). "
