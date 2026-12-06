@@ -1,7 +1,7 @@
 {
   "model": "Qwen/Qwen3.5-0.8B",
-  "code_version": "0.8.2",
-  "git_rev": "7565d48-dirty",
+  "code_version": "0.8.7",
+  "git_rev": "38c41d9-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.9583333333333334,
