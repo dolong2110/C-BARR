@@ -94,6 +94,10 @@ done
 export CBARR_COLOR="${CBARR_COLOR:-1}"
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 export TOKENIZERS_PARALLELISM=false
+if [ -z "$HF_HOME_ARG" ] && [ -z "${HF_HOME:-}" ] && [ -d "$HOME/maplecg_nfs" ] && [ -w "$HOME/maplecg_nfs" ]; then
+  HF_HOME_ARG="$HOME/maplecg_nfs/.cbarr_hf_cache"
+  mkdir -p "$HF_HOME_ARG"
+fi
 if [ -n "$HF_HOME_ARG" ]; then
   export HF_HOME="$HF_HOME_ARG"
 fi
@@ -113,6 +117,15 @@ if [ "$IS_MOCK" = "0" ]; then
     echo "[ERROR] Installed transformers does not include qwen4_exp (needed for $MODEL_ID)." >&2
     echo "        Upgrade with: $PYTHON_BIN -m pip install --upgrade \"transformers>=5.20.0\"" >&2
     exit 1
+  fi
+  if ! "$PYTHON_BIN" -c "import tiktoken, xgrammar" >/dev/null 2>&1; then
+    if [ "$OFFLINE" = "1" ]; then
+      echo "[ERROR] Qwen4 tokenizer requires tiktoken and xgrammar (missing in --offline mode)." >&2
+      echo "        Install with: $PYTHON_BIN -m pip install tiktoken xgrammar" >&2
+      exit 1
+    fi
+    echo "[Qwen4] Installing required Qwen4 tokenizer dependencies (tiktoken, xgrammar)..."
+    "$PYTHON_BIN" -m pip install -q tiktoken xgrammar
   fi
 fi
 

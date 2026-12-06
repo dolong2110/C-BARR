@@ -56,6 +56,8 @@ pkgs = [
     ("immutabledict", "immutabledict", None),
     ("langdetect", "langdetect", None),
     ("absl-py", "absl-py", None),
+    ("tiktoken", "tiktoken", None),
+    ("xgrammar", "xgrammar", None),
 ]
 tv = ver_tuple("torch")
 need = []

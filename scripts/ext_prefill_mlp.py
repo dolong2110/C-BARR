@@ -420,7 +420,12 @@ def _extract_hf_prefill_features(
             msgs.append({"role": "user", "content": p_txt})
             formatted = ""
             attempts = (
-                [{"enable_thinking": False, "reasoning_effort": "off"}, {"enable_thinking": False}, {}]
+                [
+                    {"enable_thinking": False, "reasoning_effort": "off"},
+                    {"reasoning_effort": "off"},
+                    {"enable_thinking": False},
+                    {},
+                ]
                 if is_q4
                 else [{"enable_thinking": False}, {}]
             )
@@ -430,9 +435,15 @@ def _extract_hf_prefill_features(
                         msgs, tokenize=False, add_generation_prompt=True, **kw
                     )
                     break
-                except TypeError:
+                except (TypeError, ValueError):
                     continue
-            inp = tok(formatted, return_tensors="pt").to(in_device)
+            if is_q4:
+                try:
+                    inp = tok(formatted, return_tensors="pt", add_special_tokens=False).to(in_device)
+                except TypeError:
+                    inp = tok(formatted, return_tensors="pt").to(in_device)
+            else:
+                inp = tok(formatted, return_tensors="pt").to(in_device)
             if use_hook:
                 captured: dict[str, torch.Tensor] = {}
 

@@ -580,6 +580,75 @@ class TestQwen4Support(unittest.TestCase):
             self.assertIn("Qwen/Qwen3.5-0.8B", stats["models"])
             self.assertIn("Qwen/Qwen4-35B-A3B-FP8", stats["models"])
 
+    def test_qwen4_trust_remote_code_first_and_reasoning_effort_fallback(self) -> None:
+        """v0.8.3: Qwen4 tries trust_remote_code=True first, falls back to reasoning_effort-only, and sets add_special_tokens=False."""
+        from src.engine import load_hf_tokenizer_and_model
+
+        tok_calls: list[dict[str, Any]] = []
+        model_calls: list[dict[str, Any]] = []
+
+        class _StrictQwen4Tok:
+            def __init__(self) -> None:
+                self.seen_add_special: list[bool | None] = []
+
+            def apply_chat_template(
+                self,
+                msgs: list[dict[str, str]],
+                tokenize: bool = False,
+                add_generation_prompt: bool = True,
+                **kw: Any,
+            ) -> str:
+                if "enable_thinking" in kw and "reasoning_effort" in kw:
+                    raise ValueError("Cannot specify both enable_thinking and reasoning_effort")
+                return f"effort={kw.get('reasoning_effort', 'default')}"
+
+            def __call__(self, text: str, return_tensors: str = "pt", add_special_tokens: bool | None = None) -> Any:
+                from transformers import BatchEncoding
+
+                self.seen_add_special.append(add_special_tokens)
+                ids = torch.tensor([[3, 4]], dtype=torch.long)
+                return BatchEncoding({"input_ids": ids, "attention_mask": torch.ones_like(ids)})
+
+        strict_tok = _StrictQwen4Tok()
+
+        class _DummyModel(torch.nn.Module):
+            def __init__(self) -> None:
+                super().__init__()
+                self.p = torch.nn.Parameter(torch.zeros(1))
+
+        def _fake_tok_from_pretrained(mid: str, **kw: Any) -> Any:
+            tok_calls.append(dict(kw))
+            return strict_tok
+
+        def _fake_model_from_pretrained(mid: str, **kw: Any) -> Any:
+            model_calls.append(dict(kw))
+            return _DummyModel()
+
+        with (
+            mock.patch("src.engine.AutoTokenizer.from_pretrained", side_effect=_fake_tok_from_pretrained),
+            mock.patch("src.engine.AutoModelForCausalLM.from_pretrained", side_effect=_fake_model_from_pretrained),
+            mock.patch("src.engine.ensure_qwen35_device_safe_kernels", return_value=True),
+        ):
+            tok, _mdl, in_dev = load_hf_tokenizer_and_model(
+                "Qwen/Qwen4-35B-A3B-FP8", device="cpu", dtype=torch.float32
+            )
+
+        self.assertEqual(len(tok_calls), 1)
+        self.assertTrue(tok_calls[0].get("trust_remote_code"))
+        self.assertEqual(len(model_calls), 1)
+        self.assertTrue(model_calls[0].get("trust_remote_code"))
+        self.assertEqual(model_calls[0].get("dtype"), "auto")
+
+        eng = CBARRDualModeEngine.__new__(CBARRDualModeEngine)
+        eng.model_id = "Qwen/Qwen4-35B-A3B-FP8"
+        eng.is_qwen4 = True
+        eng.reasoning_effort = None
+        eng.tok = tok
+        rendered_off = eng._apply_chat_template_compat([{"role": "user", "content": "hi"}], enable_thinking=False)
+        self.assertEqual(rendered_off, "effort=off")
+        _ = eng._tokenize_formatted_prompt(rendered_off, in_dev)
+        self.assertEqual(strict_tok.seen_add_special, [False])
+
 
 if __name__ == "__main__":
     unittest.main()

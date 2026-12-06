@@ -214,6 +214,7 @@ def _format_dual_mode_prefixes(
         attempts: list[dict[str, Any]] = []
         if is_q4 and not en:
             attempts.append({"enable_thinking": False, "reasoning_effort": "off"})
+            attempts.append({"reasoning_effort": "off"})
         attempts.append({"enable_thinking": en})
         attempts.append({})
         txt = ""
@@ -223,7 +224,7 @@ def _format_dual_mode_prefixes(
                     msgs, tokenize=False, add_generation_prompt=True, **kw
                 )
                 break
-            except TypeError:
+            except (TypeError, ValueError):
                 continue
         if is_smol and freeze_smollm3_date:
             txt = re.sub(r"Today Date: [^\n]+", f"Today Date: {freeze_smollm3_date}", txt)

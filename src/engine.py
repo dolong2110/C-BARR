@@ -341,7 +341,9 @@ def build_qwen4_ple_cpu_device_map(
     ple_layer_ids: list[int] = [2]
     num_layers = 40
     try:
-        cfg = AutoConfig.from_pretrained(model_id, local_files_only=local_files_only)
+        cfg = AutoConfig.from_pretrained(
+            model_id, local_files_only=local_files_only, trust_remote_code=True
+        )
         text_cfg = cfg.get_text_config() if hasattr(cfg, "get_text_config") else getattr(cfg, "text_config", cfg)
         raw_ple = getattr(text_cfg, "ple_layer_ids", None)
         if raw_ple:
@@ -436,14 +438,19 @@ def load_hf_tokenizer_and_model(
     eff_dtype: torch.dtype | str = "auto" if is_fp8_model(model_id) else dtype
 
     def _load_tok(local_only: bool) -> Any:
-        try:
-            return AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
-        except Exception:
-            if allow_remote_fallback:
-                return AutoTokenizer.from_pretrained(
-                    model_id, local_files_only=local_only, trust_remote_code=True
-                )
-            raise
+        # Qwen4 ships custom Python tokenization_qwen4.py / encoding_qwen4.py requiring trust_remote_code=True.
+        rc_order = (True, False) if is_q4 else ((False, True) if allow_remote_fallback else (False,))
+        last_exc: Exception | None = None
+        for trust_rc in rc_order:
+            try:
+                kw: dict[str, Any] = {"local_files_only": local_only}
+                if trust_rc:
+                    kw["trust_remote_code"] = True
+                return AutoTokenizer.from_pretrained(model_id, **kw)
+            except Exception as exc:
+                last_exc = exc
+        assert last_exc is not None
+        raise last_exc
 
     def _resolve_eff_dmap(local_only: bool) -> str | dict[str, Any] | None:
         if eff_device_map is not None:
@@ -480,9 +487,10 @@ def load_hf_tokenizer_and_model(
             except TypeError:
                 return cls.from_pretrained(model_id, torch_dtype=eff_dtype, **extra)
 
+        rc_order = (True, False) if is_q4 else ((False, True) if allow_remote_fallback else (False,))
         last_exc: Exception | None = None
         for cls in loader_classes:
-            for trust_rc in ((False, True) if allow_remote_fallback else (False,)):
+            for trust_rc in rc_order:
                 try:
                     return _attempt(cls, trust_rc)
                 except Exception as exc:
@@ -668,10 +676,11 @@ class CBARRDualModeEngine:
         attempts: list[dict[str, Any]] = []
         if eff_val is not None:
             attempts.append({"enable_thinking": enable_thinking, "reasoning_effort": eff_val})
+            attempts.append({"reasoning_effort": eff_val})
         attempts.append({"enable_thinking": enable_thinking})
         attempts.append({})
 
-        last_exc: TypeError | None = None
+        last_exc: Exception | None = None
         for kw in attempts:
             try:
                 return self.tok.apply_chat_template(
@@ -680,7 +689,7 @@ class CBARRDualModeEngine:
                     add_generation_prompt=True,
                     **kw,
                 )
-            except TypeError as exc:
+            except (TypeError, ValueError) as exc:
                 last_exc = exc
         assert last_exc is not None
         raise last_exc
@@ -888,12 +897,20 @@ class CBARRDualModeEngine:
             }
         return payload
 
+    def _tokenize_formatted_prompt(self, prompt_str: str, in_dev: torch.device) -> Any:
+        if getattr(self, "is_qwen4", False):
+            try:
+                return self.tok(prompt_str, return_tensors="pt", add_special_tokens=False).to(in_dev)
+            except TypeError:
+                pass
+        return self.tok(prompt_str, return_tensors="pt").to(in_dev)
+
     @torch.inference_mode()
     def _decode_raw(
         self, prompt_str: str, max_new_tokens: int, log_entropies: bool = False
     ) -> dict[str, Any]:
         in_dev = resolve_model_input_device(getattr(self, "model", None), fallback=self.device)
-        inp = self.tok(prompt_str, return_tensors="pt").to(in_dev)
+        inp = self._tokenize_formatted_prompt(prompt_str, in_dev)
         prompt_len = int(inp["input_ids"].shape[1])
         mask = inp.get("attention_mask")
         if mask is None:
@@ -915,7 +932,7 @@ class CBARRDualModeEngine:
         if type(self)._decode_raw is not CBARRDualModeEngine._decode_raw:
             return self._decode_raw(prompt_str, max_new_tokens=max_new_tokens, log_entropies=log_entropies)
         in_dev = resolve_model_input_device(getattr(self, "model", None), fallback=self.device)
-        inp = self.tok(prompt_str, return_tensors="pt").to(in_dev)
+        inp = self._tokenize_formatted_prompt(prompt_str, in_dev)
         prompt_len = int(inp["input_ids"].shape[1])
         mask = inp.get("attention_mask")
         if mask is None:

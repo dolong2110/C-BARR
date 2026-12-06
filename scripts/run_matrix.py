@@ -763,17 +763,22 @@ class _TokenizerOnlyEngine:
 
         self.model_id = model_id
         self.device = "cpu"
-        allow_rc = ("nemotron" in model_id.lower()) or is_qwen4_model(model_id)
+        is_q4 = is_qwen4_model(model_id)
+        allow_rc = ("nemotron" in model_id.lower()) or is_q4
 
         def _load(local_only: bool) -> Any:
-            try:
-                return AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
-            except Exception:
-                if allow_rc:
-                    return AutoTokenizer.from_pretrained(
-                        model_id, local_files_only=local_only, trust_remote_code=True
-                    )
-                raise
+            rc_order = (True, False) if is_q4 else ((False, True) if allow_rc else (False,))
+            last_exc: Exception | None = None
+            for trust_rc in rc_order:
+                try:
+                    kw: dict[str, Any] = {"local_files_only": local_only}
+                    if trust_rc:
+                        kw["trust_remote_code"] = True
+                    return AutoTokenizer.from_pretrained(model_id, **kw)
+                except Exception as exc:
+                    last_exc = exc
+            assert last_exc is not None
+            raise last_exc
 
         try:
             self.tok = _load(local_files_only)
