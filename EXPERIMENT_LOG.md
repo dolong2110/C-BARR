@@ -25283,8 +25283,8 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 <!-- CBARR_RUN_END:20261206T181142Z -->
 
 <!-- CBARR_RUN_START:20261206T211909Z -->
-### Run `20261206T211909Z` — **RUNNING (after Phase 6 / W6: Qwen3.5-2B (strict341) (cached))** (Updated 2026-12-06 21:29:53 UTC)
-- **Code Version**: `v0.8.9` | **Git Commit**: `6b96f24` | **Results Release**: `v0.8.9-res.103` | **Last Loop**: `Phase 6 / W6: Qwen3.5-2B (strict341) (cached)` | **Wall Time**: `10m 35.0s` (635.0s)
+### Run `20261206T211909Z` — **RUNNING (after Phase 6 / W6: Qwen3.5-9B (strict341) (cached))** (Updated 2026-12-06 21:30:46 UTC)
+- **Code Version**: `v0.8.9` | **Git Commit**: `221e0be` | **Results Release**: `v0.8.9-res.104` | **Last Loop**: `Phase 6 / W6: Qwen3.5-9B (strict341) (cached)` | **Wall Time**: `11m 30.0s` (690.0s)
 - **Hardware**: 8x NVIDIA L40 (44.4 GB, SM 8.9, CUDA 13.2, BF16=True) | PyTorch `2.15.0+cu132` | Transformers `5.26.0` | Kernels: `fla=True, causal_conv1d=True`
 - **Command**: `scripts/run_gpu_phases_4_to_6.sh --part all --setup-mode auto --shards auto --auto-9b --with-w7 --auto-b512 --auto-r6 --commit --push --gpu-boost --push --hf-home <HOME>/maplecg_nfs/.cbarr_hf_cache`
 - **Raw Log**: `outputs/logs/cbarr_20261206T211909Z.log`
@@ -25304,7 +25304,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
   "dtype": "auto",
   "gate2_probe_tokens": 32,
   "git_branch": "",
-  "git_rev": "6b96f24",
+  "git_rev": "221e0be",
   "include_b512": true,
   "is_mock": false,
   "lam_utility": 0.05,
@@ -25363,6 +25363,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | W7: Stage-2 SolveFirst Replay (HuggingFaceTB/SmolLM3-3B) (cached) | PASS | 0.0s (0.0s) |
 | Phase 6 / W6: Qwen3.5-0.8B (strict341) (cached) | PASS | 36.0s (36.0s) |
 | Phase 6 / W6: Qwen3.5-2B (strict341) (cached) | PASS | 34.0s (34.0s) |
+| Phase 6 / W6: Qwen3.5-9B (strict341) (cached) | PASS | 36.0s (36.0s) |
 
 #### 3. Gate-3 Live 12-Item Smoke Check
 | Model | Items | D13 <=250 | No Reminder Leak | SmolLM3 Frozen Date |
@@ -25384,7 +25385,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | `Qwen/Qwen3.5-4B` | `v0.8.8` (`9f8cfd8-dirty`) | 0.625 | 2.450 | 31.7% (OK) | 16.7% | 0.44 | [-0.55, -0.07, -0.02, 0.76, -2.21] | 60/12/75/20/0.817 | 78/18/33/24/0.670 | 31/0.722 (n=40) | 50.0%->84.0% (1552->352t) | 0.2s |
 | `Qwen/Qwen3.5-4B` | `v0.8.8` (`47a9a3b-dirty`) | 0.450 | 1.814 | 58.3% (OK) | 16.7% | 1.13 | [-0.65, -0.01, -0.08, -0.43, -0.33] | 62/9/50/15/0.710 | 45/16/86/27/0.625 | 15/0.618 (n=40) | 45.0%->89.0% (1701->413t) | 0.1s |
 | `Qwen/Qwen3.5-4B` | `v0.8.8` (`798ffd3-dirty`) | 0.450 | 2.857 | 60.0% (OK) | 16.7% | 0.59 | [-0.53, -0.19, 0.08, 0.11, -0.70] | 63/16/80/27/0.680 | 42/12/100/22/0.564 | 27/0.660 (n=40) | 42.0%->84.0% (1619->399t) | 0.2s |
-| `Qwen/Qwen3.5-9B` | `v0.8.8` (`8b05d2f-dirty`) | 0.475 | 2.662 | 43.3% (OK) | 16.7% | -0.31 | [0.30, 0.32, -0.02, 0.00, -1.64] | 57/7/100/13/0.750 | 53/10/75/18/0.656 | 21/0.640 (n=40) | 40.0%->83.0% (1662->351t) | 0.1s |
+| `Qwen/Qwen3.5-9B` | `v0.8.9` (`221e0be-dirty`) | 0.475 | 2.662 | 43.3% (OK) | 16.7% | -0.31 | [0.30, 0.32, -0.02, 0.00, -1.64] | 57/7/100/13/0.750 | 53/10/75/18/0.656 | 21/0.640 (n=40) | 40.0%->83.0% (1662->351t) | 0.1s |
 | `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | `v0.8.8` (`c05ab88-dirty`) | 0.850 | 1.807 | 16.7% (WARN) | 16.7% | -1.28 | [-0.47, -0.41, 0.58, 1.41, -1.79] | 75/17/100/29/0.848 | 97/0/0/0/0.293 | 0/0.051 (n=40) | 70.0%->84.0% (895->274t) | 0.1s |
 
 #### 5. Evaluation Matrix & Section 6 Diagnostics (Per Model x Pool)
@@ -25649,7 +25650,7 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 | M2_Prec (Aux.) | 85.6% | 90.7% | 88.0% | 78.0% | 90.0% | 90.0% | 76.7% | 84.9% | 79.5% | 75.8% | 456 | 1.52 | 7.56e-45 (raw) |
 | **Oracle_UB** | 92.7% | 97.3% | 96.0% | 89.3% | 95.0% | 91.7% | 86.7% | 92.7% | 90.8% | 86.7% | 296 | 1.00 | - |
 
-- **`Qwen/Qwen3.5-9B` (`strict341`**, n_diag=341) — ver=`v0.8.8` (`8b05d2f-dirty`) | dtype=`torch.bfloat16` | wall=`22.4s` (calib=0.1s, eval=0.3s, diag=0.1s) | tau=0.475, esc=43.3%
+- **`Qwen/Qwen3.5-9B` (`strict341`**, n_diag=341) — ver=`v0.8.9` (`221e0be-dirty`) | dtype=`torch.bfloat16` | wall=`21.6s` (calib=0.1s, eval=0.3s, diag=0.1s) | tau=0.475, esc=43.3%
   - **4-Regime**: Helped=0.9%, Hurt=43.8%, Flip=44.7%, TiePass=43.1%, TieFail=12.2%
   - **Section 6 Causal (`|E_hurt|=226`)**: rho_rec=95.1%, rho_int=4.9% | A1_strip=100.0%, B2a_post=95.1%, B1_pre=93.4%, B2b_raw=47.8%, A2_swap=80.1%, B3_cut=92.5%
 
