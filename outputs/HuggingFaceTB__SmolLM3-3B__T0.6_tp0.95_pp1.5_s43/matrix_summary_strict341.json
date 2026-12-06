@@ -1,8 +1,8 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
-  "code_version": "0.7.3",
-  "git_rev": "62dc01b-dirty",
-  "run_id": "20261125T102704Z_pr6",
+  "code_version": "0.8.2",
+  "git_rev": "b9968e4-dirty",
+  "run_id": "20261206T005754Z_pr6",
   "diag_pool": "strict341",
   "diag_n_items": 341,
   "status": "completed",
@@ -11,9 +11,9 @@
     "dtype": "torch.bfloat16"
   },
   "training_params": {
-    "code_version": "0.7.3",
-    "git_rev": "62dc01b-dirty",
-    "run_id": "20261125T102704Z_pr6",
+    "code_version": "0.8.2",
+    "git_rev": "b9968e4-dirty",
+    "run_id": "20261206T005754Z_pr6",
     "model": "HuggingFaceTB/SmolLM3-3B",
     "diag_pool": "strict341",
     "device": "cuda",
@@ -40,14 +40,15 @@
     ],
     "include_b512": false,
     "stage2_bridge": "classic",
+    "reasoning_effort": null,
     "b0_max_new_tokens": 1024,
     "b1b_max_new_tokens": 2048
   },
   "timing_sec": {
-    "calibration": 0.13,
-    "eval_matrix": 0.28,
-    "section6_diagnostics": 0.06,
-    "total_wall": 24.63
+    "calibration": 0.12,
+    "eval_matrix": 0.23,
+    "section6_diagnostics": 0.05,
+    "total_wall": 21.41
   },
   "calibrated_params": {
     "coef": [
