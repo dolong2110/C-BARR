@@ -2225,7 +2225,7 @@ def plot_fig4_horizons_and_w7(
     fig_path: pathlib.Path,
 ) -> None:
     """Generates Figure 4: (a) Gate-2 Probe Horizon K=1..32 vs Prefill MLP & (b) W7 Blending / KV Eviction."""
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.5, 3.95))
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.8, 4.35))
 
     # Panel (a): Multi-backbone Probe-Horizon Ablation K in {1,4,8,16,32} + Zero-Gen Prefill MLP (even categorical spacing)
     t_key = primary_model if primary_model in bundles else next(iter(bundles))
@@ -2267,12 +2267,21 @@ def plot_fig4_horizons_and_w7(
     ax_l.set_xlabel("Gate-2 Non-Thinking Probe Horizon $K$ (Tokens)")
     ax_l.set_ylabel("Eval-450 Macro Accuracy (%)")
     if plotted_vals:
-        ax_l.set_ylim(max(0.0, min(plotted_vals) - 5.5), min(100.0, max(plotted_vals) + 4.5))
+        ax_l.set_ylim(max(0.0, min(plotted_vals) - 3.5), min(100.0, max(plotted_vals) + 3.5))
     else:
         ax_l.set_ylim(0, 105)
     ax_l.set_title("(a) Probe Horizon vs. Zero-Gen Prefill ($K=0$)")
     if ax_l.get_legend_handles_labels()[0]:
-        ax_l.legend(loc="center right", frameon=True, framealpha=0.93, fontsize=7.4)
+        ax_l.legend(
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.26),
+            ncol=2,
+            frameon=True,
+            framealpha=0.95,
+            fontsize=7.2,
+            columnspacing=1.0,
+            handlelength=1.9,
+        )
 
     # Panel (b): W7 State Restoration (DeltaNet alpha-blend / conv+KV & Dense KV eviction)
     bl = bundles[t_key].get("ext_deltanet_blend")
@@ -2307,8 +2316,18 @@ def plot_fig4_horizons_and_w7(
                         color="#111111",
                         marker="h",
                         linestyle=q4_ls,
-                        linewidth=1.9,
+                        linewidth=2.0,
                         label=q4_lbl,
+                    )
+                q4_diag = bundles[q4_key].get("full_diag") or bundles[q4_key].get("strict_diag") or {}
+                if "B2a_post_anchor" in q4_diag:
+                    q4_b2a_v = float(q4_diag["B2a_post_anchor"]["overall_recovery_pct"])
+                    ax_r.axhline(
+                        y=q4_b2a_v,
+                        color="#333333",
+                        linestyle=":",
+                        linewidth=1.25,
+                        label=f"{q4_key.split('/')[-1]} C-Post Text ({q4_b2a_v:.1f}%)",
                     )
         nem_key = "nvidia/NVIDIA-Nemotron-Nano-9B-v2"
         if nem_key in bundles:
@@ -2380,9 +2399,18 @@ def plot_fig4_horizons_and_w7(
                 )
         ax_r.set_xlabel(r"State Blend Weight $\alpha$ (Prompt State Retention)")
         ax_r.set_ylabel(r"Strict $E_{\mathrm{hurt}}$ Recovery (%)")
-        ax_r.set_ylim(28, 102)
+        ax_r.set_ylim(54, 102)
         ax_r.set_title(r"(b) Zero-Token State Restoration on $E_{\mathrm{hurt}}$")
-        ax_r.legend(loc="lower right", frameon=True, framealpha=0.95, fontsize=6.6)
+        ax_r.legend(
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.26),
+            ncol=2,
+            frameon=True,
+            framealpha=0.95,
+            fontsize=6.9,
+            columnspacing=0.9,
+            handlelength=1.8,
+        )
     else:
         m_list = list(bundles.keys())
         x_m = np.arange(len(m_list))
@@ -2460,6 +2488,7 @@ def _build_confirmatory_pooled_diag(
     modes = ("A1_strip", "B2a_post_anchor", "B1_pre_anchor", "B2b_post_raw", "A2_math_swap", "B3_early_cut_no_anchor")
     groups = {
         "deltanet_models": lambda m: "qwen3.5" in m.lower(),
+        "hybrid_ssm_models": lambda m: any(t in m.lower() for t in ("qwen3.5", "qwen4", "nemotron", "mamba")),
         "dense_models": lambda m: "smol" in m.lower() or "qwen3-" in m.lower(),
         "all_models": lambda _m: True,
     }
@@ -2958,6 +2987,8 @@ def generate_paper_writing_digest(
         rep = bundles[m]["report"]
         runs_m = bundles[m].get("per_system_runs") or {}
         rt_dtype = (rep.get("runtime") or {}).get("dtype", "n/a")
+        if "fp8" in m.lower() and "fp8" not in str(rt_dtype).lower():
+            rt_dtype = f"fp8 ({rt_dtype})"
         seed_v = (rep.get("training_params") or {}).get("seed", 42)
 
         def _lat_cell(k: str, with_sum: bool = False) -> tuple[str, float]:

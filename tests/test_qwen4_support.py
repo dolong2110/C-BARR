@@ -716,6 +716,95 @@ class TestQwen4Support(unittest.TestCase):
         ):
             self.assertFalse(prewarm_hf_hub_kernels("Qwen/Qwen4-35B-A3B-FP8"))
 
+    def test_v090_qwen4_state_surgery_defaults_and_adaptive_sym_guard(self) -> None:
+        """v0.9.0: Qwen4 M2-ZeroTok uses alpha=0.75 + Conv+KV and zero-leakage sym_512_g2_gated triggers on dev drop."""
+        from scripts.ext_m2_state_and_adaptive import (
+            _needs_gpu_work,
+            _run_item_extensions,
+            calibrate_regime_adaptive_policy,
+        )
+        from src.routers import CalibratedRouterParams
+
+        # 1. Verify _needs_gpu_work respects --force-state-surgery on IFEval prompts
+        ife_row = {
+            "item": {"uid": "ife_1", "slice": "ifeval_precision", "prompt": "Write a poem with no commas."},
+            "m2_b128": {"t_think": "ok", "a_final": "hi", "T_think": 4, "T_wasted": 0, "T_final": 4, "z": 1},
+            "m2_b256": {"t_think": "ok", "a_final": "hi", "T_think": 4, "T_wasted": 0, "T_final": 4, "z": 1},
+            "m2_b512": {"t_think": "ok", "a_final": "hi", "T_think": 4, "T_wasted": 0, "T_final": 4, "z": 1},
+        }
+        cached_ext = {
+            "uid": "ife_1",
+            "m2_b512": {"a_final": "hi", "z": 1},
+            "state_zero_tok": {"a_final": "old", "z": 0},
+        }
+        self.assertFalse(
+            _needs_gpu_work(ife_row, cached_ext, skip_state_surgery=False, upgrade_v07=True, is_hybrid=True)
+        )
+        self.assertTrue(
+            _needs_gpu_work(
+                ife_row,
+                cached_ext,
+                skip_state_surgery=False,
+                upgrade_v07=True,
+                is_hybrid=True,
+                force_state_surgery=True,
+            )
+        )
+
+        # 2. Verify Qwen4 _run_item_extensions invokes alpha=0.75, blend_conv=True, evict_think_kv=True
+        seen_calls: list[dict[str, Any]] = []
+
+        def _fake_blend(*_args: Any, **kwargs: Any) -> dict[str, Any]:
+            seen_calls.append(dict(kwargs))
+            return {"a_final": "clean no comma output", "gen_tokens": 5, "decode_latency_ms": 1.0}
+
+        fake_eng = mock.MagicMock()
+        fake_eng.tok = mock.MagicMock(eos_token_id=2)
+        fake_eng.eos_ids = {2}
+        fake_eng.model = mock.MagicMock(generation_config=None)
+        dummy_params = CalibratedRouterParams(
+            coef=[0.0] * 5,
+            intercept=0.0,
+            tau_prob=0.5,
+            tau_h_high=0.85,
+            m2_escalation_rate_dev=0.2,
+        )
+        with (
+            mock.patch("scripts.ext_m2_state_and_adaptive._is_native_engine", return_value=True),
+            mock.patch("scripts.ext_m2_state_and_adaptive.generate_with_blended_deltanet", side_effect=_fake_blend),
+            mock.patch("scripts.ext_m2_state_and_adaptive._annotate_run", side_effect=lambda _it, r: {**r, "z": 1}),
+        ):
+            _run_item_extensions(
+                fake_eng,
+                ife_row,
+                dummy_params,
+                model_id="Qwen/Qwen4-35B-A3B-FP8",
+                mock=False,
+                upgrade_v07=True,
+                force_state_surgery=True,
+                existing_ext=cached_ext,
+            )
+        self.assertEqual(len(seen_calls), 1)
+        self.assertAlmostEqual(seen_calls[0]["alpha"], 0.75)
+        self.assertTrue(seen_calls[0]["blend_conv"])
+        self.assertTrue(seen_calls[0]["evict_think_kv"])
+
+        # 3. Verify zero-leakage sym_512_g2_gated triggers when dev_60 m2_b256 < b0 and b1b_sym_gain < 0
+        sym_dev = [
+            {
+                "item": {"uid": f"gsm_{i}", "slice": "gsm8k_easy", "prompt": f"John has {10+i} apples and buys {5+i} more. How many total?"},
+                "b0": {"z": 1, "T_total": 100},
+                "b1b": {"z": 0, "T_total": 300, "think_exhausted": False},
+                "m2_b64": {"z": 1, "T_total": 120},
+                "m2_b128": {"z": 1, "T_total": 150},
+                "m2_b256": {"z": 0 if i < 2 else 1, "T_total": 200},
+            }
+            for i in range(4)
+        ]
+        cfg = calibrate_regime_adaptive_policy(sym_dev, sym_dev, dummy_params, is_hybrid=True)
+        self.assertTrue(cfg["sym_512_g2_gated"])
+        self.assertTrue(cfg["is_concise_dense_regime"])
+
 
 if __name__ == "__main__":
     unittest.main()

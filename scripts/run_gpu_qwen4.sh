@@ -52,6 +52,7 @@ SAMPLE_SEEDS="42 43 44"
 LATENCY_LIMIT=50
 DO_COMMIT=0
 DO_PUSH=0
+FORCE_STATE_SURGERY=0
 HF_HOME_ARG=""
 
 while [[ $# -gt 0 ]]; do
@@ -83,6 +84,7 @@ while [[ $# -gt 0 ]]; do
     --commit) DO_COMMIT=1; shift ;;
     --push) DO_COMMIT=1; DO_PUSH=1; shift ;;
     --no-push) DO_PUSH=0; shift ;;
+    --force-state-surgery) FORCE_STATE_SURGERY=1; shift ;;
     -h|--help)
       sed -n '3,22p' "$0"
       exit 0
@@ -266,12 +268,15 @@ fi
 # ------------------------------------------------------------------------------
 if should_run "m2ext"; then
   banner "Stage 3: End-to-End M2-ZeroTok & M2-Adapt+State ($MODEL_ID)"
+  M2EXT_EXTRA=()
+  [ "$FORCE_STATE_SURGERY" = "1" ] && M2EXT_EXTRA+=(--force-state-surgery)
   "$PYTHON_BIN" scripts/ext_m2_state_and_adaptive.py \
     --model "$MODEL_ID" \
     --workers-per-gpu "$WORKERS_PER_GPU" \
     --upgrade-v07 \
     --benchmark-latency \
     --latency-limit "$LATENCY_LIMIT" \
+    ${M2EXT_EXTRA[@]+"${M2EXT_EXTRA[@]}"} \
     "${COMMON_GPU_FLAGS[@]}"
   checkpoint_sync "m2ext-${MODEL_SLUG}"
 fi
@@ -321,6 +326,7 @@ if should_run "mlp"; then
   MLP_ARGS=(--model "$MODEL_ID" --out-dir "$OUT_DIR" --shards "$SHARDS" --workers-per-gpu "$WORKERS_PER_GPU")
   [ -n "$GPU_IDS" ] && MLP_ARGS+=(--gpu-ids "$GPU_IDS")
   [ "$IS_MOCK" = "1" ] && MLP_ARGS+=(--mock)
+  [ -f "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl" ] && MLP_ARGS+=(--llm-para-file "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl")
   "$PYTHON_BIN" scripts/ext_prefill_mlp.py "${MLP_ARGS[@]}"
   checkpoint_sync "mlp-${MODEL_SLUG}"
 fi

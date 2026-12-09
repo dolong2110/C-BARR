@@ -48,7 +48,7 @@ from scripts.run_matrix import (
 )
 from scripts.sync_results import model_slug
 from scripts.versioning import get_version_provenance
-from src.engine import run_gate1_lexical
+from src.engine import is_qwen4_model, run_gate1_lexical
 from src.logfmt import colorize_log_line, fmt_progress_bar, gpu_color, hl, status_badge
 from scripts.analyze_and_plot import paired_metric_bootstrap_ci
 from src.metrics import (
@@ -124,6 +124,7 @@ def _run_item_extensions(
     mock: bool = False,
     skip_state_surgery: bool = False,
     upgrade_v07: bool = False,
+    force_state_surgery: bool = False,
     existing_ext: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Computes missing `m2_b512`, `state_zero_tok`, and (v0.7) hybrid conflict `state_zero_tok_conv_kv`."""
@@ -148,9 +149,12 @@ def _run_item_extensions(
 
     # 2. End-to-end zero-token state surgery on IFEval items (phi_plan==1 or phi_prec==1)
     is_hyb = _is_hybrid_deltanet_model(model_id)
+    is_q4 = is_qwen4_model(model_id)
     state_zero_tok: dict[str, Any] | None = (
         dict(prev["state_zero_tok"])
-        if isinstance(prev.get("state_zero_tok"), dict) and "a_final" in prev["state_zero_tok"]
+        if (not force_state_surgery)
+        and isinstance(prev.get("state_zero_tok"), dict)
+        and "a_final" in prev["state_zero_tok"]
         else None
     )
     state_zero_tok_conv_kv: dict[str, Any] | None = (
@@ -224,20 +228,25 @@ def _run_item_extensions(
     if not skip_state_surgery and (g1.phi_plan == 1 or g1.phi_prec == 1):
         src_slow = _select_ifeval_source_slow(row, params)
         if state_zero_tok is None:
+            # Qwen4 (30 Gated DeltaNet + 10 QSA sparse-attention + PLE) requires joint alpha=0.75 +
+            # Conv/PLE + QSA <think> KV eviction (88.5% vs 59.0% E_hurt recovery without KV eviction).
             state_zero_tok = _run_surgery_variant(
                 src_slow,
-                alpha=0.50 if is_hyb else 0.0,
+                alpha=(0.75 if is_q4 else 0.50) if is_hyb else 0.0,
                 blend_conv=is_hyb,
-                evict_kv=(not is_hyb),
+                evict_kv=(not is_hyb) or is_q4,
             )
         # v0.7 hybrid conflict upgrade: joint recurrent+conv (alpha=0.75) + sparse softmax <think> KV eviction
         if upgrade_v07 and is_hyb and g1.phi_plan == 1 and g1.phi_prec == 1 and state_zero_tok_conv_kv is None:
-            state_zero_tok_conv_kv = _run_surgery_variant(
-                src_slow,
-                alpha=0.75,
-                blend_conv=True,
-                evict_kv=True,
-            )
+            if is_q4 and isinstance(state_zero_tok, dict):
+                state_zero_tok_conv_kv = dict(state_zero_tok)
+            else:
+                state_zero_tok_conv_kv = _run_surgery_variant(
+                    src_slow,
+                    alpha=0.75,
+                    blend_conv=True,
+                    evict_kv=True,
+                )
 
     out_rec: dict[str, Any] = {
         "uid": str(item["uid"]),
@@ -305,6 +314,35 @@ def calibrate_regime_adaptive_policy(
     )
     is_concise = bool(b1b_exhaust_cal < 0.25)
 
+    # Zero-leakage dev_60 guard for concise models where thinking degrades symbolic GSM8K
+    # even at capped B=256 (e.g., frontier MoE Qwen4 where B0 already excels on simple GSM8K).
+    sym_dev_rows = [
+        r
+        for r in dev_rows
+        if run_gate1_lexical(r["item"]["prompt"]).phi_sym == 1
+        and run_gate1_lexical(r["item"]["prompt"]).phi_plan == 0
+    ]
+    sym_b0_dev = float(np.mean([int(r["b0"]["z"]) for r in sym_dev_rows])) if sym_dev_rows else 0.0
+    sym_b256_dev = float(np.mean([int(r["m2_b256"]["z"]) for r in sym_dev_rows])) if sym_dev_rows else 0.0
+    sym_512_g2_gated = bool(b1b_sym_gain < 0.0 and sym_dev_rows and (sym_b256_dev < sym_b0_dev))
+
+    # Zero-leakage dev_60 selection of planning cap on concise models (m2_b128 vs m2_b512)
+    best_plan_tier = "m2_b128" if is_concise else "m2_b512"
+    if is_concise and dev_ext_by_uid:
+        plan_all_dev = [
+            r
+            for r in dev_rows
+            if run_gate1_lexical(r["item"]["prompt"]).phi_plan == 1
+            and isinstance((dev_ext_by_uid.get(str(r["item"]["uid"])) or {}).get("m2_b512"), dict)
+        ]
+        if plan_all_dev:
+            acc_p512 = float(
+                np.mean([int(dev_ext_by_uid[str(r["item"]["uid"])]["m2_b512"]["z"]) for r in plan_all_dev])
+            )
+            acc_p128 = float(np.mean([int(r["m2_b128"]["z"]) for r in plan_all_dev]))
+            if acc_p512 > acc_p128:
+                best_plan_tier = "m2_b512"
+
     # Zero-leakage dev_60 calibration of zero-token state surgery vs text turn-bridging
     use_state_plan = False
     use_state_conf = False
@@ -371,6 +409,8 @@ def calibrate_regime_adaptive_policy(
         "b1b_exhaust_cal": b1b_exhaust_cal,
         "is_concise_dense_regime": is_concise,
         "b1b_sym_gain_cal": b1b_sym_gain,
+        "sym_512_g2_gated": bool(sym_512_g2_gated),
+        "best_plan_tier": str(best_plan_tier),
         "use_prec_bridge": bool(use_prec_bridge),
         "best_g2_tier": str(best_g2_tier),
         "use_state_plan": bool(use_state_plan),
@@ -410,6 +450,8 @@ def summarize_state_and_adaptive(
     )
     is_concise = bool(adapt_cfg["is_concise_dense_regime"])
     sym_gain = float(adapt_cfg["b1b_sym_gain_cal"])
+    sym_g2_gated = bool(adapt_cfg.get("sym_512_g2_gated", False))
+    best_plan_tier = str(adapt_cfg.get("best_plan_tier", "m2_b128" if is_concise else "m2_b512"))
     use_prec = bool(adapt_cfg["use_prec_bridge"])
     best_g2 = str(adapt_cfg["best_g2_tier"])
     use_st_plan = bool(adapt_cfg["use_state_plan"])
@@ -466,10 +508,14 @@ def summarize_state_and_adaptive(
         if g1.phi_prec == 1 and g1.phi_plan == 0 and g1.phi_sym == 0:
             c_adapt = r["m2_b128"] if use_prec else r["b0"]
         elif g1.phi_plan == 1:
-            c_adapt = r["m2_b128"] if is_concise else m2_512
+            c_adapt = m2_512 if best_plan_tier == "m2_b512" else r["m2_b128"]
         elif g1.phi_sym == 1:
             h_max = float(probe.get("H_max") or 0.0) if np.isfinite(float(probe.get("H_max") or 0.0)) else 0.0
-            if sym_gain > 0.02 or int(probe.get("I_inertia") or 0) == 1 or h_max >= 0.60:
+            if sym_g2_gated:
+                esc_sym = int(base_v["M2"].get("calls", 1)) >= 2 or int(probe.get("I_inertia") or 0) == 1
+            else:
+                esc_sym = sym_gain > 0.02 or int(probe.get("I_inertia") or 0) == 1 or h_max >= 0.60
+            if esc_sym:
                 c_adapt = dict(m2_512)
                 c_adapt["T_probe"] = probe["T_probe"]
                 c_adapt["T_total"] = int(probe["T_probe"]) + int(m2_512["T_total"])
@@ -582,10 +628,13 @@ def _needs_gpu_work(
     skip_state_surgery: bool = False,
     upgrade_v07: bool = False,
     is_hybrid: bool = False,
+    force_state_surgery: bool = False,
 ) -> bool:
     g1 = run_gate1_lexical(row["item"]["prompt"])
     need_st = (not skip_state_surgery) and (g1.phi_plan == 1 or g1.phi_prec == 1)
     need_ckv = (not skip_state_surgery) and upgrade_v07 and is_hybrid and (g1.phi_plan == 1 and g1.phi_prec == 1)
+    if force_state_surgery and need_st:
+        return True
     if cached_ext is not None:
         has_512 = isinstance(cached_ext.get("m2_b512"), dict) and "a_final" in cached_ext["m2_b512"]
         has_st = (not need_st) or (isinstance(cached_ext.get("state_zero_tok"), dict) and "a_final" in cached_ext["state_zero_tok"])
@@ -671,8 +720,9 @@ def _benchmark_zerotok_e2e_latency(
                         surg_ms = 0.25
                         t_tot = int(src_m2.get("T_total", 128))
                     else:
-                        use_evict = (not is_hyb) or (g1.phi_prec == 1 and bool(args.upgrade_v07))
-                        alpha_val = (0.75 if (g1.phi_prec == 1 and bool(args.upgrade_v07)) else 0.50) if is_hyb else 0.0
+                        is_q4_lat = is_qwen4_model(args.model)
+                        use_evict = (not is_hyb) or is_q4_lat or (g1.phi_prec == 1 and bool(args.upgrade_v07))
+                        alpha_val = (0.75 if (is_q4_lat or (g1.phi_prec == 1 and bool(args.upgrade_v07))) else 0.50) if is_hyb else 0.0
                         res = generate_end_to_end_zerotok(
                             engine.model,
                             engine.tok,
@@ -776,6 +826,7 @@ def _ensure_dev60_state_cache(
             skip_state_surgery=False,
             upgrade_v07=True,
             is_hybrid=is_hyb,
+            force_state_surgery=bool(args.force_state_surgery),
         )
     ]
     if todo:
@@ -809,6 +860,7 @@ def _ensure_dev60_state_cache(
                         mock=bool(args.mock),
                         skip_state_surgery=False,
                         upgrade_v07=True,
+                        force_state_surgery=bool(args.force_state_surgery),
                         existing_ext=existing.get(str(r["item"]["uid"])),
                     )
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -871,6 +923,7 @@ def _run_worker(
             skip_state_surgery=skip_st,
             upgrade_v07=bool(args.upgrade_v07),
             is_hybrid=is_hyb,
+            force_state_surgery=bool(args.force_state_surgery),
         )
     ]
     todo_fast = [
@@ -927,6 +980,7 @@ def _run_worker(
                         mock=bool(args.mock),
                         skip_state_surgery=skip_st,
                         upgrade_v07=bool(args.upgrade_v07),
+                        force_state_surgery=bool(args.force_state_surgery),
                         existing_ext=existing.get(str(r["item"]["uid"])),
                     )
                     f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -1011,6 +1065,11 @@ def main() -> None:
         help="Compute v0.7 hybrid conflict Conv+KV surgery and M2_ZeroTok_Strict / dense KV-evicted M2_Adapt_State.",
     )
     parser.add_argument(
+        "--force-state-surgery",
+        action="store_true",
+        help="Recompute state_zero_tok on IFEval items (while reusing cached m2_b512), e.g. to apply Qwen4 Conv+KV alpha=0.75.",
+    )
+    parser.add_argument(
         "--benchmark-latency",
         action="store_true",
         help="Benchmark true single-pass end-to-end M2-ZeroTok wall-clock latency vs M2 on phi_plan items.",
@@ -1057,6 +1116,7 @@ def main() -> None:
             skip_state_surgery=skip_st_main,
             upgrade_v07=bool(args.upgrade_v07),
             is_hybrid=is_hyb_main,
+            force_state_surgery=bool(args.force_state_surgery),
         )
     ]
     print(
@@ -1147,11 +1207,14 @@ def main() -> None:
                 cmd.append("--allow-sampled-state-surgery")
             if args.upgrade_v07:
                 cmd.append("--upgrade-v07")
-            if args.offline or prewarmed:
+            if args.force_state_surgery:
+                cmd.append("--force-state-surgery")
+            is_q4_or_fp8 = is_qwen4_model(args.model) or ("fp8" in args.model.lower())
+            if args.offline or (prewarmed and not is_q4_or_fp8):
                 cmd.append("--offline")
             env = dict(os.environ)
             env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
-            if prewarmed:
+            if prewarmed and not is_q4_or_fp8:
                 env["HF_HUB_OFFLINE"] = "1"
             if gpu_id != "cpu":
                 env["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
