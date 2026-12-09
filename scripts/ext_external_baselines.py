@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import gzip
 import json
 import os
@@ -50,6 +51,7 @@ from scripts.sync_results import model_slug
 from scripts.versioning import get_version_provenance
 from src.engine import run_gate1_lexical
 from src.logfmt import colorize_log_line, fmt_progress_bar, gpu_color, hl, status_badge
+from src.vllm_engine import default_vllm_concurrency, parse_vllm_urls
 from src.metrics import (
     evaluate_system_table,
     exact_and_midp_mcnemar,
@@ -445,44 +447,95 @@ def _run_worker(
 
     if todo or comp_all:
         t0 = time.perf_counter()
+        raw_vllm = getattr(args, "vllm_urls", None)
+        eff_vllm_urls = (
+            []
+            if bool(args.mock)
+            else (
+                parse_vllm_urls(None)
+                if raw_vllm is None
+                else parse_vllm_urls(raw_vllm, allow_env_fallback=False)
+            )
+        )
+        eff_conc = (
+            default_vllm_concurrency(eff_vllm_urls, int(getattr(args, "concurrency", 0) or 0))
+            if eff_vllm_urls
+            else 1
+        )
         engine = _build_engine(
             args.model,
             args.device,
             use_mock=bool(args.mock),
             dtype_arg=args.dtype,
             local_files_only=bool(args.offline),
+            vllm_urls=eff_vllm_urls,
         )
         try:
             if todo:
                 with cache_path.open("a", encoding="utf-8") as f_out:
-                    for idx, r in enumerate(todo, start=1):
-                        rec = _run_external_item(engine, r)
-                        f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                        f_out.flush()
-                        existing[rec["uid"]] = rec
-                        if idx % 16 == 0:
-                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-                        if idx == len(todo) or idx % 25 == 0:
-                            print(
-                                f"[ext_baselines] Shard {args.shard_id}: {idx}/{len(todo)} ext items ({time.perf_counter()-t0:.1f}s)",
-                                flush=True,
-                            )
+                    if eff_conc > 1:
+                        with ThreadPoolExecutor(max_workers=min(eff_conc, len(todo))) as pool:
+                            futs = [pool.submit(_run_external_item, engine, r) for r in todo]
+                            for idx, fut in enumerate(as_completed(futs), start=1):
+                                rec = fut.result()
+                                f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                                f_out.flush()
+                                existing[rec["uid"]] = rec
+                                if idx == len(todo) or idx % 25 == 0:
+                                    print(
+                                        f"[ext_baselines] vLLM: {idx}/{len(todo)} ext items ({time.perf_counter()-t0:.1f}s)",
+                                        flush=True,
+                                    )
+                    else:
+                        for idx, r in enumerate(todo, start=1):
+                            rec = _run_external_item(engine, r)
+                            f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                            f_out.flush()
+                            existing[rec["uid"]] = rec
+                            if idx % 16 == 0:
+                                _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+                            if idx == len(todo) or idx % 25 == 0:
+                                print(
+                                    f"[ext_baselines] Shard {args.shard_id}: {idx}/{len(todo)} ext items ({time.perf_counter()-t0:.1f}s)",
+                                    flush=True,
+                                )
             if comp_all:
                 with comp_cache_path.open("a", encoding="utf-8") as f_comp:
-                    for idx, (sp, r) in enumerate(comp_all, start=1):
-                        uid_c = str(r["item"]["uid"])
-                        cached_pr0 = (existing.get(uid_c) or {}).get("promptrep_b0")
-                        crec = _run_promptrep_probe_item(engine, r, sp, cached_promptrep_b0=cached_pr0)
-                        f_comp.write(json.dumps(crec, ensure_ascii=False) + "\n")
-                        f_comp.flush()
-                        comp_existing[crec["uid"]] = crec
-                        if idx % 16 == 0:
-                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-                        if idx == len(comp_all) or idx % 25 == 0:
-                            print(
-                                f"[ext_baselines] Shard {args.shard_id}: {idx}/{len(comp_all)} PromptRep-comp items ({time.perf_counter()-t0:.1f}s)",
-                                flush=True,
-                            )
+                    if eff_conc > 1:
+                        tasks_c = [
+                            (sp, r, (existing.get(str(r["item"]["uid"])) or {}).get("promptrep_b0"))
+                            for sp, r in comp_all
+                        ]
+                        with ThreadPoolExecutor(max_workers=min(eff_conc, len(tasks_c))) as pool:
+                            futs_c = [
+                                pool.submit(_run_promptrep_probe_item, engine, r, sp, cached_promptrep_b0=cpr0)
+                                for sp, r, cpr0 in tasks_c
+                            ]
+                            for idx, fut in enumerate(as_completed(futs_c), start=1):
+                                crec = fut.result()
+                                f_comp.write(json.dumps(crec, ensure_ascii=False) + "\n")
+                                f_comp.flush()
+                                comp_existing[crec["uid"]] = crec
+                                if idx == len(tasks_c) or idx % 25 == 0:
+                                    print(
+                                        f"[ext_baselines] vLLM: {idx}/{len(tasks_c)} PromptRep-comp items ({time.perf_counter()-t0:.1f}s)",
+                                        flush=True,
+                                    )
+                    else:
+                        for idx, (sp, r) in enumerate(comp_all, start=1):
+                            uid_c = str(r["item"]["uid"])
+                            cached_pr0 = (existing.get(uid_c) or {}).get("promptrep_b0")
+                            crec = _run_promptrep_probe_item(engine, r, sp, cached_promptrep_b0=cached_pr0)
+                            f_comp.write(json.dumps(crec, ensure_ascii=False) + "\n")
+                            f_comp.flush()
+                            comp_existing[crec["uid"]] = crec
+                            if idx % 16 == 0:
+                                _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+                            if idx == len(comp_all) or idx % 25 == 0:
+                                print(
+                                    f"[ext_baselines] Shard {args.shard_id}: {idx}/{len(comp_all)} PromptRep-comp items ({time.perf_counter()-t0:.1f}s)",
+                                    flush=True,
+                                )
         finally:
             dev_s = str(getattr(engine, "device", "cpu"))
             del engine
@@ -555,6 +608,8 @@ def main() -> None:
         action="store_true",
         help="Also run stateful Gate-2 probing on x||x to evaluate M2+PromptRep(B=0) and M2-Adapt+PromptRep(B=0).",
     )
+    parser.add_argument("--vllm-urls", type=str, default=None)
+    parser.add_argument("--concurrency", type=int, default=0)
     parser.add_argument("--keep-shards", action="store_true")
     args = parser.parse_args()
 
@@ -592,7 +647,16 @@ def main() -> None:
         if bool(args.with_composition)
         else []
     )
-    if (not remaining and not remaining_comp) or args.mock or str(args.shards).strip() == "1":
+    eff_vllm_main = (
+        []
+        if args.mock
+        else (
+            parse_vllm_urls(None)
+            if args.vllm_urls is None
+            else parse_vllm_urls(args.vllm_urls, allow_env_fallback=False)
+        )
+    )
+    if (not remaining and not remaining_comp) or args.mock or str(args.shards).strip() == "1" or bool(eff_vllm_main):
         args.num_shards = 1
         args.shard_id = 0
         _run_worker(args, seed_rows, dev_rows, eval_rows, model_dir)

@@ -11,9 +11,11 @@ set -euo pipefail
 #   - Qwen/Qwen4-35B-A3B      (--bf16:  ~116 GiB VRAM, or ~75 GiB with --offload-ple-cpu)
 #
 # Examples:
-#   bash scripts/run_gpu_qwen4.sh                                    # FP8 default on H100/2xL40
-#   bash scripts/run_gpu_qwen4.sh --offload-ple-cpu --gpu 0,1,2,3    # FP8 1 worker per 48GB L40
-#   bash scripts/run_gpu_qwen4.sh --bf16 --gpu 0,1                   # Full BF16 on 2x80GB H100/A100
+#   bash scripts/run_gpu_qwen4.sh                                    # Auto vLLM (20x+ faster) w/ HF fallback
+#   bash scripts/run_gpu_qwen4.sh --backend vllm --mtp --push        # Force vLLM + Qwen4 MTP spec-decode
+#   bash scripts/run_gpu_qwen4.sh --install-vllm --push              # Auto-install vLLM if missing, then run
+#   bash scripts/run_gpu_qwen4.sh --backend hf --offload-ple-cpu     # Pure HF PyTorch fallback
+#   bash scripts/run_gpu_qwen4.sh --bf16 --gpu 0,1,2,3               # Full BF16 (TP=4 on 4xL40)
 #   bash scripts/run_gpu_qwen4.sh --reasoning-effort low             # Test Qwen4 low effort tier
 #   bash scripts/run_gpu_qwen4.sh --mock --out-dir /tmp/cbarr_q4     # Offline CPU smoke test
 # ==============================================================================
@@ -54,6 +56,13 @@ DO_COMMIT=0
 DO_PUSH=0
 FORCE_STATE_SURGERY=0
 HF_HOME_ARG=""
+BACKEND="auto"
+VLLM_URLS_ARG=""
+VLLM_CONCURRENCY=0
+TP_ARG="auto"
+ENABLE_MTP=0
+INSTALL_VLLM=0
+VLLM_PORT_BASE=8100
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -85,6 +94,13 @@ while [[ $# -gt 0 ]]; do
     --push) DO_COMMIT=1; DO_PUSH=1; shift ;;
     --no-push) DO_PUSH=0; shift ;;
     --force-state-surgery) FORCE_STATE_SURGERY=1; shift ;;
+    --backend) BACKEND="$2"; shift 2 ;;
+    --vllm-urls) VLLM_URLS_ARG="$2"; BACKEND="vllm"; shift 2 ;;
+    --concurrency|--vllm-concurrency) VLLM_CONCURRENCY="$2"; shift 2 ;;
+    --tp|--tensor-parallel-size) TP_ARG="$2"; shift 2 ;;
+    --mtp|--enable-mtp) ENABLE_MTP=1; shift ;;
+    --install-vllm) INSTALL_VLLM=1; shift ;;
+    --vllm-port-base) VLLM_PORT_BASE="$2"; shift 2 ;;
     -h|--help)
       sed -n '3,22p' "$0"
       exit 0
@@ -203,14 +219,130 @@ checkpoint_sync() {
     --out-dir "$OUT_DIR" \
     --models "$MODEL_ID" \
     --commit-msg "results(qwen4): ${tag}" \
-    "${push_flag[@]}" || echo "[WARN] sync_results skipped/failed for $tag (continuing)"
+    ${push_flag[@]+"${push_flag[@]}"} || echo "[WARN] sync_results skipped/failed for $tag (continuing)"
 }
 
 # ------------------------------------------------------------------------------
-# Stage 1: Core C-BARR Matrix (seed_60, dev_60, eval_450, diag_491)
+# Hybrid High-Throughput Inference Backend Resolution (vLLM / SGLang + HF fallback)
+#   Phase A (vLLM/SGLang): matrix, m2ext (m2_b512), external, ifbench, math500, sampling
+#   Phase B (Native HF):   blend, m2ext (DynamicCache state surgery + latency), mlp, analyze
 # ------------------------------------------------------------------------------
-if should_run "matrix"; then
-  banner "Stage 1: Core C-BARR Matrix ($MODEL_ID | PLE_CPU=$OFFLOAD_PLE_CPU | effort=${REASONING_EFFORT:-default})"
+ACTIVE_BACKEND="hf"
+EXTERNAL_POOL=0
+VLLM_POOL_ACTIVE=0
+POOL_STATE_FILE="/tmp/cbarr_vllm_pool_${MODEL_SLUG}_$$.env"
+
+_stop_vllm_pool_if_owned() {
+  if [ "$VLLM_POOL_ACTIVE" = "1" ] && [ "$EXTERNAL_POOL" = "0" ]; then
+    bash "$SCRIPT_DIR/vllm_server_pool.sh" stop --state-file "$POOL_STATE_FILE" || true
+    VLLM_POOL_ACTIVE=0
+    unset CBARR_VLLM_URLS CBARR_VLLM_PIDS CBARR_VLLM_CONCURRENCY || true
+    sleep 3
+  fi
+}
+trap _stop_vllm_pool_if_owned EXIT
+
+if [ "$IS_MOCK" = "0" ]; then
+  if [ -n "$VLLM_URLS_ARG" ]; then
+    ACTIVE_BACKEND="vllm"
+    EXTERNAL_POOL=1
+    VLLM_POOL_ACTIVE=1
+    export CBARR_VLLM_URLS="$VLLM_URLS_ARG"
+    [ "$VLLM_CONCURRENCY" -gt 0 ] && export CBARR_VLLM_CONCURRENCY="$VLLM_CONCURRENCY"
+    echo "[Qwen4] Using caller-provided vLLM/SGLang pool: $CBARR_VLLM_URLS"
+  elif [ "$BACKEND" = "hf" ]; then
+    ACTIVE_BACKEND="hf"
+    unset CBARR_VLLM_URLS CBARR_VLLM_CONCURRENCY || true
+  else
+    case "$BACKEND" in
+      auto|vllm|sglang) ;;
+      *) echo "[ERROR] Unknown --backend '$BACKEND' (expected auto|vllm|sglang|hf)" >&2; exit 2 ;;
+    esac
+    if [ "$BACKEND" = "sglang" ]; then
+      if "$PYTHON_BIN" -c "import sglang" >/dev/null 2>&1; then
+        ACTIVE_BACKEND="sglang"
+      else
+        echo "[ERROR] --backend sglang requested, but sglang is not installed." >&2
+        exit 1
+      fi
+    else
+      if ! "$PYTHON_BIN" -c "import vllm" >/dev/null 2>&1; then
+        if [ "$INSTALL_VLLM" = "1" ] && [ "$OFFLINE" = "0" ]; then
+          echo "[Qwen4] Installing vLLM for 20x-40x accelerated inference..."
+          "$PYTHON_BIN" -m pip install -U vllm || echo "[WARN] pip install vllm failed; will check fallback."
+        fi
+      fi
+      if "$PYTHON_BIN" -c "import vllm" >/dev/null 2>&1; then
+        ACTIVE_BACKEND="vllm"
+      elif [ "$BACKEND" = "vllm" ]; then
+        echo "[ERROR] --backend vllm requested, but vllm is not installed." >&2
+        echo "        Install with: $PYTHON_BIN -m pip install -U vllm  (or pass --install-vllm)" >&2
+        exit 1
+      elif "$PYTHON_BIN" -c "import sglang" >/dev/null 2>&1; then
+        ACTIVE_BACKEND="sglang"
+      else
+        ACTIVE_BACKEND="hf"
+        echo "[Qwen4] vLLM/SGLang not installed; falling back to native HF PyTorch backend."
+        echo "        Tip: run '$PYTHON_BIN -m pip install -U vllm' (or pass --install-vllm) for ~20x faster Qwen 4 runs."
+      fi
+    fi
+  fi
+fi
+
+NEEDS_PHASE_A=0
+if should_run "matrix" || should_run "external" || should_run "ifbench" || should_run "math500" || should_run "sampling"; then
+  NEEDS_PHASE_A=1
+elif should_run "m2ext"; then
+  M2_CACHE_FILE="$OUT_DIR/$MODEL_SLUG/ext_m2_state_adaptive_cache.jsonl"
+  if [ ! -f "$M2_CACHE_FILE" ] || [ "$(wc -l < "$M2_CACHE_FILE" | tr -d ' ')" -lt 450 ]; then
+    NEEDS_PHASE_A=1
+  fi
+fi
+
+if [ "$IS_MOCK" = "0" ] && [ "$EXTERNAL_POOL" = "0" ] && [ "$NEEDS_PHASE_A" = "1" ] && { [ "$ACTIVE_BACKEND" = "vllm" ] || [ "$ACTIVE_BACKEND" = "sglang" ]; }; then
+  banner "Phase A Setup: Launching Multi-Replica $ACTIVE_BACKEND Server Pool ($MODEL_ID, tp=$TP_ARG, mtp=$ENABLE_MTP)"
+  POOL_ARGS=(
+    start
+    --model "$MODEL_ID"
+    --engine "$ACTIVE_BACKEND"
+    --tp "$TP_ARG"
+    --port-base "$VLLM_PORT_BASE"
+    --state-file "$POOL_STATE_FILE"
+    --log-dir "$OUT_DIR/logs/vllm_pool_${MODEL_SLUG}"
+  )
+  [ -n "$GPU_IDS" ] && POOL_ARGS+=(--gpus "$GPU_IDS")
+  [ "$ENABLE_MTP" = "1" ] && POOL_ARGS+=(--mtp)
+  if bash "$SCRIPT_DIR/vllm_server_pool.sh" "${POOL_ARGS[@]}"; then
+    # shellcheck disable=SC1090
+    source "$POOL_STATE_FILE"
+    VLLM_POOL_ACTIVE=1
+    [ "$VLLM_CONCURRENCY" -gt 0 ] && export CBARR_VLLM_CONCURRENCY="$VLLM_CONCURRENCY"
+    echo "[Qwen4] Active $ACTIVE_BACKEND pool: $CBARR_VLLM_URLS"
+  else
+    if [ "$BACKEND" = "auto" ]; then
+      echo "[WARN] $ACTIVE_BACKEND pool failed to start for $MODEL_ID (often means vLLM needs upgrade for qwen4_moe)." >&2
+      echo "[WARN] Gracefully falling back to native Hugging Face PyTorch backend!" >&2
+      ACTIVE_BACKEND="hf"
+      VLLM_POOL_ACTIVE=0
+      unset CBARR_VLLM_URLS CBARR_VLLM_PIDS CBARR_VLLM_CONCURRENCY || true
+    else
+      echo "[ERROR] Explicit --backend $ACTIVE_BACKEND failed to start for $MODEL_ID." >&2
+      exit 1
+    fi
+  fi
+fi
+
+VLLM_CLIENT_FLAGS=()
+if [ "$VLLM_POOL_ACTIVE" = "1" ] && [ -n "${CBARR_VLLM_URLS:-}" ]; then
+  VLLM_CLIENT_FLAGS+=(--vllm-urls "$CBARR_VLLM_URLS")
+  [ "$VLLM_CONCURRENCY" -gt 0 ] && VLLM_CLIENT_FLAGS+=(--concurrency "$VLLM_CONCURRENCY")
+fi
+
+# ------------------------------------------------------------------------------
+# Stage helper functions (supports hybrid Phase A [vLLM] -> teardown -> Phase B [HF])
+# ------------------------------------------------------------------------------
+run_stage_matrix() {
+  banner "Stage 1: Core C-BARR Matrix ($MODEL_ID | backend=$ACTIVE_BACKEND | PLE_CPU=$OFFLOAD_PLE_CPU | effort=${REASONING_EFFORT:-default})"
   if [ "$IS_MOCK" = "1" ]; then
     "$PYTHON_BIN" scripts/run_matrix.py \
       --model "$MODEL_ID" \
@@ -242,12 +374,9 @@ if should_run "matrix"; then
     bash scripts/run_gpu_phases_4_to_6.sh "${M_ARGS[@]}"
   fi
   checkpoint_sync "matrix-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 2: Hybrid Gated DeltaNet + QSA Indexer + PLE State Surgery on E_hurt
-# ------------------------------------------------------------------------------
-if should_run "blend"; then
+run_stage_blend() {
   banner "Stage 2: Gated DeltaNet + QSA Indexer + PLE State Surgery ($MODEL_ID)"
   "$PYTHON_BIN" scripts/ext_deltanet_blend.py \
     --model "$MODEL_ID" \
@@ -261,13 +390,20 @@ if should_run "blend"; then
     --out-json "$OUT_DIR/$MODEL_SLUG/ext_deltanet_blend_conv_kv.json" \
     "${COMMON_GPU_FLAGS[@]}"
   checkpoint_sync "blend-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 3: End-to-End M2-ZeroTok, M2-Adapt, M2-Adapt+State & Live Latency
-# ------------------------------------------------------------------------------
-if should_run "m2ext"; then
-  banner "Stage 3: End-to-End M2-ZeroTok & M2-Adapt+State ($MODEL_ID)"
+run_stage_m2ext_vllm_prepass() {
+  banner "Stage 3a (vLLM Fast Pass): M2-Adapt B=512 Generation ($MODEL_ID)"
+  "$PYTHON_BIN" scripts/ext_m2_state_and_adaptive.py \
+    --model "$MODEL_ID" \
+    --workers-per-gpu "$WORKERS_PER_GPU" \
+    --skip-state-surgery \
+    ${VLLM_CLIENT_FLAGS[@]+"${VLLM_CLIENT_FLAGS[@]}"} \
+    "${COMMON_GPU_FLAGS[@]}"
+}
+
+run_stage_m2ext_hf() {
+  banner "Stage 3: End-to-End M2-ZeroTok & M2-Adapt+State ($MODEL_ID | Native HF State Surgery)"
   M2EXT_EXTRA=()
   [ "$FORCE_STATE_SURGERY" = "1" ] && M2EXT_EXTRA+=(--force-state-surgery)
   "$PYTHON_BIN" scripts/ext_m2_state_and_adaptive.py \
@@ -276,52 +412,44 @@ if should_run "m2ext"; then
     --upgrade-v07 \
     --benchmark-latency \
     --latency-limit "$LATENCY_LIMIT" \
+    --vllm-urls none \
     ${M2EXT_EXTRA[@]+"${M2EXT_EXTRA[@]}"} \
     "${COMMON_GPU_FLAGS[@]}"
   checkpoint_sync "m2ext-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 4: External Baselines (s1_250, PromptRep) & Composition
-# ------------------------------------------------------------------------------
-if should_run "external"; then
-  banner "Stage 4: External Baselines & PromptRep Composition ($MODEL_ID)"
+run_stage_external() {
+  banner "Stage 4: External Baselines & PromptRep Composition ($MODEL_ID | backend=$ACTIVE_BACKEND)"
   "$PYTHON_BIN" scripts/ext_external_baselines.py \
     --model "$MODEL_ID" \
     --workers-per-gpu "$WORKERS_PER_GPU" \
     --with-composition \
+    ${VLLM_CLIENT_FLAGS[@]+"${VLLM_CLIENT_FLAGS[@]}"} \
     "${COMMON_GPU_FLAGS[@]}"
   checkpoint_sync "external-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 5: Zero-Shot OOD IFBench (300 prompts)
-# ------------------------------------------------------------------------------
-if should_run "ifbench"; then
-  banner "Stage 5: Zero-Shot OOD IFBench ($MODEL_ID)"
+run_stage_ifbench() {
+  banner "Stage 5: Zero-Shot OOD IFBench ($MODEL_ID | backend=$ACTIVE_BACKEND)"
   "$PYTHON_BIN" scripts/ext_ifbench_ood.py \
     --model "$MODEL_ID" \
     --workers-per-gpu "$WORKERS_PER_GPU" \
+    ${VLLM_CLIENT_FLAGS[@]+"${VLLM_CLIENT_FLAGS[@]}"} \
     "${COMMON_GPU_FLAGS[@]}"
   checkpoint_sync "ifbench-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 6: Competition MATH-500 (200 prompts)
-# ------------------------------------------------------------------------------
-if should_run "math500"; then
-  banner "Stage 6: Competition MATH-500 ($MODEL_ID)"
+run_stage_math500() {
+  banner "Stage 6: Competition MATH-500 ($MODEL_ID | backend=$ACTIVE_BACKEND)"
   "$PYTHON_BIN" scripts/ext_math500_eval.py \
     --model "$MODEL_ID" \
     --workers-per-gpu "$WORKERS_PER_GPU" \
+    ${VLLM_CLIENT_FLAGS[@]+"${VLLM_CLIENT_FLAGS[@]}"} \
     "${COMMON_GPU_FLAGS[@]}"
   checkpoint_sync "math500-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 7: Zero-Generation Prefill MLP Probe (Hyper-Connection Stream Pooled)
-# ------------------------------------------------------------------------------
-if should_run "mlp"; then
+run_stage_mlp() {
   banner "Stage 7: Zero-Generation Prefill MLP Probe ($MODEL_ID)"
   MLP_ARGS=(--model "$MODEL_ID" --out-dir "$OUT_DIR" --shards "$SHARDS" --workers-per-gpu "$WORKERS_PER_GPU")
   [ -n "$GPU_IDS" ] && MLP_ARGS+=(--gpu-ids "$GPU_IDS")
@@ -329,14 +457,10 @@ if should_run "mlp"; then
   [ -f "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl" ] && MLP_ARGS+=(--llm-para-file "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl")
   "$PYTHON_BIN" scripts/ext_prefill_mlp.py "${MLP_ARGS[@]}"
   checkpoint_sync "mlp-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 8 (Optional --with-sampling): Official Qwen4 Thinking Sampling Preset
-#   Qwen4 official thinking preset: temperature=1.0, top_p=0.95, presence_penalty=0.0
-# ------------------------------------------------------------------------------
-if should_run "sampling"; then
-  banner "Stage 8: Official Qwen4 Thinking Sampling Validation (T=1.0, top_p=0.95, seeds=$SAMPLE_SEEDS)"
+run_stage_sampling() {
+  banner "Stage 8: Official Qwen4 Thinking Sampling Validation (T=1.0, top_p=0.95, seeds=$SAMPLE_SEEDS | backend=$ACTIVE_BACKEND)"
   for SEED in $SAMPLE_SEEDS; do
     if [ "$IS_MOCK" = "1" ]; then
       "$PYTHON_BIN" scripts/run_matrix.py \
@@ -379,12 +503,9 @@ if should_run "sampling"; then
     fi
   done
   checkpoint_sync "sampling-${MODEL_SLUG}"
-fi
+}
 
-# ------------------------------------------------------------------------------
-# Stage 9: Phase 7 Analysis, Tables, Figures & Anonymity Audit
-# ------------------------------------------------------------------------------
-if should_run "analyze"; then
+run_stage_analyze() {
   banner "Stage 9: Phase 7 Analysis & Anonymity Audit"
   N_BOOT=10000
   if [ "$IS_MOCK" = "1" ]; then
@@ -405,8 +526,45 @@ if should_run "analyze"; then
       --mode pack \
       --out-dir "$OUT_DIR" \
       --commit-msg "results(qwen4): unified Phase 7 tables/figures with ${MODEL_SLUG}" \
-      "${SYNC_PUSH[@]}" || echo "[WARN] Final sync_results skipped/failed"
+      ${SYNC_PUSH[@]+"${SYNC_PUSH[@]}"} || echo "[WARN] Final sync_results skipped/failed"
   fi
+}
+
+if [ "$VLLM_POOL_ACTIVE" = "1" ]; then
+  # Phase A: Run ALL generation-heavy stages concurrently against the warm vLLM/SGLang pool!
+  if should_run "matrix"; then run_stage_matrix; fi
+  if should_run "m2ext"; then run_stage_m2ext_vllm_prepass; fi
+  if should_run "external"; then run_stage_external; fi
+  if should_run "ifbench"; then run_stage_ifbench; fi
+  if should_run "math500"; then run_stage_math500; fi
+  if should_run "sampling"; then run_stage_sampling; fi
+
+  # Release 100% of GPU VRAM before tensor-level HF state surgery & prefill MLP stages
+  if [ "$EXTERNAL_POOL" = "0" ]; then
+    banner "Phase A Complete -> Stopping $ACTIVE_BACKEND Pool for Native HF State Surgery (Phase B)"
+    _stop_vllm_pool_if_owned
+  else
+    unset CBARR_VLLM_URLS CBARR_VLLM_CONCURRENCY || true
+  fi
+  ACTIVE_BACKEND="hf"
+  VLLM_CLIENT_FLAGS=()
+
+  # Phase B: Tensor-level PyTorch DynamicCache state surgery, hidden-state Prefill MLP, and Phase 7 analysis
+  if should_run "blend"; then run_stage_blend; fi
+  if should_run "m2ext"; then run_stage_m2ext_hf; fi
+  if should_run "mlp"; then run_stage_mlp; fi
+  if should_run "analyze"; then run_stage_analyze; fi
+else
+  # Pure Native HF / Mock sequential pipeline
+  if should_run "matrix"; then run_stage_matrix; fi
+  if should_run "blend"; then run_stage_blend; fi
+  if should_run "m2ext"; then run_stage_m2ext_hf; fi
+  if should_run "external"; then run_stage_external; fi
+  if should_run "ifbench"; then run_stage_ifbench; fi
+  if should_run "math500"; then run_stage_math500; fi
+  if should_run "mlp"; then run_stage_mlp; fi
+  if should_run "sampling"; then run_stage_sampling; fi
+  if should_run "analyze"; then run_stage_analyze; fi
 fi
 
 banner "COMPLETED QWEN4 EVALUATION SUITE ($MODEL_ID)"

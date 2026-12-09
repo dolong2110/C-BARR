@@ -1114,6 +1114,12 @@ run_matrix_sharded() {
       return $?
     fi
 
+    if [ "$IS_MOCK" -eq 0 ] && [ -n "${CBARR_VLLM_URLS:-}" ]; then
+      log_banner "=== [$stage_name] Dispatching via vLLM/SGLang pool ($CBARR_VLLM_URLS) ==="
+      run_stage "${stage_name} (vllm)" "${base_args[@]}" --vllm-urls "$CBARR_VLLM_URLS" --merge-shards "${MATRIX_PARAM_FLAGS[@]}"
+      return $?
+    fi
+
     eff_shards=1
     eff_wpg=""
     stage_vis_csv="$SHARD_VIS_GPUS_CSV"

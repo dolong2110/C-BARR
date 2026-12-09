@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
 import os
@@ -18,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from typing import Any
 
@@ -41,6 +43,7 @@ from scripts.versioning import get_version_provenance
 from src.engine import run_gate1_lexical
 from src.graders import has_4gram_repetition_loop, has_cot_spillover
 from src.logfmt import colorize_log_line, fmt_progress_bar, gpu_color, hl, status_badge
+from src.vllm_engine import default_vllm_concurrency, parse_vllm_urls
 from src.metrics import (
     compute_oaa_t,
     exact_and_midp_mcnemar,
@@ -251,10 +254,14 @@ def load_stratified_math500(
     return selected
 
 
+_MATH_GRADE_LOCK = threading.Lock()
+
+
 def _pack_math_run(item: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     a_fin = str(raw.get("a_final", ""))
     t_th = str(raw.get("t_think", ""))
-    z = 1 if grade_math500_answer(a_fin, str(item["gold"])) else 0
+    with _MATH_GRADE_LOCK:
+        z = 1 if grade_math500_answer(a_fin, str(item["gold"])) else 0
     return {
         "a_final": a_fin,
         "t_think": t_th,
@@ -532,6 +539,21 @@ def _run_worker(
     todo = [it for it in my_items if it["uid"] not in existing]
     if todo:
         t0 = time.perf_counter()
+        raw_vllm = getattr(args, "vllm_urls", None)
+        eff_vllm_urls = (
+            []
+            if bool(args.mock)
+            else (
+                parse_vllm_urls(None)
+                if raw_vllm is None
+                else parse_vllm_urls(raw_vllm, allow_env_fallback=False)
+            )
+        )
+        eff_conc = (
+            default_vllm_concurrency(eff_vllm_urls, int(getattr(args, "concurrency", 0) or 0))
+            if eff_vllm_urls
+            else 1
+        )
         engine = (
             None
             if args.mock
@@ -541,22 +563,37 @@ def _run_worker(
                 use_mock=False,
                 dtype_arg=args.dtype,
                 local_files_only=bool(args.offline),
+                vllm_urls=eff_vllm_urls,
             )
         )
         try:
             with cache_path.open("a", encoding="utf-8") as f_out:
-                for i, it in enumerate(todo, start=1):
-                    row = _run_math_item(engine, it, params, mock=bool(args.mock))
-                    f_out.write(json.dumps(row, ensure_ascii=False) + "\n")
-                    f_out.flush()
-                    existing[it["uid"]] = row
-                    if engine is not None and i % 12 == 0:
-                        _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-                    if i == len(todo) or i % 20 == 0:
-                        print(
-                            f"[ext_math500] Shard {args.shard_id}: {i}/{len(todo)} problems ({time.perf_counter()-t0:.1f}s)",
-                            flush=True,
-                        )
+                if eff_conc > 1 and engine is not None:
+                    with ThreadPoolExecutor(max_workers=min(eff_conc, len(todo))) as pool:
+                        futs = [pool.submit(_run_math_item, engine, it, params, mock=False) for it in todo]
+                        for i, fut in enumerate(as_completed(futs), start=1):
+                            row = fut.result()
+                            f_out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                            f_out.flush()
+                            existing[str(row["item"]["uid"])] = row
+                            if i == len(todo) or i % 20 == 0:
+                                print(
+                                    f"[ext_math500] vLLM: {i}/{len(todo)} problems ({time.perf_counter()-t0:.1f}s)",
+                                    flush=True,
+                                )
+                else:
+                    for i, it in enumerate(todo, start=1):
+                        row = _run_math_item(engine, it, params, mock=bool(args.mock))
+                        f_out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                        f_out.flush()
+                        existing[it["uid"]] = row
+                        if engine is not None and i % 12 == 0:
+                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+                        if i == len(todo) or i % 20 == 0:
+                            print(
+                                f"[ext_math500] Shard {args.shard_id}: {i}/{len(todo)} problems ({time.perf_counter()-t0:.1f}s)",
+                                flush=True,
+                            )
         finally:
             if engine is not None:
                 dev_s = str(getattr(engine, "device", "cpu"))
@@ -603,6 +640,8 @@ def main() -> None:
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--vllm-urls", type=str, default=None)
+    parser.add_argument("--concurrency", type=int, default=0)
     parser.add_argument("--keep-shards", action="store_true")
     args = parser.parse_args()
 
@@ -642,7 +681,16 @@ def main() -> None:
     main_cache = model_dir / "ext_math500_cache.jsonl"
     existing = {str(r["item"]["uid"]): r for r in _load_jsonl(main_cache)} if main_cache.is_file() else {}
     remaining = [it for it in items if it["uid"] not in existing]
-    if not remaining or args.mock or str(args.shards).strip() == "1":
+    eff_vllm_main = (
+        []
+        if args.mock
+        else (
+            parse_vllm_urls(None)
+            if args.vllm_urls is None
+            else parse_vllm_urls(args.vllm_urls, allow_env_fallback=False)
+        )
+    )
+    if not remaining or args.mock or str(args.shards).strip() == "1" or bool(eff_vllm_main):
         args.num_shards = 1
         args.shard_id = 0
         _run_worker(args, items, model_dir)

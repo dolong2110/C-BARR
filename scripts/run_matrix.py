@@ -7,12 +7,14 @@ ledger checkpointing via scripts/log_experiment.py.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
 import pathlib
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from typing import Any, Callable
 import numpy as np
@@ -26,6 +28,7 @@ from scripts.versioning import get_version_provenance
 from src.engine import CBARRDualModeEngine, run_gate1_lexical
 from src.graders import grade_item, has_4gram_repetition_loop, has_cot_spillover
 from src.logfmt import banner, hl
+from src.vllm_engine import CBARRVLLMEngine, default_vllm_concurrency, parse_vllm_urls
 from src.metrics import (
     SLICE_ORDER,
     compute_4regime_and_oracle,
@@ -139,9 +142,13 @@ def _load_jsonl(path: pathlib.Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
+_GRADE_LOCK = threading.Lock()
+
+
 def _annotate_run(item: dict[str, Any], run_dict: dict[str, Any]) -> dict[str, Any]:
     out = dict(run_dict)
-    verdict = grade_item(item, out["a_final"])
+    with _GRADE_LOCK:
+        verdict = grade_item(item, out["a_final"])
     out.update(verdict)
     combined_txt = f"{out.get('t_think', '')} {out.get('a_final', '')}".strip()
     out["has_4gram_loop"] = has_4gram_repetition_loop(combined_txt)
@@ -242,6 +249,7 @@ def cache_split_primitives(
     checkpoint_cb: Callable[[int, int, str, str], None] | None = None,
     calib_seed_only: bool = False,
     extra_existing: dict[str, dict[str, Any]] | None = None,
+    concurrency: int = 1,
 ) -> list[dict[str, Any]]:
     """Executes and incrementally caches atomic primitives per item to prevent GPU re-runs (with D13-D16)."""
     cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -284,6 +292,128 @@ def cache_split_primitives(
             ),
         )
 
+    def _eval_new_item(item: dict[str, Any]) -> tuple[dict[str, Any], float]:
+        t_item_start = time.perf_counter()
+        prompt = item["prompt"]
+        g1 = run_gate1_lexical(prompt)
+        # On native greedy HF backend, run Gate-2 32-token probe first and continue from
+        # its live KV/DeltaNet cache to get identical b0/fast_done in 1 pass instead of 2.
+        native_greedy = (
+            _is_native_engine(engine)
+            and float(getattr(engine, "temperature", 0.0)) == 0.0
+        )
+        if native_greedy:
+            probe = engine.run_gate2_fast_probe(prompt, g1=g1, probe_tokens=32)
+            if probe["ans_prefix"] == "":
+                fast_done = _annotate_run(
+                    item, engine.complete_fast_probe(probe, max_ans_tokens=1024)
+                )
+                b0 = dict(fast_done)
+                b0["truncated"] = False
+            else:
+                probe.pop("_kv_state", None)
+                # Patch D14: max_new_tokens=1024
+                b0 = _annotate_run(
+                    item, engine.run_direct_non_thinking(prompt, max_new_tokens=1024)
+                )
+                fast_done = _annotate_run(
+                    item, engine.complete_fast_probe(probe, max_ans_tokens=1024)
+                )
+        else:
+            # Patch D14: max_new_tokens=1024
+            b0 = _annotate_run(
+                item, engine.run_direct_non_thinking(prompt, max_new_tokens=1024)
+            )
+            probe = engine.run_gate2_fast_probe(prompt, g1=g1, probe_tokens=32)
+            # Patch D15: Reuse b0 when probe has empty ans_prefix under deterministic greedy decoding
+            if probe["ans_prefix"] == "":
+                probe.pop("_kv_state", None)
+                fast_done = dict(b0)
+            else:
+                fast_done = _annotate_run(
+                    item, engine.complete_fast_probe(probe, max_ans_tokens=1024)
+                )
+        # Capture greedy B1b Stage-1 token IDs in memory to slice M2 caps without regenerating <think>,
+        # plus per-item s2_memo to skip duplicate Stage-2 decoding when </think> closes early.
+        b1b_s1: dict[str, Any] = {}
+        s2_memo: dict[tuple[str, int], dict[str, Any]] = {}
+        b1b = _annotate_run(
+            item,
+            engine.run_capped_think_and_anchor(
+                prompt,
+                budget_b=2048,
+                anchor_clause="",
+                max_ans_tokens=1024,
+                allow_budget_force=False,
+                out_s1_cache=b1b_s1,
+                s2_memo=s2_memo,
+            ),
+        )
+
+        rec: dict[str, Any] = {
+            "item": item,
+            "b0": b0,
+            "probe": {k: v for k, v in probe.items() if k not in ("step_entropies", "_kv_state")},
+            "fast_done": fast_done,
+            "b1b": b1b,
+        }
+
+        if run_calib_tiers or full_eval_modes:
+            rec["m2_b128"] = _run_or_reuse_m2_row(
+                item, g1, b1b, 128, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
+            )
+            if full_eval_modes or not calib_seed_only:
+                # Patch D13: Deduct T_probe at B=250 when escalated from Gate 2 so T_probe + T_think <= 250 (OAA_250)
+                b256_after_probe = max(64, min(250, 250 - int(probe["T_probe"])))
+                rec["m2_b64"] = _run_or_reuse_m2_row(
+                    item, g1, b1b, 64, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
+                )
+                rec["m2_b256"] = _run_or_reuse_m2_row(
+                    item,
+                    g1,
+                    b1b,
+                    b256_after_probe,
+                    "post_stripped",
+                    b1b_s1=b1b_s1,
+                    s2_memo=s2_memo,
+                )
+                # Patch D13: Cap m2_b256_direct at budget_b=250
+                rec["m2_b256_direct"] = _run_or_reuse_m2_row(
+                    item, g1, b1b, 250, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
+                )
+
+        if full_eval_modes:
+            b256_after_probe = max(64, min(250, 250 - int(probe["T_probe"])))
+            rec["b1a"] = _annotate_run(item, engine.run_prompted_mode(prompt, "B1a_cot"))
+            rec["b2a"] = _annotate_run(
+                item, engine.run_prompted_mode(prompt, "B2a_self_select")
+            )
+            # Patch D15: Alias m2_pre_* = m2_* when anchor_clause == ""
+            if not g1.anchor_clause:
+                for k_suf in ("b64", "b128", "b256", "b256_direct"):
+                    rec[f"m2_pre_{k_suf}"] = dict(rec[f"m2_{k_suf}"])
+            else:
+                for b_val, k_suf in (
+                    (64, "b64"),
+                    (128, "b128"),
+                    (b256_after_probe, "b256"),
+                    (250, "b256_direct"),
+                ):
+                    rec[f"m2_pre_{k_suf}"] = _run_or_reuse_m2_row(
+                        item,
+                        g1,
+                        b1b,
+                        b_val,
+                        "pre_close",
+                        b1b_s1=b1b_s1,
+                        s2_memo=s2_memo,
+                    )
+            if include_b512:
+                rec["m2_b512"] = _run_or_reuse_m2_row(
+                    item, g1, b1b, 512, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
+                )
+        return rec, (time.perf_counter() - t_item_start)
+
     # Caching atomic per-item primitives (rather than routed decisions) lets us evaluate all
     # B0-B2/M1/M2 variants offline and backfill --include-b512 without re-running completed items.
     rows_out: list[dict[str, Any]] = []
@@ -296,223 +426,209 @@ def cache_split_primitives(
     t_last_log = t_start
     split_tag = cache_path.stem.replace("_cache", "")
     log_stride = 4 if total_items < 40 else (10 if total_items <= 100 else 25)
+    eff_conc = max(1, int(concurrency))
 
     with cache_path.open("a", encoding="utf-8") as f_append:
-        for idx, item in enumerate(items, start=1):
-            uid = item["uid"]
-            item_slice = str(item.get("slice", ""))
-            is_new_item = False
-            dt_item = 0.0
-            try:
+        if eff_conc > 1:
+            todo_new: list[dict[str, Any]] = []
+            todo_b512: list[tuple[dict[str, Any], dict[str, Any]]] = []
+            completed_rows: list[dict[str, Any]] = []
+            for item in items:
+                uid = str(item["uid"])
                 if uid in existing:
                     cached_row = existing[uid]
                     if _regrade_cached_gsm8k_row(cached_row) and uid in local_rows:
                         upgraded_existing = True
                     if include_b512 and full_eval_modes and "m2_b512" not in cached_row:
-                        g1 = run_gate1_lexical(item["prompt"])
-                        cached_row["m2_b512"] = _run_or_reuse_m2_row(
-                            item, g1, cached_row["b1b"], 512, "post_stripped"
-                        )
-                        local_rows[uid] = cached_row
-                        upgraded_existing = True
-                    n_cached += 1
-                    rec = cached_row
-                    rows_out.append(cached_row)
+                        todo_b512.append((item, cached_row))
+                    else:
+                        n_cached += 1
+                        completed_rows.append(cached_row)
                 else:
-                    is_new_item = True
-                    t_item_start = time.perf_counter()
-                    prompt = item["prompt"]
-                    g1 = run_gate1_lexical(prompt)
-                    # On native greedy HF backend, run Gate-2 32-token probe first and continue from
-                    # its live KV/DeltaNet cache to get identical b0/fast_done in 1 pass instead of 2.
-                    native_greedy = (
-                        _is_native_engine(engine)
-                        and float(getattr(engine, "temperature", 0.0)) == 0.0
+                    todo_new.append(item)
+
+            if todo_b512:
+                def _run_b512_task(pair: tuple[dict[str, Any], dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+                    it_b, row_b = pair
+                    g1_b = run_gate1_lexical(it_b["prompt"])
+                    row_b["m2_b512"] = _run_or_reuse_m2_row(
+                        it_b, g1_b, row_b["b1b"], 512, "post_stripped"
                     )
-                    if native_greedy:
-                        probe = engine.run_gate2_fast_probe(prompt, g1=g1, probe_tokens=32)
-                        if probe["ans_prefix"] == "":
-                            fast_done = _annotate_run(
-                                item, engine.complete_fast_probe(probe, max_ans_tokens=1024)
-                            )
-                            b0 = dict(fast_done)
-                            b0["truncated"] = False
-                        else:
-                            probe.pop("_kv_state", None)
-                            # Patch D14: max_new_tokens=1024
-                            b0 = _annotate_run(
-                                item, engine.run_direct_non_thinking(prompt, max_new_tokens=1024)
-                            )
-                            fast_done = _annotate_run(
-                                item, engine.complete_fast_probe(probe, max_ans_tokens=1024)
-                            )
-                    else:
-                        # Patch D14: max_new_tokens=1024
-                        b0 = _annotate_run(
-                            item, engine.run_direct_non_thinking(prompt, max_new_tokens=1024)
-                        )
-                        probe = engine.run_gate2_fast_probe(prompt, g1=g1, probe_tokens=32)
-                        # Patch D15: Reuse b0 when probe has empty ans_prefix under deterministic greedy decoding
-                        if probe["ans_prefix"] == "":
-                            probe.pop("_kv_state", None)
-                            fast_done = dict(b0)
-                        else:
-                            fast_done = _annotate_run(
-                                item, engine.complete_fast_probe(probe, max_ans_tokens=1024)
-                            )
-                    # Capture greedy B1b Stage-1 token IDs in memory to slice M2 caps without regenerating <think>,
-                    # plus per-item s2_memo to skip duplicate Stage-2 decoding when </think> closes early.
-                    b1b_s1: dict[str, Any] = {}
-                    s2_memo: dict[tuple[str, int], dict[str, Any]] = {}
-                    b1b = _annotate_run(
-                        item,
-                        engine.run_capped_think_and_anchor(
-                            prompt,
-                            budget_b=2048,
-                            anchor_clause="",
-                            max_ans_tokens=1024,
-                            allow_budget_force=False,
-                            out_s1_cache=b1b_s1,
-                            s2_memo=s2_memo,
-                        ),
-                    )
+                    return str(it_b["uid"]), row_b
 
-                    rec = {
-                        "item": item,
-                        "b0": b0,
-                        "probe": {k: v for k, v in probe.items() if k not in ("step_entropies", "_kv_state")},
-                        "fast_done": fast_done,
-                        "b1b": b1b,
-                    }
+                with ThreadPoolExecutor(max_workers=min(eff_conc, len(todo_b512))) as pool:
+                    futs_b = [pool.submit(_run_b512_task, pair) for pair in todo_b512]
+                    for fut in as_completed(futs_b):
+                        uid_b, row_b = fut.result()
+                        local_rows[uid_b] = row_b
+                        existing[uid_b] = row_b
+                        upgraded_existing = True
+                        n_cached += 1
+                        completed_rows.append(row_b)
 
-                    if run_calib_tiers or full_eval_modes:
-                        rec["m2_b128"] = _run_or_reuse_m2_row(
-                            item, g1, b1b, 128, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
-                        )
-                        if full_eval_modes or not calib_seed_only:
-                            # Patch D13: Deduct T_probe at B=250 when escalated from Gate 2 so T_probe + T_think <= 250 (OAA_250)
-                            b256_after_probe = max(64, min(250, 250 - int(probe["T_probe"])))
-                            rec["m2_b64"] = _run_or_reuse_m2_row(
-                                item, g1, b1b, 64, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
-                            )
-                            rec["m2_b256"] = _run_or_reuse_m2_row(
-                                item,
-                                g1,
-                                b1b,
-                                b256_after_probe,
-                                "post_stripped",
-                                b1b_s1=b1b_s1,
-                                s2_memo=s2_memo,
-                            )
-                            # Patch D13: Cap m2_b256_direct at budget_b=250
-                            rec["m2_b256_direct"] = _run_or_reuse_m2_row(
-                                item, g1, b1b, 250, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
-                            )
-
-                    if full_eval_modes:
-                        b256_after_probe = max(64, min(250, 250 - int(probe["T_probe"])))
-                        rec["b1a"] = _annotate_run(item, engine.run_prompted_mode(prompt, "B1a_cot"))
-                        rec["b2a"] = _annotate_run(
-                            item, engine.run_prompted_mode(prompt, "B2a_self_select")
-                        )
-                        # Patch D15: Alias m2_pre_* = m2_* when anchor_clause == ""
-                        if not g1.anchor_clause:
-                            for k_suf in ("b64", "b128", "b256", "b256_direct"):
-                                rec[f"m2_pre_{k_suf}"] = dict(rec[f"m2_{k_suf}"])
-                        else:
-                            for b_val, k_suf in (
-                                (64, "b64"),
-                                (128, "b128"),
-                                (b256_after_probe, "b256"),
-                                (250, "b256_direct"),
-                            ):
-                                rec[f"m2_pre_{k_suf}"] = _run_or_reuse_m2_row(
-                                    item,
-                                    g1,
-                                    b1b,
-                                    b_val,
-                                    "pre_close",
-                                    b1b_s1=b1b_s1,
-                                    s2_memo=s2_memo,
-                                )
-                        if include_b512:
-                            rec["m2_b512"] = _run_or_reuse_m2_row(
-                                item, g1, b1b, 512, "post_stripped", b1b_s1=b1b_s1, s2_memo=s2_memo
-                            )
-
-                    f_append.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    f_append.flush()
-                    existing[uid] = rec
-                    local_rows[uid] = rec
-                    n_new += 1
-                    dt_item = time.perf_counter() - t_item_start
-                    cum_new_sec += dt_item
-                    rows_out.append(rec)
-                    if n_new % 16 == 0:
-                        _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-
-                now = time.perf_counter()
-                should_log = False
-                if idx < total_items:
-                    if is_new_item:
-                        should_log = (
-                            idx == 1
-                            or (idx % log_stride == 0)
-                            or ((now - t_last_log) >= 20.0)
-                        )
-                    elif idx % 50 == 0 and (now - t_last_log) >= 15.0:
-                        should_log = True
-
-                if should_log:
-                    elapsed = now - t_start
-                    avg_s = (cum_new_sec / n_new) if n_new > 0 else 0.0
-                    eta_str = (
-                        f" | avg={avg_s:.1f}s/it eta={avg_s * (total_items - idx):.0f}s"
-                        if n_new > 0
-                        else ""
-                    )
-                    if is_new_item:
-                        verdict = f"{int(rec['b0']['z'])}/{int(rec['fast_done']['z'])}/{int(rec['b1b']['z'])}"
-                        tok_tag = f"b1b={int(rec['b1b']['T_total'])}t"
-                        if "m2_b256" in rec:
-                            verdict += f"/{int(rec['m2_b256']['z'])}"
-                            tok_tag += f",m2={int(rec['probe']['T_probe']) + int(rec['m2_b256']['T_total'])}t"
-                        item_info = (
-                            f" | {item_slice}:{uid} dt={dt_item:.1f}s "
-                            f"z={verdict} {tok_tag}"
-                        )
-                    else:
-                        item_info = f" | {item_slice}:{uid} (cached)"
-                    print(
-                        f"[{split_tag} {idx}/{total_items}] new={n_new} cached={n_cached} "
-                        f"elapsed={elapsed:.1f}s{eta_str}{item_info}\n"
-                        f"  {_format_running_metrics(rows_out)}",
-                        flush=True,
-                    )
-                    t_last_log = now
-                if (
-                    checkpoint_cb is not None
-                    and checkpoint_every > 0
-                    and is_new_item
-                    and idx < total_items
-                    and (n_new % checkpoint_every == 0)
-                ):
-                    checkpoint_cb(
-                        idx,
-                        total_items,
-                        _format_running_metrics(rows_out),
-                        _format_slice_breakdown(rows_out),
-                    )
-            except Exception as exc:
+            if todo_new:
                 print(
-                    hl(
-                        f"[ERROR] Failed in {split_tag} at item {idx}/{total_items} uid={uid}: {exc}",
-                        "red",
-                    ),
-                    file=sys.stderr,
+                    f"[{split_tag}] Concurrent dispatch: {len(todo_new)} new items "
+                    f"(cached={n_cached}, concurrency={min(eff_conc, len(todo_new))})",
                     flush=True,
                 )
-                raise
+                with ThreadPoolExecutor(max_workers=min(eff_conc, len(todo_new))) as pool:
+                    fut_map = {pool.submit(_eval_new_item, it): it for it in todo_new}
+                    for fut in as_completed(fut_map):
+                        it = fut_map[fut]
+                        uid = str(it["uid"])
+                        item_slice = str(it.get("slice", ""))
+                        try:
+                            rec, dt_item = fut.result()
+                        except Exception as exc:
+                            print(
+                                hl(
+                                    f"[ERROR] Failed in {split_tag} at uid={uid}: {exc}",
+                                    "red",
+                                ),
+                                file=sys.stderr,
+                                flush=True,
+                            )
+                            raise
+                        f_append.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        f_append.flush()
+                        existing[uid] = rec
+                        local_rows[uid] = rec
+                        n_new += 1
+                        cum_new_sec += dt_item
+                        completed_rows.append(rec)
+                        done_cnt = len(completed_rows)
+                        now = time.perf_counter()
+                        if done_cnt < total_items and (
+                            n_new == 1
+                            or (n_new % log_stride == 0)
+                            or ((now - t_last_log) >= 20.0)
+                        ):
+                            elapsed = now - t_start
+                            wall_rate = elapsed / max(1, n_new)
+                            eta_s = wall_rate * max(0, len(todo_new) - n_new)
+                            verdict = f"{int(rec['b0']['z'])}/{int(rec['fast_done']['z'])}/{int(rec['b1b']['z'])}"
+                            tok_tag = f"b1b={int(rec['b1b']['T_total'])}t"
+                            if "m2_b256" in rec:
+                                verdict += f"/{int(rec['m2_b256']['z'])}"
+                                tok_tag += f",m2={int(rec['probe']['T_probe']) + int(rec['m2_b256']['T_total'])}t"
+                            print(
+                                f"[{split_tag} {done_cnt}/{total_items}] new={n_new} cached={n_cached} "
+                                f"elapsed={elapsed:.1f}s | wall={wall_rate:.2f}s/it eta={eta_s:.0f}s | "
+                                f"{item_slice}:{uid} dt={dt_item:.1f}s z={verdict} {tok_tag}\n"
+                                f"  {_format_running_metrics(completed_rows)}",
+                                flush=True,
+                            )
+                            t_last_log = now
+                        if (
+                            checkpoint_cb is not None
+                            and checkpoint_every > 0
+                            and done_cnt < total_items
+                            and (n_new % checkpoint_every == 0)
+                        ):
+                            checkpoint_cb(
+                                done_cnt,
+                                total_items,
+                                _format_running_metrics(completed_rows),
+                                _format_slice_breakdown(completed_rows),
+                            )
+            rows_out = [existing[str(it["uid"])] for it in items]
+        else:
+            for idx, item in enumerate(items, start=1):
+                uid = item["uid"]
+                item_slice = str(item.get("slice", ""))
+                is_new_item = False
+                dt_item = 0.0
+                try:
+                    if uid in existing:
+                        cached_row = existing[uid]
+                        if _regrade_cached_gsm8k_row(cached_row) and uid in local_rows:
+                            upgraded_existing = True
+                        if include_b512 and full_eval_modes and "m2_b512" not in cached_row:
+                            g1 = run_gate1_lexical(item["prompt"])
+                            cached_row["m2_b512"] = _run_or_reuse_m2_row(
+                                item, g1, cached_row["b1b"], 512, "post_stripped"
+                            )
+                            local_rows[uid] = cached_row
+                            upgraded_existing = True
+                        n_cached += 1
+                        rec = cached_row
+                        rows_out.append(cached_row)
+                    else:
+                        is_new_item = True
+                        rec, dt_item = _eval_new_item(item)
+                        f_append.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        f_append.flush()
+                        existing[uid] = rec
+                        local_rows[uid] = rec
+                        n_new += 1
+                        cum_new_sec += dt_item
+                        rows_out.append(rec)
+                        if n_new % 16 == 0:
+                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+
+                    now = time.perf_counter()
+                    should_log = False
+                    if idx < total_items:
+                        if is_new_item:
+                            should_log = (
+                                idx == 1
+                                or (idx % log_stride == 0)
+                                or ((now - t_last_log) >= 20.0)
+                            )
+                        elif idx % 50 == 0 and (now - t_last_log) >= 15.0:
+                            should_log = True
+
+                    if should_log:
+                        elapsed = now - t_start
+                        avg_s = (cum_new_sec / n_new) if n_new > 0 else 0.0
+                        eta_str = (
+                            f" | avg={avg_s:.1f}s/it eta={avg_s * (total_items - idx):.0f}s"
+                            if n_new > 0
+                            else ""
+                        )
+                        if is_new_item:
+                            verdict = f"{int(rec['b0']['z'])}/{int(rec['fast_done']['z'])}/{int(rec['b1b']['z'])}"
+                            tok_tag = f"b1b={int(rec['b1b']['T_total'])}t"
+                            if "m2_b256" in rec:
+                                verdict += f"/{int(rec['m2_b256']['z'])}"
+                                tok_tag += f",m2={int(rec['probe']['T_probe']) + int(rec['m2_b256']['T_total'])}t"
+                            item_info = (
+                                f" | {item_slice}:{uid} dt={dt_item:.1f}s "
+                                f"z={verdict} {tok_tag}"
+                            )
+                        else:
+                            item_info = f" | {item_slice}:{uid} (cached)"
+                        print(
+                            f"[{split_tag} {idx}/{total_items}] new={n_new} cached={n_cached} "
+                            f"elapsed={elapsed:.1f}s{eta_str}{item_info}\n"
+                            f"  {_format_running_metrics(rows_out)}",
+                            flush=True,
+                        )
+                        t_last_log = now
+                    if (
+                        checkpoint_cb is not None
+                        and checkpoint_every > 0
+                        and is_new_item
+                        and idx < total_items
+                        and (n_new % checkpoint_every == 0)
+                    ):
+                        checkpoint_cb(
+                            idx,
+                            total_items,
+                            _format_running_metrics(rows_out),
+                            _format_slice_breakdown(rows_out),
+                        )
+                except Exception as exc:
+                    print(
+                        hl(
+                            f"[ERROR] Failed in {split_tag} at item {idx}/{total_items} uid={uid}: {exc}",
+                            "red",
+                        ),
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    raise
 
     # Persist backfilled m2_b512 entries atomically without duplicating read-only canonical rows
     if upgraded_existing:
@@ -555,10 +671,12 @@ def run_section6_diagnostics(
     out_dir: pathlib.Path,
     mode_cb: Callable[[str, dict[str, Any]], None] | None = None,
     shard_dir: pathlib.Path | None = None,
+    concurrency: int = 1,
 ) -> dict[str, Any]:
     """Runs Causal Diagnostic Controls (Trace Stripping vs. Post-Think Re-Anchoring) on E_hurt."""
     filler_text = " ".join(x.get("rationale_gold", "") for x in gsm_seed_items)
     filler_ids = engine.tok.encode(filler_text, add_special_tokens=False)
+    eff_conc = max(1, int(concurrency))
 
     # Identify E_hurt: items where thinking directly caused failure (Pass(B0)=1 and Fail(B1b)=0).
     # strict341 is a subset of diag491, so sharing diag_ehurt_cache + diag_controls_cache avoids recompute.
@@ -574,6 +692,7 @@ def run_section6_diagnostics(
             full_eval_modes=False,
             run_calib_tiers=False,
             extra_existing=canon_ehurt,
+            concurrency=eff_conc,
         )
     else:
         cached_rows = cache_split_primitives(
@@ -582,6 +701,7 @@ def run_section6_diagnostics(
             canonical_cache_path,
             full_eval_modes=False,
             run_calib_tiers=False,
+            concurrency=eff_conc,
         )
     for row in cached_rows:
         if int(row["b0"]["z"]) == 1 and int(row["b1b"]["z"]) == 0 and row["b1b"]["t_think"]:
@@ -624,42 +744,62 @@ def run_section6_diagnostics(
         for m in modes:
             t_mode = time.perf_counter()
             all_pass, inh_pass, str_pass = [], [], []
+
+            def _eval_diag_row(row: dict[str, Any], mode_name: str = m) -> dict[str, Any]:
+                uid_r = str(row["item"]["uid"])
+                ans: str | None = None
+                if mode_name == "B2b_post_raw" and can_reuse_b2_post and uid_r in b2a_raw_cache:
+                    g1 = run_gate1_lexical(row["item"]["prompt"])
+                    cb_strip, _ = engine._build_reanchor_for_engine(
+                        False, g1.anchor_clause, "post_stripped"
+                    )
+                    cb_raw, vis_raw = engine._build_reanchor_for_engine(
+                        False, g1.anchor_clause, "post_raw"
+                    )
+                    if cb_strip == cb_raw and vis_raw:
+                        ans = f"{vis_raw}{b2a_raw_cache[uid_r]}"
+                if ans is None:
+                    try:
+                        ans = engine.run_diagnostic_control(
+                            row["item"]["prompt"], row["b1b"]["t_think"], filler_ids, mode=mode_name
+                        )
+                    except Exception as exc:
+                        print(
+                            f"[ERROR] diag control {mode_name} failed at uid={uid_r}: {exc}",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                        raise
+                with _GRADE_LOCK:
+                    g_val = grade_item(row["item"], ans)
+                return {"uid": uid_r, "mode": mode_name, "a_final": ans, "grade": g_val}
+
+            uncached_rows = [row for row in e_hurt if (str(row["item"]["uid"]), m) not in cached_controls]
+            if uncached_rows:
+                if eff_conc > 1:
+                    with ThreadPoolExecutor(max_workers=min(eff_conc, len(uncached_rows))) as pool:
+                        futs_d = [pool.submit(_eval_diag_row, row) for row in uncached_rows]
+                        for fut in as_completed(futs_d):
+                            rec_c = fut.result()
+                            uid_c = str(rec_c["uid"])
+                            if m == "B2a_post_anchor" and can_reuse_b2_post:
+                                b2a_raw_cache[uid_c] = str(rec_c["a_final"])
+                            cached_controls[(uid_c, m)] = rec_c
+                            f_ctrl.write(json.dumps(rec_c, ensure_ascii=False) + "\n")
+                            f_ctrl.flush()
+                else:
+                    for row in uncached_rows:
+                        rec_c = _eval_diag_row(row)
+                        uid_c = str(rec_c["uid"])
+                        if m == "B2a_post_anchor" and can_reuse_b2_post:
+                            b2a_raw_cache[uid_c] = str(rec_c["a_final"])
+                        cached_controls[(uid_c, m)] = rec_c
+                        f_ctrl.write(json.dumps(rec_c, ensure_ascii=False) + "\n")
+                        f_ctrl.flush()
+
             for row in e_hurt:
                 uid = str(row["item"]["uid"])
-                cached = cached_controls.get((uid, m))
-                if cached is None:
-                    ans: str | None = None
-                    if m == "B2b_post_raw" and can_reuse_b2_post and uid in b2a_raw_cache:
-                        g1 = run_gate1_lexical(row["item"]["prompt"])
-                        cb_strip, _ = engine._build_reanchor_for_engine(
-                            False, g1.anchor_clause, "post_stripped"
-                        )
-                        cb_raw, vis_raw = engine._build_reanchor_for_engine(
-                            False, g1.anchor_clause, "post_raw"
-                        )
-                        if cb_strip == cb_raw and vis_raw:
-                            ans = f"{vis_raw}{b2a_raw_cache[uid]}"
-                    if ans is None:
-                        try:
-                            ans = engine.run_diagnostic_control(
-                                row["item"]["prompt"], row["b1b"]["t_think"], filler_ids, mode=m
-                            )
-                        except Exception as exc:
-                            print(
-                                f"[ERROR] diag control {m} failed at uid={uid}: {exc}",
-                                file=sys.stderr,
-                                flush=True,
-                            )
-                            raise
-                    if m == "B2a_post_anchor" and can_reuse_b2_post:
-                        b2a_raw_cache[uid] = ans
-                    g = grade_item(row["item"], ans)
-                    cached = {"uid": uid, "mode": m, "a_final": ans, "grade": g}
-                    cached_controls[(uid, m)] = cached
-                    f_ctrl.write(json.dumps(cached, ensure_ascii=False) + "\n")
-                    f_ctrl.flush()
-                else:
-                    g = cached["grade"]
+                g = cached_controls[(uid, m)]["grade"]
                 all_pass.append(int(g["z"]))
                 if g.get("inhibition_strict_all") is not None:
                     inh_pass.append(int(g["inhibition_strict_all"]))
@@ -723,6 +863,7 @@ def _build_engine(
     reasoning_effort: str | None = None,
     device_map: str | None = None,
     offload_ple_cpu: bool = False,
+    vllm_urls: str | list[str] | None = None,
 ) -> Any:
     if use_mock:
         from scripts.run_smoke_test import MockDualModeEngine
@@ -737,6 +878,23 @@ def _build_engine(
         )
         eng.reasoning_effort = reasoning_effort
         return eng
+    eff_vllm_urls = (
+        parse_vllm_urls(None)
+        if vllm_urls is None
+        else parse_vllm_urls(vllm_urls, allow_env_fallback=False)
+    )
+    if eff_vllm_urls:
+        return CBARRVLLMEngine(
+            model_id,
+            base_urls=eff_vllm_urls,
+            temperature=temperature,
+            top_p=top_p,
+            presence_penalty=presence_penalty,
+            sampling_seed=sampling_seed,
+            local_files_only=local_files_only,
+            stage2_bridge=stage2_bridge,
+            reasoning_effort=reasoning_effort,
+        )
     dev, dtype = resolve_device_and_dtype(device_arg, dtype_arg)
     return CBARRDualModeEngine(
         model_id,
@@ -1297,6 +1455,18 @@ def main() -> None:
         help="Pin Qwen4's 20.5B Per-Layer N-gram Embedding (PLE) table to host CPU RAM while running MoE layers on CUDA GPU(s).",
     )
     parser.add_argument(
+        "--vllm-urls",
+        type=str,
+        default=None,
+        help="Comma-separated OpenAI-compatible vLLM/SGLang server URLs (e.g., http://127.0.0.1:8100,http://127.0.0.1:8101; pass 'none' to disable env fallback).",
+    )
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=0,
+        help="Client-side ThreadPoolExecutor worker count for vLLM/SGLang continuous batching (0 = auto 16*replicas).",
+    )
+    parser.add_argument(
         "--check-fully-cached",
         action="store_true",
         help="Exit 0 immediately if all required canonical/shard caches exist for this model, else exit 1.",
@@ -1353,10 +1523,28 @@ def main() -> None:
             print(f"[merge] Merged shards into {out_dir}: {merged_stats}", flush=True)
 
     t_run_start = time.perf_counter()
+    eff_vllm_urls = (
+        []
+        if args.mock
+        else (
+            parse_vllm_urls(None)
+            if args.vllm_urls is None
+            else parse_vllm_urls(args.vllm_urls, allow_env_fallback=False)
+        )
+    )
+    eff_concurrency = (
+        default_vllm_concurrency(eff_vllm_urls, int(args.concurrency))
+        if eff_vllm_urls
+        else max(1, int(args.concurrency))
+    )
     resolved_runtime = (
         ("mock", "mock")
         if args.mock
-        else resolve_device_and_dtype(device_arg=args.device, dtype_arg=args.dtype)
+        else (
+            (f"vllm({len(eff_vllm_urls)}x,c={eff_concurrency})", "server")
+            if eff_vllm_urls
+            else resolve_device_and_dtype(device_arg=args.device, dtype_arg=args.dtype)
+        )
     )
     prov = get_version_provenance(ROOT)
     training_params = {
@@ -1365,6 +1553,7 @@ def main() -> None:
         "run_id": args.run_id,
         "model": args.model,
         "diag_pool": diag_tag,
+        "backend": "vllm" if eff_vllm_urls else ("mock" if args.mock else "hf"),
         "device": str(resolved_runtime[0]),
         "dtype": str(resolved_runtime[1]),
         "seed": int(args.seed),
@@ -1437,6 +1626,7 @@ def main() -> None:
             reasoning_effort=args.reasoning_effort,
             device_map=args.device_map,
             offload_ple_cpu=bool(args.offload_ple_cpu),
+            vllm_urls=eff_vllm_urls,
         )
 
     if shard_mode:
@@ -1450,6 +1640,7 @@ def main() -> None:
             True,
             calib_seed_only=True,
             extra_existing=_load_uid_map(out_dir / "seed_60_cache.jsonl"),
+            concurrency=eff_concurrency,
         )
         cache_split_primitives(
             engine,
@@ -1458,6 +1649,7 @@ def main() -> None:
             False,
             True,
             extra_existing=_load_uid_map(out_dir / "dev_60_cache.jsonl"),
+            concurrency=eff_concurrency,
         )
         if args.calibrate_only:
             print(
@@ -1476,6 +1668,7 @@ def main() -> None:
             True,
             include_b512=args.include_b512,
             extra_existing=_load_uid_map(out_dir / "eval_450_cache.jsonl"),
+            concurrency=eff_concurrency,
         )
         gsm_seed = [x for x in seed_items if x["dataset"] == "gsm8k"]
         run_section6_diagnostics(
@@ -1485,6 +1678,7 @@ def main() -> None:
             out_dir,
             mode_cb=None,
             shard_dir=shard_dir,
+            concurrency=eff_concurrency,
         )
         shard_sec = round(time.perf_counter() - t_run_start, 2)
         print(
@@ -1499,10 +1693,21 @@ def main() -> None:
 
     t_calib_start = time.perf_counter()
     seed_rows = cache_split_primitives(
-        engine, seed_items, out_dir / "seed_60_cache.jsonl", False, True, calib_seed_only=True
+        engine,
+        seed_items,
+        out_dir / "seed_60_cache.jsonl",
+        False,
+        True,
+        calib_seed_only=True,
+        concurrency=eff_concurrency,
     )
     dev_rows = cache_split_primitives(
-        engine, dev_items, out_dir / "dev_60_cache.jsonl", False, True
+        engine,
+        dev_items,
+        out_dir / "dev_60_cache.jsonl",
+        False,
+        True,
+        concurrency=eff_concurrency,
     )
     for r in seed_rows + dev_rows:
         r["g1"] = run_gate1_lexical(r["item"]["prompt"])
@@ -1591,6 +1796,7 @@ def main() -> None:
         include_b512=args.include_b512,
         checkpoint_every=args.step_checkpoint_every,
         checkpoint_cb=_on_eval_progress if (args.exp_log or args.run_id) else None,
+        concurrency=eff_concurrency,
     )
     if progress_ckpt_path.exists():
         progress_ckpt_path.unlink()
@@ -1801,6 +2007,7 @@ def main() -> None:
             if isinstance(engine, _TokenizerOnlyEngine)
             else (_on_diag_mode_done if (args.exp_log or args.run_id) else None)
         ),
+        concurrency=eff_concurrency,
     )
     t_diag_sec = round(time.perf_counter() - t_diag_start, 2)
     t_total_sec = round(time.perf_counter() - t_run_start, 2)

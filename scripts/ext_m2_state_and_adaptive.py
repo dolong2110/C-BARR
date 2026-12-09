@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import gzip
 import json
 import os
@@ -50,6 +51,7 @@ from scripts.sync_results import model_slug
 from scripts.versioning import get_version_provenance
 from src.engine import is_qwen4_model, run_gate1_lexical
 from src.logfmt import colorize_log_line, fmt_progress_bar, gpu_color, hl, status_badge
+from src.vllm_engine import default_vllm_concurrency, parse_vllm_urls
 from scripts.analyze_and_plot import paired_metric_bootstrap_ci
 from src.metrics import (
     compute_oaa_t,
@@ -704,6 +706,7 @@ def _benchmark_zerotok_e2e_latency(
             use_mock=bool(args.mock),
             dtype_arg=args.dtype,
             local_files_only=bool(args.offline),
+            vllm_urls="",
         )
         try:
             eos_ids = _collect_engine_eos_ids(engine) if _is_native_engine(engine) else set()
@@ -848,6 +851,7 @@ def _ensure_dev60_state_cache(
             presence_penalty=float(scfg["presence_penalty"]),
             sampling_seed=int(scfg["seed"]),
             local_files_only=bool(args.offline),
+            vllm_urls="",
         )
         try:
             with dev_cache.open("a", encoding="utf-8") as fh:
@@ -953,10 +957,28 @@ def _run_worker(
 
         if todo_gpu:
             t0 = time.perf_counter()
-            eff_dev = _pick_single_device(args) if int(args.num_shards) == 1 else args.device
+            raw_vllm = getattr(args, "vllm_urls", None)
+            # CRITICAL GUARD: vLLM is ONLY allowed when skip_state_surgery=True (m2_b512 text pass).
+            # DynamicCache state surgery requires native PyTorch model tensors, so pass vllm_urls="".
+            eff_vllm_urls = (
+                (
+                    parse_vllm_urls(None)
+                    if raw_vllm is None
+                    else parse_vllm_urls(raw_vllm, allow_env_fallback=False)
+                )
+                if (skip_st and not bool(args.mock))
+                else []
+            )
+            eff_conc = (
+                default_vllm_concurrency(eff_vllm_urls, int(getattr(args, "concurrency", 0) or 0))
+                if eff_vllm_urls
+                else 1
+            )
+            eff_dev = _pick_single_device(args) if (int(args.num_shards) == 1 and not eff_vllm_urls) else args.device
+            dev_desc = f"vllm({len(eff_vllm_urls)}x,c={eff_conc})" if eff_vllm_urls else str(eff_dev)
             print(
                 f"[ext_state_adapt] Shard {args.shard_id}/{args.num_shards} ({args.model}): "
-                f"running {len(todo_gpu)} GPU items on {eff_dev}...",
+                f"running {len(todo_gpu)} GPU items on {dev_desc}...",
                 flush=True,
             )
             engine = _build_engine(
@@ -969,33 +991,64 @@ def _run_worker(
                 presence_penalty=float(scfg["presence_penalty"]),
                 sampling_seed=eff_seed,
                 local_files_only=bool(args.offline),
+                vllm_urls=eff_vllm_urls,
             )
             try:
-                for idx, r in enumerate(todo_gpu, start=1):
-                    rec = _run_item_extensions(
-                        engine,
-                        r,
-                        params,
-                        model_id=args.model,
-                        mock=bool(args.mock),
-                        skip_state_surgery=skip_st,
-                        upgrade_v07=bool(args.upgrade_v07),
-                        force_state_surgery=bool(args.force_state_surgery),
-                        existing_ext=existing.get(str(r["item"]["uid"])),
-                    )
-                    f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    f_out.flush()
-                    existing[rec["uid"]] = rec
-                    if idx % 16 == 0:
-                        _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-                    if idx == 1 or idx % 5 == 0 or idx == len(todo_gpu):
-                        el = time.perf_counter() - t0
-                        eta = (el / idx) * (len(todo_gpu) - idx)
-                        print(
-                            f"[ext_state_adapt] Shard {args.shard_id}: {idx}/{len(todo_gpu)} GPU items "
-                            f"(elapsed={el:.0f}s, eta={eta:.0f}s)",
-                            flush=True,
+                if eff_conc > 1:
+                    def _run_one_ext(row_item: dict[str, Any]) -> dict[str, Any]:
+                        return _run_item_extensions(
+                            engine,
+                            row_item,
+                            params,
+                            model_id=args.model,
+                            mock=bool(args.mock),
+                            skip_state_surgery=skip_st,
+                            upgrade_v07=bool(args.upgrade_v07),
+                            force_state_surgery=bool(args.force_state_surgery),
+                            existing_ext=existing.get(str(row_item["item"]["uid"])),
                         )
+
+                    with ThreadPoolExecutor(max_workers=min(eff_conc, len(todo_gpu))) as pool:
+                        futs = [pool.submit(_run_one_ext, r) for r in todo_gpu]
+                        for idx, fut in enumerate(as_completed(futs), start=1):
+                            rec = fut.result()
+                            f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                            f_out.flush()
+                            existing[rec["uid"]] = rec
+                            if idx == 1 or idx % 10 == 0 or idx == len(todo_gpu):
+                                el = time.perf_counter() - t0
+                                eta = (el / idx) * (len(todo_gpu) - idx)
+                                print(
+                                    f"[ext_state_adapt] vLLM: {idx}/{len(todo_gpu)} items "
+                                    f"(elapsed={el:.0f}s, eta={eta:.0f}s)",
+                                    flush=True,
+                                )
+                else:
+                    for idx, r in enumerate(todo_gpu, start=1):
+                        rec = _run_item_extensions(
+                            engine,
+                            r,
+                            params,
+                            model_id=args.model,
+                            mock=bool(args.mock),
+                            skip_state_surgery=skip_st,
+                            upgrade_v07=bool(args.upgrade_v07),
+                            force_state_surgery=bool(args.force_state_surgery),
+                            existing_ext=existing.get(str(r["item"]["uid"])),
+                        )
+                        f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        f_out.flush()
+                        existing[rec["uid"]] = rec
+                        if idx % 16 == 0:
+                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+                        if idx == 1 or idx % 5 == 0 or idx == len(todo_gpu):
+                            el = time.perf_counter() - t0
+                            eta = (el / idx) * (len(todo_gpu) - idx)
+                            print(
+                                f"[ext_state_adapt] Shard {args.shard_id}: {idx}/{len(todo_gpu)} GPU items "
+                                f"(elapsed={el:.0f}s, eta={eta:.0f}s)",
+                                flush=True,
+                            )
             finally:
                 dev_s = str(getattr(engine, "device", "cpu"))
                 del engine
@@ -1080,6 +1133,8 @@ def main() -> None:
         default=90,
         help="Max phi_plan items to benchmark for end-to-end M2-ZeroTok latency (0=all).",
     )
+    parser.add_argument("--vllm-urls", type=str, default=None)
+    parser.add_argument("--concurrency", type=int, default=0)
     parser.add_argument("--keep-shards", action="store_true")
     args = parser.parse_args()
 
@@ -1125,7 +1180,16 @@ def main() -> None:
         f"(upgrade_v07={bool(args.upgrade_v07)}, latency_bench={bool(args.benchmark_latency)})",
         flush=True,
     )
-    if not remaining_gpu or args.mock or str(args.shards).strip() == "1":
+    eff_vllm_main = (
+        (
+            parse_vllm_urls(None)
+            if args.vllm_urls is None
+            else parse_vllm_urls(args.vllm_urls, allow_env_fallback=False)
+        )
+        if (skip_st_main and not args.mock)
+        else []
+    )
+    if not remaining_gpu or args.mock or str(args.shards).strip() == "1" or bool(eff_vllm_main):
         args.num_shards = 1
         args.shard_id = 0
         _run_worker(args, seed_rows, dev_rows, eval_rows, model_dir)

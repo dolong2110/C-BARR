@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import inspect
 import json
@@ -14,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from typing import Any
 
@@ -41,6 +43,7 @@ from scripts.sync_results import model_slug
 from scripts.versioning import get_version_provenance
 from src.engine import run_gate1_lexical
 from src.graders import has_4gram_repetition_loop, has_cot_spillover
+from src.vllm_engine import default_vllm_concurrency, parse_vllm_urls
 from src.logfmt import (
     colorize_log_line,
     colors_enabled,
@@ -315,6 +318,9 @@ def _eval_single_ifbench_inst(
     return bool(checker.check_following(candidate))
 
 
+_IFB_GRADE_LOCK = threading.Lock()
+
+
 def grade_ifbench_response(
     item: dict[str, Any],
     run_rec: dict[str, Any],
@@ -325,39 +331,40 @@ def grade_ifbench_response(
     inst_ids = list(item["instruction_id_list"])
     kwargs_list = list(item["kwargs"])
 
-    if registry is None:
-        strict_flags = _grade_ifbench_mock(item, final_answer)
-        loose_flags = strict_flags
-    else:
-        random.seed(0)
-        try:
-            from langdetect import DetectorFactory
-
-            DetectorFactory.seed = 0
-        except Exception:
-            pass
-        if not final_answer.strip():
-            strict_flags = [False for _ in inst_ids]
-            loose_flags = [False for _ in inst_ids]
+    with _IFB_GRADE_LOCK:
+        if registry is None:
+            strict_flags = _grade_ifbench_mock(item, final_answer)
+            loose_flags = strict_flags
         else:
-            loose_cand = _strip_markdown_wrapping(final_answer)
-            variants = [
-                final_answer,
-                loose_cand,
-                "\n".join(final_answer.splitlines()[1:]).strip() if "\n" in final_answer else final_answer,
-            ]
-            strict_flags = [
-                _eval_single_ifbench_inst(registry, iid, kw, item["prompt"], final_answer)
-                for iid, kw in zip(inst_ids, kwargs_list)
-            ]
-            loose_flags = [
-                any(
-                    _eval_single_ifbench_inst(registry, iid, kw, item["prompt"], cand)
-                    for cand in variants
-                    if cand
-                )
-                for iid, kw in zip(inst_ids, kwargs_list)
-            ]
+            random.seed(0)
+            try:
+                from langdetect import DetectorFactory
+
+                DetectorFactory.seed = 0
+            except Exception:
+                pass
+            if not final_answer.strip():
+                strict_flags = [False for _ in inst_ids]
+                loose_flags = [False for _ in inst_ids]
+            else:
+                loose_cand = _strip_markdown_wrapping(final_answer)
+                variants = [
+                    final_answer,
+                    loose_cand,
+                    "\n".join(final_answer.splitlines()[1:]).strip() if "\n" in final_answer else final_answer,
+                ]
+                strict_flags = [
+                    _eval_single_ifbench_inst(registry, iid, kw, item["prompt"], final_answer)
+                    for iid, kw in zip(inst_ids, kwargs_list)
+                ]
+                loose_flags = [
+                    any(
+                        _eval_single_ifbench_inst(registry, iid, kw, item["prompt"], cand)
+                        for cand in variants
+                        if cand
+                    )
+                    for iid, kw in zip(inst_ids, kwargs_list)
+                ]
 
     out = dict(run_rec)
     out["follow_strict_list"] = strict_flags
@@ -1032,27 +1039,57 @@ def _run_worker(
 
     t0 = time.perf_counter()
     if todo:
+        raw_vllm = getattr(args, "vllm_urls", None)
+        eff_vllm_urls = (
+            []
+            if bool(args.mock)
+            else (
+                parse_vllm_urls(None)
+                if raw_vllm is None
+                else parse_vllm_urls(raw_vllm, allow_env_fallback=False)
+            )
+        )
+        eff_conc = (
+            default_vllm_concurrency(eff_vllm_urls, int(getattr(args, "concurrency", 0) or 0))
+            if eff_vllm_urls
+            else 1
+        )
         engine = _build_engine(
             args.model,
             args.device,
             use_mock=bool(args.mock),
             dtype_arg=args.dtype,
             local_files_only=bool(args.local_files_only),
+            vllm_urls=eff_vllm_urls,
         )
         try:
             with cache_path.open("a", encoding="utf-8") as f_out:
-                for i, item in enumerate(todo, start=1):
-                    row = _run_ifbench_item(engine, item, params, registry)
-                    f_out.write(json.dumps(row, ensure_ascii=False) + "\n")
-                    f_out.flush()
-                    existing_by_uid[item["uid"]] = row
-                    if i % 16 == 0:
-                        _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
-                    if i == len(todo) or i % 25 == 0:
-                        print(
-                            f"[ext_ifbench] Shard {args.shard_id}: {i}/{len(todo)} new items ({time.perf_counter()-t0:.1f}s)",
-                            flush=True,
-                        )
+                if eff_conc > 1:
+                    with ThreadPoolExecutor(max_workers=min(eff_conc, len(todo))) as pool:
+                        futs = [pool.submit(_run_ifbench_item, engine, it, params, registry) for it in todo]
+                        for i, fut in enumerate(as_completed(futs), start=1):
+                            row = fut.result()
+                            f_out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                            f_out.flush()
+                            existing_by_uid[str(row["item"]["uid"])] = row
+                            if i == len(todo) or i % 25 == 0:
+                                print(
+                                    f"[ext_ifbench] vLLM: {i}/{len(todo)} new items ({time.perf_counter()-t0:.1f}s)",
+                                    flush=True,
+                                )
+                else:
+                    for i, item in enumerate(todo, start=1):
+                        row = _run_ifbench_item(engine, item, params, registry)
+                        f_out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                        f_out.flush()
+                        existing_by_uid[item["uid"]] = row
+                        if i % 16 == 0:
+                            _release_accelerator_cache(str(getattr(engine, "device", "cpu")))
+                        if i == len(todo) or i % 25 == 0:
+                            print(
+                                f"[ext_ifbench] Shard {args.shard_id}: {i}/{len(todo)} new items ({time.perf_counter()-t0:.1f}s)",
+                                flush=True,
+                            )
         finally:
             try:
                 dev_s = str(getattr(engine, "device", "cpu"))
@@ -1118,6 +1155,8 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--safety-mult", type=float, default=1.0)
     ap.add_argument("--max-retries", type=int, default=2)
     ap.add_argument("--keep-shards", action="store_true")
+    ap.add_argument("--vllm-urls", default=None)
+    ap.add_argument("--concurrency", type=int, default=0)
     ap.add_argument("--shard-id", type=int, default=0)
     ap.add_argument("--num-shards", type=int, default=1)
     ap.add_argument("--shard-cache-override", default="")
@@ -1146,10 +1185,22 @@ def main() -> None:
         ok = summary_path.is_file() and all(it["uid"] in cached_uids for it in items)
         raise SystemExit(0 if ok else 1)
 
+    eff_vllm_main = (
+        []
+        if args.mock
+        else (
+            parse_vllm_urls(None)
+            if args.vllm_urls is None
+            else parse_vllm_urls(args.vllm_urls, allow_env_fallback=False)
+        )
+    )
     is_sub = bool(args.shard_cache_override) or int(args.num_shards) > 1
-    if not is_sub and (str(args.shards).lower() == "auto" or int(args.shards) > 1):
+    if not is_sub and not eff_vllm_main and (str(args.shards).lower() == "auto" or int(args.shards) > 1):
         _run_multi_shard(args, items, out_dir, summary_path)
     else:
+        if eff_vllm_main:
+            args.num_shards = 1
+            args.shard_id = 0
         _run_worker(args, items, out_dir, summary_path)
 
 

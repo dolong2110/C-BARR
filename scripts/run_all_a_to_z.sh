@@ -39,6 +39,10 @@ set -euo pipefail
 #   --offload-ple-cpu        Offload Qwen 4's 20.5B PLE table to host CPU RAM
 #   --qwen4-reasoning-effort <low|high|xhigh>
 #   --with-qwen4-sampling / --no-qwen4-sampling
+#   --backend <auto|vllm|sglang|hf>   Inference backend for Stage 5 Qwen 4 (default: auto)
+#   --mtp                             Enable Qwen 4 MTP speculative decoding under vLLM
+#   --vllm-concurrency <N>            Client-side request concurrency for vLLM/SGLang
+#   --install-vllm                    Auto-install vLLM if missing before Stage 5
 #   --install-mamba-ssm      Install mamba-ssm fast kernel before Nemotron stage
 # ==============================================================================
 
@@ -70,6 +74,10 @@ OFFLOAD_PLE_CPU=0
 QWEN4_REASONING_EFFORT=""
 QWEN4_SAMPLING="auto"
 INSTALL_MAMBA_SSM=0
+QWEN4_BACKEND="auto"
+QWEN4_MTP=0
+QWEN4_VLLM_CONCURRENCY=0
+INSTALL_VLLM=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -86,6 +94,10 @@ while [ "$#" -gt 0 ]; do
     --qwen4-reasoning-effort) QWEN4_REASONING_EFFORT="$2"; shift 2 ;;
     --with-qwen4-sampling) QWEN4_SAMPLING="on"; shift ;;
     --no-qwen4-sampling) QWEN4_SAMPLING="off"; shift ;;
+    --backend) QWEN4_BACKEND="$2"; shift 2 ;;
+    --mtp|--enable-mtp) QWEN4_MTP=1; shift ;;
+    --vllm-concurrency|--concurrency) QWEN4_VLLM_CONCURRENCY="$2"; shift 2 ;;
+    --install-vllm) INSTALL_VLLM=1; shift ;;
     --install-mamba-ssm) INSTALL_MAMBA_SSM=1; shift ;;
     --gpu-boost)
       GPU_BOOST=1
@@ -261,12 +273,16 @@ if [ "$RUN_QWEN4" -eq 1 ]; then
     --data-dir "$DATA_DIR"
     --shards "$SHARDS_ARG"
     --workers-per-gpu "$WORKERS_PER_GPU"
+    --backend "$QWEN4_BACKEND"
   )
   [ "$GPU_BOOST" -eq 1 ] && Q4_FLAGS+=(--gpu-boost)
   [ -n "$GPU_IDS" ] && Q4_FLAGS+=(--gpu "$GPU_IDS")
   [ -n "$HF_HOME_ARG" ] && Q4_FLAGS+=(--hf-home "$HF_HOME_ARG")
   [ "$OFFLOAD_PLE_CPU" -eq 1 ] && Q4_FLAGS+=(--offload-ple-cpu)
   [ -n "$QWEN4_REASONING_EFFORT" ] && Q4_FLAGS+=(--reasoning-effort "$QWEN4_REASONING_EFFORT")
+  [ "$QWEN4_MTP" -eq 1 ] && Q4_FLAGS+=(--mtp)
+  [ "$QWEN4_VLLM_CONCURRENCY" -gt 0 ] && Q4_FLAGS+=(--concurrency "$QWEN4_VLLM_CONCURRENCY")
+  [ "$INSTALL_VLLM" -eq 1 ] && Q4_FLAGS+=(--install-vllm)
   if [ "$QWEN4_SAMPLING" = "on" ] || { [ "$QWEN4_SAMPLING" = "auto" ] && [ "$IS_MOCK" -eq 0 ]; }; then
     Q4_FLAGS+=(--with-sampling)
   fi
