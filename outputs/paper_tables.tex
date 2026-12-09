@@ -53,6 +53,7 @@ Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$) & 92.0 &
 \texttt{Qwen3.5-2B} & 18 DeltaNet + 6 Attn & 1.1 & 52.7 & 82.4 & 80.2 & 7.6 & 67.7 & 13.7 & \textbf{69.6} & 79.7 \\
 \texttt{Qwen3.5-4B} & 24 DeltaNet + 8 Attn & 0.7 & 50.0 & 58.4 & 63.8 & 2.7 & 84.1 & 30.2 & \textbf{84.6} & 79.2 \\
 \texttt{Qwen3.5-9B} & 24 DeltaNet + 8 Attn & 0.9 & 43.8 & 51.3 & 53.1 & 2.4 & 87.5 & 38.3 & \textbf{86.0} & 77.2 \\
+\texttt{Qwen4-35B-A3B-FP8} & 30 DeltaNet + 10 QSA (MoE-FP8) & 8.2 & 11.6 & 6.9 & 5.3 & 1.1 & 82.0 & 75.7 & \textbf{82.2} & 42.9 \\
 \texttt{Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn & 4.2 & 13.1 & 21.1 & 16.7 & 3.3 & 74.8 & 60.8 & \textbf{72.6} & 72.1 \\
 \midrule
 \texttt{Qwen3-4B} & 36 Full GQA (Same-Family) & 3.6 & 18.0 & 51.1 & 16.2 & 4.7 & 82.3 & 69.6 & \textbf{82.3} & 73.0 \\
@@ -64,7 +65,7 @@ Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$) & 92.0 &
 % Table 3: Section 7 Causal Diagnostic Control on E_hurt
 \begin{table}[t]
 \centering
-\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts ($E_{\text{hurt}}$) comparing Trace Stripping (\textbf{C-Strip}) vs.\ Post-\texttt{</think>} Turn-Bridge Re-Anchoring (\textbf{C-Post}) across hybrid DeltaNet (\texttt{Qwen3.5-4B}), same-family dense GQA (\texttt{Qwen3-4B}), and cross-family dense GQA (\texttt{SmolLM3-3B}). Pooled (\texttt{diag\_491}): \textbf{C-Strip} $= 100.0\%$ (610/610), \textbf{C-Post} $= 87.9\%$ (536/610), $p_{\text{mid},\text{Post vs Strip}}=5.29 \times 10^{-23}$, $p_{\text{mid},\text{Post vs B1b}}=4.45 \times 10^{-162}$.}
+\caption{Strict prompt-level recovery (\% and exact $k/n$) on held-out IFEval ``Hurt'' prompts ($E_{\text{hurt}}$) comparing Trace Stripping (\textbf{C-Strip}) vs.\ Post-\texttt{</think>} Turn-Bridge Re-Anchoring (\textbf{C-Post}) across hybrid DeltaNet (\texttt{Qwen3.5-4B}), same-family dense GQA (\texttt{Qwen3-4B}), and cross-family dense GQA (\texttt{SmolLM3-3B}). Pooled (\texttt{diag\_491}): \textbf{C-Strip} $= 100.0\%$ (688/688), \textbf{C-Post} $= 85.9\%$ (591/688), $p_{\text{mid},\text{Post vs Strip}}=6.31 \times 10^{-30}$, $p_{\text{mid},\text{Post vs B1b}}=1.23 \times 10^{-178}$.}
 \label{tab:diagnostic_control}
 \resizebox{\textwidth}{!}{%
 {\setlength{\tabcolsep}{3.2pt}
@@ -92,7 +93,7 @@ C-Cut: Intra-Trace Cut (No Anchor) & Halves distance; keeps early priming & 86.3
 % Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions (Qwen/Qwen3.5-4B)
 \begin{table}[t!]
 \centering
-\caption{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{1,4,8,16,32\}$ on \texttt{Qwen3.5-4B}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{\text{hurt}}$ (with $\alpha=0.00$ isolating clean \texttt{</think>} closure on DeltaNet / Mamba-2 Blend), \texttt{IFEval++} and \texttt{Qwen3.5-9B} LLM-rewrite paraphrase F1, Stage-2 \texttt{solve\_first} bridge replays, published external baselines and empirical \textbf{C-BARR + PromptRep} composition across all 4 anchors (complementary to Table~\ref{tab:main_results}), and \textbf{M2-ZeroTok} (regular / Strict-$B\!=\!0$) and \textbf{M2-Adapt} (plus $\texttt{dev\_60}$-calibrated \textbf{Adapt+State}) auxiliary metrics.}
+\caption{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{1,4,8,16,32\}$ on \texttt{Qwen3.5-4B}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{\text{hurt}}$ (with $\alpha=0.00$ isolating clean \texttt{</think>} closure on DeltaNet / Mamba-2 Blend), \texttt{IFEval++} and \texttt{Qwen3.5-9B} LLM-rewrite paraphrase F1, Stage-2 \texttt{solve\_first} bridge replays, published external baselines and empirical \textbf{C-BARR + PromptRep} composition across all 5 anchors (complementary to Table~\ref{tab:main_results}), and \textbf{M2-ZeroTok} (regular / Strict-$B\!=\!0$) and \textbf{M2-Adapt} (plus $\texttt{dev\_60}$-calibrated \textbf{Adapt+State}) auxiliary metrics.}
 \label{tab:extensions_w7}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
@@ -105,6 +106,7 @@ Gate-2 Probe ($K=8$) & $\tau^*=0.850$ & 84.7 & 85.1 & 78.0 & 356 \\
 Gate-2 Probe ($K=16$) & $\tau^*=0.575$ & 84.5 & 85.1 & 78.0 & 358 \\
 Gate-2 Probe ($K=32$, full) & $\tau^*=0.650$ & 84.6 & 84.9 & 77.7 & 360 \\
 Prefill MLP (\texttt{Qwen3.5-4B}) & Zero-Gen ($\tau^*=0.525$) & 84.1 & 84.9 & 77.8 & 357 \\
+Prefill MLP (\texttt{Qwen4-35B-A3B-FP8}) & Zero-Gen ($\tau^*=0.850$) & 82.9 & 83.1 & 77.3 & 291 \\
 Prefill MLP (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Zero-Gen ($\tau^*=0.850$) & 72.6 & 76.9 & 72.2 & 233 \\
 Prefill MLP (\texttt{Qwen3-4B}) & Zero-Gen ($\tau^*=0.850$) & 82.8 & 82.9 & 76.4 & 325 \\
 Prefill MLP (\texttt{SmolLM3-3B}) & Zero-Gen ($\tau^*=0.850$) & 66.8 & 69.6 & 63.4 & 308 \\
@@ -116,6 +118,11 @@ DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 0.25$ & 95.2 & 97.8 & 97.4 & 33
 DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 0.50$ & 95.2 & 98.5 & 96.1 & 336 \\
 DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 0.75$ & 94.0 & 97.8 & 94.8 & 336 \\
 DeltaNet Blend (\texttt{Qwen3.5-4B}) & $\alpha = 1.00$ & 91.7 & 94.8 & 93.5 & 336 \\
+DeltaNet Blend (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.00$ & 57.7 & 63.6 & 66.7 & 78 \\
+DeltaNet Blend (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.25$ & 60.3 & 75.8 & 70.0 & 78 \\
+DeltaNet Blend (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.50$ & 59.0 & 72.7 & 70.0 & 78 \\
+DeltaNet Blend (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.75$ & 73.1 & 81.8 & 80.0 & 78 \\
+DeltaNet Blend (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 1.00$ & 69.2 & 66.7 & 73.3 & 78 \\
 Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.00$ & 85.4 & 84.4 & 94.1 & 137 \\
 Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.25$ & 86.1 & 82.2 & 94.1 & 137 \\
 Mamba-2 Blend (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.50$ & 89.1 & 88.9 & 94.1 & 137 \\
@@ -126,6 +133,11 @@ DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.25$ & 88.1 & 96.3 & 92.3 & 
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.50$ & 89.9 & 95.5 & 93.5 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 0.75$ & 91.7 & 95.5 & 93.5 & 336 \\
 DeltaNet Conv+KV (\texttt{Qwen3.5-4B}) & $\alpha = 1.00$ & 95.8 & 98.5 & 98.7 & 336 \\
+DeltaNet Conv+KV (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.00$ & 66.7 & 69.7 & 73.3 & 78 \\
+DeltaNet Conv+KV (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.25$ & 76.9 & 87.9 & 83.3 & 78 \\
+DeltaNet Conv+KV (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.50$ & 75.6 & 78.8 & 86.7 & 78 \\
+DeltaNet Conv+KV (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 0.75$ & 88.5 & 90.9 & 100.0 & 78 \\
+DeltaNet Conv+KV (\texttt{Qwen4-35B-A3B-FP8}) & $\alpha = 1.00$ & 83.3 & 87.9 & 90.0 & 78 \\
 Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.00$ & 89.1 & 95.6 & 97.1 & 137 \\
 Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.25$ & 90.5 & 95.6 & 98.5 & 137 \\
 Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.50$ & 89.8 & 95.6 & 98.5 & 137 \\
@@ -138,6 +150,7 @@ Gate-1 Regex Screen (Model-Agnostic) & Orig.\ $\to$ \texttt{IFEval++} & 86.0 $\t
 Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 81.9 $\to$ 82.6 & 73.8 $\to$ 75.7 & Hidden $L/2$ & 450 \\
 Gate-1 Regex Screen (LLM-Para) & Orig.\ $\to$ LLM Rewrite & 86.0 $\to$ 60.9 & 86.7 $\to$ 64.0 & Lexical Rules & 450 \\
 Prefill MLP Probe (\texttt{Qwen3.5-4B}) & Orig.\ $\to$ LLM Rewrite & 81.9 $\to$ 79.8 & 73.8 $\to$ 70.7 & Hidden $L/2$ & 450 \\
+Prefill MLP Probe (\texttt{Qwen4-35B-A3B-FP8}) & Orig.\ $\to$ \texttt{IFEval++} & 78.4 $\to$ 79.3 & 77.3 $\to$ 76.7 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Orig.\ $\to$ \texttt{IFEval++} & 86.4 $\to$ 88.5 & 77.8 $\to$ 77.8 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Orig.\ $\to$ LLM Rewrite & 86.4 $\to$ 86.2 & 77.8 $\to$ 72.3 & Hidden $L/2$ & 450 \\
 Prefill MLP Probe (\texttt{Qwen3-4B}) & Orig.\ $\to$ \texttt{IFEval++} & 82.3 $\to$ 84.1 & 77.3 $\to$ 78.0 & Hidden $L/2$ & 450 \\
@@ -149,6 +162,11 @@ Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.
 \midrule
 M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 85.7 & $\text{OAA}_{250}$ 86.0 & Tok 351 ($\Delta\text{PR}_0$ $+0.0$\,pp, $p=0.77$) & 450 \\
 M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 86.9 & $\text{OAA}_{250}$ 44.7 & Tok 621 ($\Delta\text{PR}_0$ $+1.2$\,pp, $p=0.30$) & 450 \\
+\texttt{s1} Budget Force ($B=250$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 79.7 & $\text{OAA}_{250}$ 81.6 & Tok 407 ($\Delta\mathbf{M2}$ $+2.4$\,pp, $p=0.51$) & 450 \\
+Prompt Rep.\ ($B=0$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 84.6 & $\text{OAA}_{250}$ 85.8 & Tok 225 ($\Delta\mathbf{M2}$ $-2.4$\,pp, $p=0.10$) & 450 \\
+Prompt Rep.\ ($B=250$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 79.3 & $\text{OAA}_{250}$ 81.6 & Tok 406 ($\Delta\mathbf{M2}$ $+2.8$\,pp, $p=0.55$) & 450 \\
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen4-35B-A3B-FP8}) & Composed C-BARR & Macro 84.5 & $\text{OAA}_{250}$ 85.1 & Tok 303 ($\Delta\text{PR}_0$ $-0.1$\,pp, $p=0.66$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen4-35B-A3B-FP8}) & Composed C-BARR & Macro 80.6 & $\text{OAA}_{250}$ 81.3 & Tok 406 ($\Delta\text{PR}_0$ $-4.1$\,pp, $p=0.0722$) & 450 \\
 \texttt{s1} Budget Force ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 58.9 & $\text{OAA}_{250}$ 62.9 & Tok 486 ($\Delta\mathbf{M2}$ $+13.7$\,pp, $p=4.17 \times 10^{-9}$) & 450 \\
 Prompt Rep.\ ($B=0$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 66.9 & $\text{OAA}_{250}$ 71.3 & Tok 204 ($\Delta\mathbf{M2}$ $+5.7$\,pp, $p=0.0035$) & 450 \\
 Prompt Rep.\ ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 57.2 & $\text{OAA}_{250}$ 61.6 & Tok 483 ($\Delta\mathbf{M2}$ $+15.4$\,pp, $p=8.48 \times 10^{-12}$) & 450 \\
@@ -173,6 +191,8 @@ M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 86.9 & $\text{OAA}_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 / Str.\ 87.7 & $\text{OAA}_{250}$ 86.4 & Tok 385 / 374 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 88.5 & $\text{OAA}_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen4-35B-A3B-FP8}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 70.4 / Str.\ 76.6 & $\text{OAA}_{250}$ 76.0 & Tok 396 / 340 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen4-35B-A3B-FP8}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 80.3 & $\text{OAA}_{512}$ 82.0 & Tok 406 ($p=0.0385$) & 450 \\
 M2-ZeroTok State (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 / Str.\ 78.4 & $\text{OAA}_{250}$ 83.3 & Tok 245 / 225 & 450 \\
 M2-Adapt Multi-Cap (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 74.0 / St.\ 79.0 & $\text{OAA}_{512}$ 57.1 & Tok 389 / 384 ($p=1.65 \times 10^{-6}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 / Str.\ 81.4 & $\text{OAA}_{250}$ 80.9 & Tok 346 / 330 & 450 \\
@@ -186,7 +206,7 @@ M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B_{\text{think}} \in \{0,\dots,512\}
 % Table 5 (Appendix B): OOD IFBench_test, Optional Sampled Regime, and L2 C Sensitivity
 \begin{table}[t!]
 \centering
-\caption{Robustness checks: (A) zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen rules); (B) $k$-seed stochastic anti-repetition validation ($T=0.6, p=0.95, \text{pen.}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (default)}, 0.5, 1.0\}$ across all 7 backbones.}
+\caption{Robustness checks: (A) zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen rules); (B) $k$-seed stochastic anti-repetition validation ($T=0.6, p=0.95, \text{pen.}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (default)}, 0.5, 1.0\}$ across all 8 backbones.}
 \label{tab:appendix_b_robustness}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
@@ -196,6 +216,9 @@ M2-Adapt Multi-Cap (\texttt{SmolLM3-3B}) & $B_{\text{think}} \in \{0,\dots,512\}
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B0} & 28.7\% (86/300) & 31.7\% / 28.7\% & 21.0\% / 386 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B1b} & 2.0\% (6/300) & 2.0\% / 0.0\% & $-38.7\%$ / 2034 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{M2} & 31.3\% (94/300) & 35.2\% / 31.3\% & 22.5\% / 443 & $p_{\text{exact}}=1.73 \times 10^{-24}$ (vs.\ B1b) \\
+A: IFBench OOD (\texttt{Qwen4-35B-A3B-FP8}) & \textbf{B0} & 21.0\% (63/300) & 24.7\% / 21.0\% & 11.3\% / 484 & $N=300$ \\
+A: IFBench OOD (\texttt{Qwen4-35B-A3B-FP8}) & \textbf{B1b} & 26.0\% (78/300) & 25.3\% / 3.7\% & $-7.9\%$ / 1694 & $N=300$ \\
+A: IFBench OOD (\texttt{Qwen4-35B-A3B-FP8}) & \textbf{M2} & 28.7\% (86/300) & 32.3\% / 28.7\% & 14.5\% / 708 & $p_{\text{exact}}=0.34$ (vs.\ B1b) \\
 A: IFBench OOD (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & \textbf{B0} & 21.7\% (65/300) & 23.8\% / 21.7\% & 14.9\% / 340 & $N=300$ \\
 A: IFBench OOD (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & \textbf{B1b} & 18.3\% (55/300) & 19.2\% / 0.0\% & $-6.6\%$ / 1245 & $N=300$ \\
 A: IFBench OOD (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & \textbf{M2} & 22.7\% (68/300) & 25.0\% / 22.7\% & 14.6\% / 404 & $p_{\text{exact}}=0.0596$ (vs.\ B1b) \\
@@ -227,6 +250,10 @@ C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.1$ & 85.9\% & 85.8\% & 78.1\% / 382 & 
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.25$ (default) & 86.0\% & 86.0\% & 78.4\% / 380 & $\tau^*=0.475$, $\|w\|_2=1.70$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.5$ & 85.9\% & 85.8\% & 78.2\% / 379 & $\tau^*=0.500$, $\|w\|_2=2.27$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=1.0$ & 86.0\% & 86.0\% & 78.7\% / 366 & $\tau^*=0.550$, $\|w\|_2=2.88$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.1$ & 82.1\% & 82.7\% & 76.0\% / 332 & $\tau^*=0.400$, $\|w\|_2=1.29$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.25$ (default) & 82.2\% & 82.9\% & 76.2\% / 334 & $\tau^*=0.375$, $\|w\|_2=1.83$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.5$ & 82.9\% & 83.1\% & 77.3\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.31$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=1.0$ & 82.9\% & 83.1\% & 77.3\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.83$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.1$ & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=1.48$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.25$ (default) & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=2.44$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.5$ & 72.6\% & 76.9\% & 72.2\% / 232 & $\tau^*=0.850$, $\|w\|_2=3.41$ \\

@@ -1,0 +1,78 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B-FP8",
+  "n_ehurt": 78,
+  "blend_conv_state": false,
+  "evict_think_kv": false,
+  "alphas": {
+    "0.00": {
+      "alpha": 0.0,
+      "n_ehurt": 78,
+      "n_blended_layers": 30,
+      "n_blended_conv": 0,
+      "n_evicted_kv": 0,
+      "overall_recovery_pct": 57.692307692307686,
+      "overall_wilson_ci95": [
+        46.62155558337249,
+        68.04093965182452
+      ],
+      "inhibition_recovery_pct": 63.63636363636363,
+      "structural_recovery_pct": 66.66666666666666
+    },
+    "0.25": {
+      "alpha": 0.25,
+      "n_ehurt": 78,
+      "n_blended_layers": 30,
+      "n_blended_conv": 0,
+      "n_evicted_kv": 0,
+      "overall_recovery_pct": 60.256410256410255,
+      "overall_wilson_ci95": [
+        49.16185829131174,
+        70.3881353556176
+      ],
+      "inhibition_recovery_pct": 75.75757575757575,
+      "structural_recovery_pct": 70.0
+    },
+    "0.50": {
+      "alpha": 0.5,
+      "n_ehurt": 78,
+      "n_blended_layers": 30,
+      "n_blended_conv": 0,
+      "n_evicted_kv": 0,
+      "overall_recovery_pct": 58.97435897435898,
+      "overall_wilson_ci95": [
+        47.88814988858342,
+        69.21809455247977
+      ],
+      "inhibition_recovery_pct": 72.72727272727273,
+      "structural_recovery_pct": 70.0
+    },
+    "0.75": {
+      "alpha": 0.75,
+      "n_ehurt": 78,
+      "n_blended_layers": 30,
+      "n_blended_conv": 0,
+      "n_evicted_kv": 0,
+      "overall_recovery_pct": 73.07692307692307,
+      "overall_wilson_ci95": [
+        62.32309980448737,
+        81.66438590110367
+      ],
+      "inhibition_recovery_pct": 81.81818181818183,
+      "structural_recovery_pct": 80.0
+    },
+    "1.00": {
+      "alpha": 1.0,
+      "n_ehurt": 78,
+      "n_blended_layers": 30,
+      "n_blended_conv": 0,
+      "n_evicted_kv": 0,
+      "overall_recovery_pct": 69.23076923076923,
+      "overall_wilson_ci95": [
+        58.28816664359987,
+        78.36807144439265
+      ],
+      "inhibition_recovery_pct": 66.66666666666666,
+      "structural_recovery_pct": 73.33333333333333
+    }
+  }
+}

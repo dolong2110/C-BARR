@@ -2,7 +2,7 @@
 % Table 5 (Appendix B): OOD IFBench_test, Optional Sampled Regime, and L2 C Sensitivity
 \begin{table}[t!]
 \centering
-\caption{Robustness checks: (A) zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen rules); (B) $k$-seed stochastic anti-repetition validation ($T=0.6, p=0.95, \text{pen.}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (default)}, 0.5, 1.0\}$ across all 7 backbones.}
+\caption{Robustness checks: (A) zero-refit OOD generalization on \texttt{allenai/IFBench\_test} ($N=300$ prompts, 58 unseen rules); (B) $k$-seed stochastic anti-repetition validation ($T=0.6, p=0.95, \text{pen.}=1.5$, mean $\pm$ SD); (C) Gate-2 L2 inverse regularization sensitivity $C \in \{0.1, 0.25\text{ (default)}, 0.5, 1.0\}$ across all 8 backbones.}
 \label{tab:appendix_b_robustness}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
@@ -12,6 +12,9 @@
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B0} & 28.7\% (86/300) & 31.7\% / 28.7\% & 21.0\% / 386 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{B1b} & 2.0\% (6/300) & 2.0\% / 0.0\% & $-38.7\%$ / 2034 & $N=300$ \\
 A: IFBench OOD (\texttt{Qwen3.5-4B}) & \textbf{M2} & 31.3\% (94/300) & 35.2\% / 31.3\% & 22.5\% / 443 & $p_{\text{exact}}=1.73 \times 10^{-24}$ (vs.\ B1b) \\
+A: IFBench OOD (\texttt{Qwen4-35B-A3B-FP8}) & \textbf{B0} & 21.0\% (63/300) & 24.7\% / 21.0\% & 11.3\% / 484 & $N=300$ \\
+A: IFBench OOD (\texttt{Qwen4-35B-A3B-FP8}) & \textbf{B1b} & 26.0\% (78/300) & 25.3\% / 3.7\% & $-7.9\%$ / 1694 & $N=300$ \\
+A: IFBench OOD (\texttt{Qwen4-35B-A3B-FP8}) & \textbf{M2} & 28.7\% (86/300) & 32.3\% / 28.7\% & 14.5\% / 708 & $p_{\text{exact}}=0.34$ (vs.\ B1b) \\
 A: IFBench OOD (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & \textbf{B0} & 21.7\% (65/300) & 23.8\% / 21.7\% & 14.9\% / 340 & $N=300$ \\
 A: IFBench OOD (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & \textbf{B1b} & 18.3\% (55/300) & 19.2\% / 0.0\% & $-6.6\%$ / 1245 & $N=300$ \\
 A: IFBench OOD (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & \textbf{M2} & 22.7\% (68/300) & 25.0\% / 22.7\% & 14.6\% / 404 & $p_{\text{exact}}=0.0596$ (vs.\ B1b) \\
@@ -43,6 +46,10 @@ C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.1$ & 85.9\% & 85.8\% & 78.1\% / 382 & 
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.25$ (default) & 86.0\% & 86.0\% & 78.4\% / 380 & $\tau^*=0.475$, $\|w\|_2=1.70$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.5$ & 85.9\% & 85.8\% & 78.2\% / 379 & $\tau^*=0.500$, $\|w\|_2=2.27$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=1.0$ & 86.0\% & 86.0\% & 78.7\% / 366 & $\tau^*=0.550$, $\|w\|_2=2.88$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.1$ & 82.1\% & 82.7\% & 76.0\% / 332 & $\tau^*=0.400$, $\|w\|_2=1.29$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.25$ (default) & 82.2\% & 82.9\% & 76.2\% / 334 & $\tau^*=0.375$, $\|w\|_2=1.83$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.5$ & 82.9\% & 83.1\% & 77.3\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.31$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=1.0$ & 82.9\% & 83.1\% & 77.3\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.83$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.1$ & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=1.48$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.25$ (default) & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=2.44$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.5$ & 72.6\% & 76.9\% & 72.2\% / 232 & $\tau^*=0.850$, $\|w\|_2=3.41$ \\
