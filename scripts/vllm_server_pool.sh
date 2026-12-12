@@ -107,14 +107,16 @@ if [ -z "$MODEL_ID" ]; then
 fi
 
 # Plan optimal TP size and GPU slices using Python + live nvidia-smi (or mock fallback in plan mode)
-PLAN_OUT="$("$PYTHON_BIN" - "$MODEL_ID" "$GPU_IDS" "$TP_ARG" <<'PY'
+PLAN_OUT="$("$PYTHON_BIN" - "$MODEL_ID" "$GPU_IDS" "$TP_ARG" "$GPU_MEM_UTIL" <<'PY'
 import json, math, os, subprocess, sys
 
 model_id = sys.argv[1]
 gpu_arg = sys.argv[2].strip()
 tp_arg = sys.argv[3].strip().lower()
+req_util = float(sys.argv[4])
 
 def detect_gpus():
+    explicit = bool(gpu_arg)
     if gpu_arg:
         ids = [g.strip() for g in gpu_arg.split(",") if g.strip()]
     else:
@@ -139,10 +141,30 @@ def detect_gpus():
     except Exception:
         if not ids:
             ids = ["0"]
-    min_total = min((vram_by_id[i][0] for i in ids if i in vram_by_id), default=45.0)
-    return ids, min_total
 
-ids, min_vram_gb = detect_gpus()
+    # On shared multi-user GPU servers, automatically skip heavily occupied GPUs when --gpus was not pinned
+    if vram_by_id and not explicit:
+        # Prefer GPUs with >= 80% free VRAM (sorted by most free VRAM first, then GPU index)
+        healthy = [
+            i for i in ids
+            if i in vram_by_id and vram_by_id[i][1] >= max(10.0, 0.80 * vram_by_id[i][0])
+        ]
+        if healthy:
+            ids = sorted(
+                healthy,
+                key=lambda i: (-round(vram_by_id[i][1], 1), int(i) if i.isdigit() else 999),
+            )
+        else:
+            ids = sorted(
+                ids,
+                key=lambda i: (-round(vram_by_id.get(i, (45.0, 45.0))[1], 1), int(i) if i.isdigit() else 999),
+            )
+
+    min_free = min((vram_by_id[i][1] for i in ids if i in vram_by_id), default=45.0)
+    min_total = min((vram_by_id[i][0] for i in ids if i in vram_by_id), default=45.0)
+    return ids, min_total, min_free, vram_by_id
+
+ids, min_vram_gb, min_free_gb, vram_by_id = detect_gpus()
 n_gpus = len(ids)
 
 ml = model_id.lower()
@@ -166,7 +188,7 @@ else:
 if tp_arg != "auto":
     tp = max(1, int(tp_arg))
 else:
-    usable_per_gpu = max(8.0, min_vram_gb * 0.88)
+    usable_per_gpu = max(8.0, min(min_vram_gb * 0.88, min_free_gb * 0.92))
     raw_tp = max(1, int(math.ceil(need_gb / usable_per_gpu)))
     # Round up to power of 2 (1, 2, 4, 8) for clean attention-head / TP sharding
     tp = 1
@@ -175,13 +197,29 @@ else:
     tp = min(tp, n_gpus)
 
 groups = []
+group_utils = []
 for i in range(0, len(ids) - tp + 1, tp):
-    groups.append(",".join(ids[i : i + tp]))
+    grp = ids[i : i + tp]
+    groups.append(",".join(grp))
+    if vram_by_id:
+        min_frac = min(vram_by_id[g][1] / max(1.0, vram_by_id[g][0]) for g in grp if g in vram_by_id)
+        safe_u = min(req_util, max(0.70, round(min_frac - 0.05, 2)))
+    else:
+        safe_u = req_util
+    group_utils.append(f"{safe_u:.2f}")
 if not groups:
     groups = [",".join(ids)]
+    group_utils = [f"{req_util:.2f}"]
     tp = len(ids)
 
-print(json.dumps({"tp": tp, "groups": groups, "min_vram_gb": round(min_vram_gb, 1), "need_gb": need_gb}))
+print(json.dumps({
+    "tp": tp,
+    "groups": groups,
+    "group_utils": group_utils,
+    "min_vram_gb": round(min_vram_gb, 1),
+    "min_free_gb": round(min_free_gb, 1),
+    "need_gb": need_gb,
+}))
 PY
 )"
 
@@ -191,7 +229,7 @@ if [ "$ACTION" = "plan" ]; then
 fi
 
 TP_SIZE="$("$PYTHON_BIN" -c "import json,sys; print(json.loads(sys.argv[1])['tp'])" "$PLAN_OUT")"
-GROUPS_LINES="$("$PYTHON_BIN" -c "import json,sys; print('\n'.join(json.loads(sys.argv[1])['groups']))" "$PLAN_OUT")"
+GROUPS_LINES="$("$PYTHON_BIN" -c "import json,sys; d=json.loads(sys.argv[1]); print('\n'.join(f'{g}|{u}' for g,u in zip(d['groups'], d['group_utils'])))" "$PLAN_OUT")"
 
 mkdir -p "$LOG_DIR"
 stop_pool
@@ -208,8 +246,9 @@ fi
 
 echo "[vllm_pool] Starting $ENGINE pool for $MODEL_ID (TP=$TP_SIZE, max_len=$MAX_MODEL_LEN, max_seqs=$MAX_NUM_SEQS)"
 
-while IFS= read -r gpu_grp; do
+while IFS='|' read -r gpu_grp grp_util; do
   [ -z "$gpu_grp" ] && continue
+  eff_util="${grp_util:-$GPU_MEM_UTIL}"
   PORT=$((PORT_BASE + REPLICA_IDX))
   LOG_FILE="$LOG_DIR/replica_${REPLICA_IDX}_port${PORT}.log"
   URLS+=("http://127.0.0.1:${PORT}")
@@ -222,7 +261,7 @@ while IFS= read -r gpu_grp; do
       --port "$PORT"
       --tp "$TP_SIZE"
       --context-length "$MAX_MODEL_LEN"
-      --mem-fraction-static "$GPU_MEM_UTIL"
+      --mem-fraction-static "$eff_util"
     )
     [ "$NEED_TRUST_RC" -eq 1 ] && CMD+=(--trust-remote-code)
   else
@@ -234,7 +273,7 @@ while IFS= read -r gpu_grp; do
       --tensor-parallel-size "$TP_SIZE"
       --max-model-len "$MAX_MODEL_LEN"
       --max-num-seqs "$MAX_NUM_SEQS"
-      --gpu-memory-utilization "$GPU_MEM_UTIL"
+      --gpu-memory-utilization "$eff_util"
       --enable-prefix-caching
     )
     [ "$NEED_TRUST_RC" -eq 1 ] && CMD+=(--trust-remote-code)
@@ -249,7 +288,7 @@ while IFS= read -r gpu_grp; do
     CMD+=("${EXTRA_ARR[@]}")
   fi
 
-  echo "[vllm_pool] Launching replica #$REPLICA_IDX on GPUs [$gpu_grp] -> http://127.0.0.1:${PORT} (log: $LOG_FILE)"
+  echo "[vllm_pool] Launching replica #$REPLICA_IDX on GPUs [$gpu_grp] (util=$eff_util) -> http://127.0.0.1:${PORT} (log: $LOG_FILE)"
   CUDA_VISIBLE_DEVICES="$gpu_grp" VLLM_WORKER_MULTIPROC_METHOD=spawn "${CMD[@]}" >"$LOG_FILE" 2>&1 &
   PIDS+=("$!")
   REPLICA_IDX=$((REPLICA_IDX + 1))
