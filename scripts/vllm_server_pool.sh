@@ -233,6 +233,7 @@ GROUPS_LINES="$("$PYTHON_BIN" -c "import json,sys; d=json.loads(sys.argv[1]); pr
 
 mkdir -p "$LOG_DIR"
 stop_pool
+rm -f "$LOG_DIR"/replica_*.log
 
 PIDS=()
 URLS=()
@@ -277,8 +278,11 @@ while IFS='|' read -r gpu_grp grp_util; do
       --enable-prefix-caching
     )
     [ "$NEED_TRUST_RC" -eq 1 ] && CMD+=(--trust-remote-code)
+    if [[ "$MODEL_LC" == *"qwen4"* ]] || [[ "$MODEL_LC" == *"qwen3.5"* ]] || [[ "$MODEL_LC" == *"vl"* ]]; then
+      CMD+=(--language-model-only)
+    fi
     if [ "$ENABLE_MTP" -eq 1 ] && [[ "$MODEL_LC" == *"qwen4"* ]]; then
-      CMD+=(--speculative-config '{"method":"mtp","num_speculative_tokens":2}')
+      CMD+=(--speculative-config '{"method":"mtp","num_speculative_tokens":3}')
     fi
   fi
 

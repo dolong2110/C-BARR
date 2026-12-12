@@ -366,9 +366,37 @@ if [ "$IS_MOCK" = "0" ] && [ "$EXTERNAL_POOL" = "0" ] && [ "$NEEDS_PHASE_A" = "1
     VLLM_POOL_ACTIVE=1
     [ "$VLLM_CONCURRENCY" -gt 0 ] && export CBARR_VLLM_CONCURRENCY="$VLLM_CONCURRENCY"
     echo "[Qwen4] Active $ACTIVE_BACKEND pool: $CBARR_VLLM_URLS"
+  elif [ "$ENABLE_MTP" = "1" ] && [ "$ACTIVE_BACKEND" = "vllm" ]; then
+    echo "[WARN] vLLM failed with --mtp enabled; retrying cleanly without --mtp..." >&2
+    POOL_ARGS_NOMTP=(
+      start
+      --model "$MODEL_ID"
+      --engine "$ACTIVE_BACKEND"
+      --tp "$TP_ARG"
+      --port-base "$VLLM_PORT_BASE"
+      --state-file "$POOL_STATE_FILE"
+      --log-dir "$OUT_DIR/logs/vllm_pool_${MODEL_SLUG}"
+    )
+    [ -n "$GPU_IDS" ] && POOL_ARGS_NOMTP+=(--gpus "$GPU_IDS")
+    if bash "$SCRIPT_DIR/vllm_server_pool.sh" "${POOL_ARGS_NOMTP[@]}"; then
+      # shellcheck disable=SC1090
+      source "$POOL_STATE_FILE"
+      VLLM_POOL_ACTIVE=1
+      [ "$VLLM_CONCURRENCY" -gt 0 ] && export CBARR_VLLM_CONCURRENCY="$VLLM_CONCURRENCY"
+      echo "[Qwen4] Active $ACTIVE_BACKEND pool (no-MTP): $CBARR_VLLM_URLS"
+    elif [ "$BACKEND" = "auto" ]; then
+      echo "[WARN] $ACTIVE_BACKEND pool failed to start for $MODEL_ID (native Qwen4 requires vllm>=0.36.0 / nightly)." >&2
+      echo "[WARN] Gracefully falling back to native Hugging Face PyTorch backend!" >&2
+      ACTIVE_BACKEND="hf"
+      VLLM_POOL_ACTIVE=0
+      unset CBARR_VLLM_URLS CBARR_VLLM_PIDS CBARR_VLLM_CONCURRENCY || true
+    else
+      echo "[ERROR] Explicit --backend $ACTIVE_BACKEND failed to start for $MODEL_ID." >&2
+      exit 1
+    fi
   else
     if [ "$BACKEND" = "auto" ]; then
-      echo "[WARN] $ACTIVE_BACKEND pool failed to start for $MODEL_ID (often means vLLM needs upgrade for qwen4_moe)." >&2
+      echo "[WARN] $ACTIVE_BACKEND pool failed to start for $MODEL_ID (native Qwen4 requires vllm>=0.36.0 / nightly)." >&2
       echo "[WARN] Gracefully falling back to native Hugging Face PyTorch backend!" >&2
       ACTIVE_BACKEND="hf"
       VLLM_POOL_ACTIVE=0
