@@ -98,6 +98,7 @@ INCLUDE_B512=0
 IS_MOCK=0
 SKIP_SMOKE=0
 SKIP_PREFLIGHT=0
+SKIP_ANALYZE=0
 FULL_PREFLIGHT=0
 RAN_LIVE_SMOKE=0
 CALIBRATE_ONLY=0
@@ -407,6 +408,9 @@ while [ "$#" -gt 0 ]; do
       if [ "$#" -lt 2 ]; then echo "$1 requires an argument" >&2; exit 1; fi
       shift
       STAGE_RETRIES="$1"
+      ;;
+    --no-analyze|--skip-analyze)
+      SKIP_ANALYZE=1
       ;;
     *)
       echo "Unknown option: $1" >&2
@@ -1522,7 +1526,26 @@ run_r6_sampled_stage() {
   _rebuild_matrix_param_flags "$SEED"
 }
 
+ensure_numpy_abi_compat() {
+  if "$PY_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ "$OFFLINE_MODE" -eq 1 ]; then
+    echo "[ERROR] NumPy ABI mismatch detected (e.g., matplotlib compiled for NumPy 1.x under NumPy 2.x) in --offline mode." >&2
+    echo "        Fix with: $PY_BIN -m pip install --upgrade \"matplotlib>=3.9\" \"scipy>=1.13\" \"scikit-learn>=1.5\"" >&2
+    return 1
+  fi
+  log_banner "=== [Auto-Heal] Upgrading matplotlib/scipy/scikit-learn for NumPy 2.x ABI compatibility ==="
+  "$PY_BIN" -m pip install -q --upgrade "matplotlib>=3.9" "scipy>=1.13" "scikit-learn>=1.5"
+  "$PY_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn"
+}
+
 run_phase7_stage() {
+  if [ "$SKIP_ANALYZE" -eq 1 ]; then
+    log_banner "=== [Phase 7 / W8] Skipped (--no-analyze) ==="
+    return 0
+  fi
+  ensure_numpy_abi_compat
   local p7_flags=(--out-dir "$OUT_DIR" --fig-dir "$FIG_DIR")
   if [ -n "$TABLE_DIR" ]; then
     p7_flags+=(--table-dir "$TABLE_DIR")

@@ -207,19 +207,27 @@ fi
 
 checkpoint_sync() {
   local tag="$1"
+  local scope="${2:-model}"
   if [ "$IS_MOCK" = "1" ] || [ "$DO_COMMIT" = "0" ]; then
     return 0
   fi
-  local push_flag=()
-  if [ "$DO_PUSH" = "1" ]; then
-    push_flag=(--push)
+  local sync_flags=(
+    --mode push
+    --repo-dir .
+    --out-dir "$OUT_DIR"
+    --label "qwen4-${tag}"
+    --no-phase7
+  )
+  if [ "$scope" = "model" ]; then
+    sync_flags+=(--models "$MODEL_ID")
   fi
-  "$PYTHON_BIN" scripts/sync_results.py \
-    --mode pack \
-    --out-dir "$OUT_DIR" \
-    --models "$MODEL_ID" \
-    --commit-msg "results(qwen4): ${tag}" \
-    ${push_flag[@]+"${push_flag[@]}"} || echo "[WARN] sync_results skipped/failed for $tag (continuing)"
+  if [ "$DO_PUSH" = "1" ]; then
+    sync_flags+=(--git-push)
+  else
+    sync_flags+=(--no-git-push)
+  fi
+  "$PYTHON_BIN" scripts/sync_results.py "${sync_flags[@]}" \
+    || echo "[WARN] sync_results skipped/failed for $tag (continuing)"
 }
 
 # ------------------------------------------------------------------------------
@@ -241,6 +249,20 @@ _stop_vllm_pool_if_owned() {
   fi
 }
 trap _stop_vllm_pool_if_owned EXIT
+
+ensure_numpy_abi_compat() {
+  if "$PYTHON_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ "$OFFLINE" = "1" ]; then
+    echo "[ERROR] NumPy ABI mismatch detected (e.g., matplotlib built for NumPy 1.x under NumPy 2.x) in --offline mode." >&2
+    echo "        Fix with: $PYTHON_BIN -m pip install --upgrade \"matplotlib>=3.9\" \"scipy>=1.13\" \"scikit-learn>=1.5\"" >&2
+    return 1
+  fi
+  echo "[Qwen4] Auto-healing NumPy 2.x ABI mismatch: upgrading matplotlib>=3.9, scipy>=1.13, scikit-learn>=1.5..."
+  "$PYTHON_BIN" -m pip install -q --upgrade "matplotlib>=3.9" "scipy>=1.13" "scikit-learn>=1.5"
+  "$PYTHON_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn"
+}
 
 if [ "$IS_MOCK" = "0" ]; then
   if [ -n "$VLLM_URLS_ARG" ]; then
@@ -270,6 +292,7 @@ if [ "$IS_MOCK" = "0" ]; then
         if [ "$INSTALL_VLLM" = "1" ] && [ "$OFFLINE" = "0" ]; then
           echo "[Qwen4] Installing vLLM for 20x-40x accelerated inference..."
           "$PYTHON_BIN" -m pip install -U vllm || echo "[WARN] pip install vllm failed; will check fallback."
+          ensure_numpy_abi_compat || true
         fi
       fi
       if "$PYTHON_BIN" -c "import vllm" >/dev/null 2>&1; then
@@ -289,14 +312,34 @@ if [ "$IS_MOCK" = "0" ]; then
   fi
 fi
 
+# Only spin up the vLLM/SGLang pool if at least one selected Phase A stage has uncached work
 NEEDS_PHASE_A=0
-if should_run "matrix" || should_run "external" || should_run "ifbench" || should_run "math500" || should_run "sampling"; then
+if should_run "matrix" && [ ! -f "$OUT_DIR/$MODEL_SLUG/matrix_summary_diag491.json" ]; then
   NEEDS_PHASE_A=1
-elif should_run "m2ext"; then
+fi
+if should_run "m2ext"; then
   M2_CACHE_FILE="$OUT_DIR/$MODEL_SLUG/ext_m2_state_adaptive_cache.jsonl"
   if [ ! -f "$M2_CACHE_FILE" ] || [ "$(wc -l < "$M2_CACHE_FILE" | tr -d ' ')" -lt 450 ]; then
     NEEDS_PHASE_A=1
   fi
+fi
+if should_run "external" && [ ! -f "$OUT_DIR/$MODEL_SLUG/ext_external_baselines.json" ]; then
+  NEEDS_PHASE_A=1
+fi
+if should_run "ifbench" && [ ! -f "$OUT_DIR/$MODEL_SLUG/ext_ifbench_ood.json" ]; then
+  NEEDS_PHASE_A=1
+fi
+if should_run "math500" && [ ! -f "$OUT_DIR/$MODEL_SLUG/ext_math500_eval.json" ]; then
+  NEEDS_PHASE_A=1
+fi
+if should_run "sampling"; then
+  for _s_chk in $SAMPLE_SEEDS; do
+    _s_dir="$OUT_DIR/${MODEL_SLUG}__T1_tp0.95_pp0_s${_s_chk}"
+    if [ ! -f "$_s_dir/matrix_summary_strict341.json" ] || [ ! -f "$_s_dir/ext_m2_state_adaptive.json" ]; then
+      NEEDS_PHASE_A=1
+      break
+    fi
+  done
 fi
 
 if [ "$IS_MOCK" = "0" ] && [ "$EXTERNAL_POOL" = "0" ] && [ "$NEEDS_PHASE_A" = "1" ] && { [ "$ACTIVE_BACKEND" = "vllm" ] || [ "$ACTIVE_BACKEND" = "sglang" ]; }; then
@@ -365,6 +408,7 @@ run_stage_matrix() {
       --no-w7
       --no-r6
       --no-ifbench
+      --no-analyze
       --no-push
     )
     [ "$WORKERS_PER_GPU" = "max" ] && M_ARGS+=(--gpu-boost)
@@ -493,6 +537,7 @@ run_stage_sampling() {
         --no-w7
         --no-r6
         --no-ifbench
+        --no-analyze
         --no-push
       )
       [ "$WORKERS_PER_GPU" = "max" ] && S_ARGS+=(--gpu-boost)
@@ -500,13 +545,22 @@ run_stage_sampling() {
       [ -n "$HF_HOME_ARG" ] && S_ARGS+=(--hf-home "$HF_HOME_ARG")
       [ "$OFFLINE" = "1" ] && S_ARGS+=(--offline)
       bash scripts/run_gpu_phases_4_to_6.sh "${S_ARGS[@]}"
+      # Also compute M2-Adapt on each sampled seed so Table 5 reports both M2 & M2-Adapt
+      "$PYTHON_BIN" scripts/ext_m2_state_and_adaptive.py \
+        --model "$MODEL_ID" \
+        --model-slug "${MODEL_SLUG}__T1_tp0.95_pp0_s${SEED}" \
+        --workers-per-gpu "$WORKERS_PER_GPU" \
+        --skip-state-surgery \
+        ${VLLM_CLIENT_FLAGS[@]+"${VLLM_CLIENT_FLAGS[@]}"} \
+        "${COMMON_GPU_FLAGS[@]}"
     fi
   done
-  checkpoint_sync "sampling-${MODEL_SLUG}"
+  checkpoint_sync "sampling-${MODEL_SLUG}" "all"
 }
 
 run_stage_analyze() {
   banner "Stage 9: Phase 7 Analysis & Anonymity Audit"
+  ensure_numpy_abi_compat
   N_BOOT=10000
   if [ "$IS_MOCK" = "1" ]; then
     N_BOOT=200
@@ -520,13 +574,14 @@ run_stage_analyze() {
     --n-boot "$N_BOOT"
   bash scripts/check_anonymity.sh
   if [ "$IS_MOCK" = "0" ] && [ "$DO_COMMIT" = "1" ]; then
-    SYNC_PUSH=()
-    [ "$DO_PUSH" = "1" ] && SYNC_PUSH=(--push)
+    SYNC_PUSH=(--no-git-push)
+    [ "$DO_PUSH" = "1" ] && SYNC_PUSH=(--git-push)
     "$PYTHON_BIN" scripts/sync_results.py \
-      --mode pack \
+      --mode push \
+      --repo-dir . \
       --out-dir "$OUT_DIR" \
-      --commit-msg "results(qwen4): unified Phase 7 tables/figures with ${MODEL_SLUG}" \
-      ${SYNC_PUSH[@]+"${SYNC_PUSH[@]}"} || echo "[WARN] Final sync_results skipped/failed"
+      --label "qwen4-phase7-${MODEL_SLUG}" \
+      "${SYNC_PUSH[@]}" || echo "[WARN] Final sync_results skipped/failed"
   fi
 }
 

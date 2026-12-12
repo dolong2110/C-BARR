@@ -317,7 +317,7 @@ def calibrate_regime_adaptive_policy(
     is_concise = bool(b1b_exhaust_cal < 0.25)
 
     # Zero-leakage dev_60 guard for concise models where thinking degrades symbolic GSM8K
-    # even at capped B=256 (e.g., frontier MoE Qwen4 where B0 already excels on simple GSM8K).
+    # even without exhausting B=2048 (e.g., frontier MoE Qwen4 where B0 already excels on simple GSM8K).
     sym_dev_rows = [
         r
         for r in dev_rows
@@ -326,24 +326,39 @@ def calibrate_regime_adaptive_policy(
     ]
     sym_b0_dev = float(np.mean([int(r["b0"]["z"]) for r in sym_dev_rows])) if sym_dev_rows else 0.0
     sym_b256_dev = float(np.mean([int(r["m2_b256"]["z"]) for r in sym_dev_rows])) if sym_dev_rows else 0.0
-    sym_512_g2_gated = bool(b1b_sym_gain < 0.0 and sym_dev_rows and (sym_b256_dev < sym_b0_dev))
+    sym_512_g2_gated = bool(
+        is_concise and b1b_sym_gain < 0.0 and sym_dev_rows and (sym_b256_dev <= sym_b0_dev)
+    )
 
-    # Zero-leakage dev_60 selection of planning cap on concise models (m2_b128 vs m2_b512)
+    # Zero-leakage dev_60 selection of planning cap on concise models (m2_b128 vs m2_b256 vs m2_b512)
     best_plan_tier = "m2_b128" if is_concise else "m2_b512"
-    if is_concise and dev_ext_by_uid:
+    if is_concise:
         plan_all_dev = [
             r
             for r in dev_rows
             if run_gate1_lexical(r["item"]["prompt"]).phi_plan == 1
-            and isinstance((dev_ext_by_uid.get(str(r["item"]["uid"])) or {}).get("m2_b512"), dict)
         ]
         if plan_all_dev:
-            acc_p512 = float(
-                np.mean([int(dev_ext_by_uid[str(r["item"]["uid"])]["m2_b512"]["z"]) for r in plan_all_dev])
-            )
-            acc_p128 = float(np.mean([int(r["m2_b128"]["z"]) for r in plan_all_dev]))
-            if acc_p512 > acc_p128:
-                best_plan_tier = "m2_b512"
+            plan_scores: list[tuple[float, int, str]] = [
+                (float(np.mean([int(r["m2_b128"]["z"]) for r in plan_all_dev])), 0, "m2_b128"),
+                (float(np.mean([int(r["m2_b256_direct"]["z"]) for r in plan_all_dev])), -1, "m2_b256"),
+            ]
+            if dev_ext_by_uid and all(
+                isinstance((dev_ext_by_uid.get(str(r["item"]["uid"])) or {}).get("m2_b512"), dict)
+                for r in plan_all_dev
+            ):
+                plan_scores.append(
+                    (
+                        float(
+                            np.mean(
+                                [int(dev_ext_by_uid[str(r["item"]["uid"])]["m2_b512"]["z"]) for r in plan_all_dev]
+                            )
+                        ),
+                        -2,
+                        "m2_b512",
+                    )
+                )
+            best_plan_tier = max(plan_scores, key=lambda t: (t[0], t[1]))[2]
 
     # Zero-leakage dev_60 calibration of zero-token state surgery vs text turn-bridging
     use_state_plan = False
@@ -510,7 +525,12 @@ def summarize_state_and_adaptive(
         if g1.phi_prec == 1 and g1.phi_plan == 0 and g1.phi_sym == 0:
             c_adapt = r["m2_b128"] if use_prec else r["b0"]
         elif g1.phi_plan == 1:
-            c_adapt = m2_512 if best_plan_tier == "m2_b512" else r["m2_b128"]
+            if best_plan_tier == "m2_b512":
+                c_adapt = m2_512
+            elif best_plan_tier == "m2_b256":
+                c_adapt = r["m2_b256_direct"]
+            else:
+                c_adapt = r["m2_b128"]
         elif g1.phi_sym == 1:
             h_max = float(probe.get("H_max") or 0.0) if np.isfinite(float(probe.get("H_max") or 0.0)) else 0.0
             if sym_g2_gated:
