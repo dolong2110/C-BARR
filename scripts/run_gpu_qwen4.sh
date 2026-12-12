@@ -130,7 +130,26 @@ if [ -n "$DEVICE_MAP" ]; then
   export CBARR_DEVICE_MAP="$DEVICE_MAP"
 fi
 
+ensure_numpy_abi_compat() {
+  if "$PYTHON_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn
+try:
+    import ml_dtypes, xgrammar
+except ImportError:
+    pass" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ "$OFFLINE" = "1" ]; then
+    echo "[ERROR] NumPy ABI mismatch detected in --offline mode." >&2
+    echo "        Fix with: $PYTHON_BIN -m pip install -U \"numpy>=2.0,<2.4\" \"matplotlib>=3.9\" \"scipy>=1.13\" \"scikit-learn>=1.5\"" >&2
+    return 1
+  fi
+  echo "[Qwen4] Auto-healing NumPy 2.x ABI: pinning numpy>=2.0,<2.4 with matplotlib>=3.9, scipy>=1.13, scikit-learn>=1.5..."
+  "$PYTHON_BIN" -m pip install -q --upgrade "numpy>=2.0,<2.4" "matplotlib>=3.9" "scipy>=1.13" "scikit-learn>=1.5"
+  "$PYTHON_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn"
+}
+
 if [ "$IS_MOCK" = "0" ]; then
+  ensure_numpy_abi_compat || true
   _has_qwen4_arch() {
     "$PYTHON_BIN" -c 'from transformers.models.auto.configuration_auto import CONFIG_MAPPING; assert "qwen4_moe" in CONFIG_MAPPING' >/dev/null 2>&1
   }
@@ -249,20 +268,6 @@ _stop_vllm_pool_if_owned() {
   fi
 }
 trap _stop_vllm_pool_if_owned EXIT
-
-ensure_numpy_abi_compat() {
-  if "$PYTHON_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn" >/dev/null 2>&1; then
-    return 0
-  fi
-  if [ "$OFFLINE" = "1" ]; then
-    echo "[ERROR] NumPy ABI mismatch detected (e.g., matplotlib built for NumPy 1.x under NumPy 2.x) in --offline mode." >&2
-    echo "        Fix with: $PYTHON_BIN -m pip install --upgrade \"matplotlib>=3.9\" \"scipy>=1.13\" \"scikit-learn>=1.5\"" >&2
-    return 1
-  fi
-  echo "[Qwen4] Auto-healing NumPy 2.x ABI mismatch: upgrading matplotlib>=3.9, scipy>=1.13, scikit-learn>=1.5..."
-  "$PYTHON_BIN" -m pip install -q --upgrade "matplotlib>=3.9" "scipy>=1.13" "scikit-learn>=1.5"
-  "$PYTHON_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn"
-}
 
 if [ "$IS_MOCK" = "0" ]; then
   if [ -n "$VLLM_URLS_ARG" ]; then

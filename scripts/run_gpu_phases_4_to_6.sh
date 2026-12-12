@@ -1527,16 +1527,20 @@ run_r6_sampled_stage() {
 }
 
 ensure_numpy_abi_compat() {
-  if "$PY_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn" >/dev/null 2>&1; then
+  if "$PY_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn
+try:
+    import ml_dtypes
+except ImportError:
+    pass" >/dev/null 2>&1; then
     return 0
   fi
   if [ "$OFFLINE_MODE" -eq 1 ]; then
-    echo "[ERROR] NumPy ABI mismatch detected (e.g., matplotlib compiled for NumPy 1.x under NumPy 2.x) in --offline mode." >&2
-    echo "        Fix with: $PY_BIN -m pip install --upgrade \"matplotlib>=3.9\" \"scipy>=1.13\" \"scikit-learn>=1.5\"" >&2
+    echo "[ERROR] NumPy ABI mismatch detected in --offline mode." >&2
+    echo "        Fix with: $PY_BIN -m pip install -U \"numpy>=2.0,<2.4\" \"matplotlib>=3.9\" \"scipy>=1.13\" \"scikit-learn>=1.5\"" >&2
     return 1
   fi
-  log_banner "=== [Auto-Heal] Upgrading matplotlib/scipy/scikit-learn for NumPy 2.x ABI compatibility ==="
-  "$PY_BIN" -m pip install -q --upgrade "matplotlib>=3.9" "scipy>=1.13" "scikit-learn>=1.5"
+  log_banner "=== [Auto-Heal] Aligning numpy>=2.0,<2.4 + matplotlib/scipy/scikit-learn ABI ==="
+  "$PY_BIN" -m pip install -q --upgrade "numpy>=2.0,<2.4" "matplotlib>=3.9" "scipy>=1.13" "scikit-learn>=1.5"
   "$PY_BIN" -c "import numpy, matplotlib.transforms, scipy, sklearn"
 }
 
