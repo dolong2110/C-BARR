@@ -58,6 +58,7 @@ SPILLOVER_RE = re.compile(
 )
 
 # Precedence-ordered numeric extraction patterns (LaTeX \boxed -> #### / cue -> trailing bold/number)
+LATEX_THOUSANDS_RE = re.compile(r"(\d)\{,\}(\d)")
 NUM_TOKEN_RE = re.compile(r"[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:/\d+)?")
 BOXED_CONTENT_RE = re.compile(r"\\boxed\{\s*([^{}]+(?:\{[^{}]*\}[^{}]*)*)\s*\}")
 HASH_ANS_RE = re.compile(r"####\s*\$?\s*([-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)")
@@ -69,14 +70,17 @@ CUE_ANS_RE = re.compile(
     re.IGNORECASE,
 )
 CONCLUSION_HDR_RE = re.compile(
-    r"(?:^|\n)(?:#{1,4}[ \t]*(?:final[ \t]+)?conclusion\b|\*\*[ \t]*(?:final[ \t]+answer|answer|conclusion)[ \t]*:?[ \t]*\*\*)",
+    r"(?:^|\n)(?:#{1,4}[ \t]*(?:final[ \t]+)?(?:answer|conclusion)\b|\*\*[ \t]*(?:final[ \t]+answer|answer|conclusion)[ \t]*:?[ \t]*\*\*)",
     re.IGNORECASE,
 )
 BOLD_NUM_RE = re.compile(
     r"\*\*[ \t]*(?:\\\$|\$)?[ \t]*([-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:/\d+)?)[ \tA-Za-z%$]*\*\*"
 )
 CHECK_INLINE_TAIL_RE = re.compile(r"(?:\n|[ \t]+)\*?\([ \t]*check\b[^)]*\)\*?[ \t.]*$", re.IGNORECASE)
-CHECK_BLOCK_RE = re.compile(r"\n[ \t]*\*\*check\b[:\s*]", re.IGNORECASE)
+CHECK_BLOCK_RE = re.compile(
+    r"\n[ \t]*(?:#{1,4}[ \t]*|\*{1,2}[ \t]*)?(?:quick[ \t]+|sanity[ \t]+|double[ \t]+)?(?:check|verification)\b[:\s*\n]",
+    re.IGNORECASE,
+)
 
 # Precedence-ordered multiple-choice option extractors for CommonsenseQA
 MC_BOXED_RE = re.compile(r"\\boxed\{\s*\(?([A-E])\)?\s*\}", re.IGNORECASE)
@@ -182,14 +186,21 @@ def _match_gsm8k_patterns(segment: str, gold: float) -> int | None:
     return None
 
 
+def _is_paren_aside_paragraph(para: str) -> bool:
+    """Returns True for standalone parenthetical note/commentary paragraphs like `*(Note: ...)*`."""
+    s = para.strip().strip("*_").strip()
+    return s.startswith("(") and s.endswith(")")
+
+
 def grade_gsm8k(final_answer: str, gold: float) -> int:
     """Grades numeric GSM8K answers using boxed, conclusion-section, cued, bolded, or trailing values."""
     if not final_answer:
         return 0
     boxed_matches = BOXED_CONTENT_RE.findall(final_answer)
     if boxed_matches:
-        # Take the final \boxed{...} and strip LaTeX styling/currency wrappers before parsing
-        inner = re.sub(r"\\(?:text|mathrm|textbf|mathbf)\{[^{}]*\}", " ", boxed_matches[-1])
+        # Take the final \boxed{...}, normalize LaTeX `{,}` thousands separators, and strip styling/currency
+        inner = LATEX_THOUSANDS_RE.sub(r"\1,\2", boxed_matches[-1])
+        inner = re.sub(r"\\(?:text|mathrm|textbf|mathbf)\{[^{}]*\}", " ", inner)
         inner = inner.replace("\\$", "").replace("$", "").replace("\\%", "")
         frac = re.search(r"\\d?frac\{\s*([-+]?\d+)\s*\}\{\s*([-+]?\d+)\s*\}", inner)
         if frac and abs(float(frac.group(2))) > 1e-12:
@@ -201,16 +212,31 @@ def grade_gsm8k(final_answer: str, gold: float) -> int:
             if val is not None:
                 return int(abs(val - gold) < 1e-4)
 
-    cleaned = CHECK_INLINE_TAIL_RE.sub("", final_answer).strip() or final_answer
+    cleaned = LATEX_THOUSANDS_RE.sub(r"\1,\2", final_answer)
+    cleaned = CHECK_INLINE_TAIL_RE.sub("", cleaned).strip() or cleaned
     hdr_matches = list(CONCLUSION_HDR_RE.finditer(cleaned))
     if hdr_matches:
         tail_sec = cleaned[hdr_matches[-1].start() :]
         chk_m = CHECK_BLOCK_RE.search(tail_sec)
         if chk_m and chk_m.start() > 5:
             tail_sec = tail_sec[: chk_m.start()].strip()
+        t_paras = [p.strip() for p in tail_sec.split("\n") if p.strip()]
+        while len(t_paras) > 2 and _is_paren_aside_paragraph(t_paras[-1]):
+            t_paras.pop()
+        tail_sec = "\n".join(t_paras)
         hit = _match_gsm8k_patterns(tail_sec, gold)
         if hit is not None:
             return hit
+        # Inside an explicit Answer/Conclusion section, prefer bolded numeric phrase in the answer body
+        ans_body = t_paras[1:] if len(t_paras) >= 2 else t_paras
+        for para in ans_body:
+            bold_spans = re.findall(r"\*\*([^*]+)\*\*", para)
+            for sp in reversed(bold_spans):
+                sp_nums = NUM_TOKEN_RE.findall(sp)
+                if sp_nums:
+                    val = _parse_numeric_token(sp_nums[-1])
+                    if val is not None:
+                        return int(abs(val - gold) < 1e-4)
         tail_nums = NUM_TOKEN_RE.findall(tail_sec)
         if tail_nums:
             val = _parse_numeric_token(tail_nums[-1])
@@ -219,6 +245,10 @@ def grade_gsm8k(final_answer: str, gold: float) -> int:
 
     chk_m = CHECK_BLOCK_RE.search(cleaned)
     no_chk = cleaned[: chk_m.start()].strip() if (chk_m and chk_m.start() > 10) else cleaned
+    p_lines = [p.strip() for p in no_chk.split("\n") if p.strip()]
+    while len(p_lines) > 1 and _is_paren_aside_paragraph(p_lines[-1]):
+        p_lines.pop()
+    no_chk = "\n".join(p_lines)
     hit = _match_gsm8k_patterns(no_chk, gold)
     if hit is not None:
         return hit

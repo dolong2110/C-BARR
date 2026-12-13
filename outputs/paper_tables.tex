@@ -11,29 +11,29 @@
 \toprule
 \textbf{System Variant} & \textbf{GSM-E} & \textbf{GSM-H} & \textbf{CSQA} & \textbf{IFE-Plan} & \textbf{IFE-Prec} & \textbf{IFE-Conf} & \textbf{MacroAcc} $\uparrow$ & $\mathbf{OAA}_{250}$ (SLA) $\uparrow$ & $\mathbf{AUC}_{\text{OAA}}$ $\uparrow$ & $\mathbf{U}_{0.05}$ $\uparrow$ & $\overline{\mathbf{T}}_{\text{tot}}$ / \textbf{Calls} $\downarrow$ \\
 \midrule
-B0: Non-Thinking ($B=0$) & 92.0 & 90.7 & 82.0 & 80.0 & 83.3 & 76.7 & 84.1$^\dagger$ & 84.7 & 84.7 & 78.4 & 312 / 1.00 \\
-B1a: Prompted CoT (\textit{Step-by-step}) & 93.3 & 92.0 & \textbf{84.0} & 66.7 & 76.7 & 70.0 & 80.4$^\dagger$ & 36.7 & 71.7 & 74.8 & 395 / 1.00 \\
+B0: Non-Thinking ($B=0$) & 94.7 & 92.0 & 82.0 & 80.0 & 83.3 & 76.7 & 84.8$^\dagger$ & 85.3 & 85.3 & 79.1 & 312 / 1.00 \\
+B1a: Prompted CoT (\textit{Step-by-step}) & 94.7 & 92.0 & \textbf{84.0} & 66.7 & 76.7 & 70.0 & 80.7$^\dagger$ & 36.9 & 71.9 & 75.0 & 395 / 1.00 \\
 B1b: Always Thinking ($B=2048$) & 56.0 & 44.0 & 41.3 & 11.7 & 21.7 & 6.7 & 30.2 & 0.2 & 18.1 & 0.6 & 1735 / 1.00 \\
 B2a: Self-Selective Prompt & \textbf{97.3} & 94.7 & 80.7 & 80.0 & 75.0 & 66.7 & 82.4$^\dagger$ & 51.6 & 75.3 & 77.8 & 310 / 1.00 \\
-B2b: Budget-Matched Random Esc. & 85.3 & 84.0 & 70.7 & 71.7 & 70.0 & 53.3 & 72.5$^\dagger$ & 66.2 & 70.4 & 61.4 & 639 / 1.23 \\
+B2b: Budget-Matched Random Esc. & 85.3 & 85.3 & 70.7 & 71.7 & 70.0 & 53.3 & 72.7$^\dagger$ & 66.4 & 70.6 & 61.7 & 639 / 1.23 \\
 \midrule
 M1a: Gate-1 Regex Only & 66.7 & 49.3 & 82.0 & 16.7 & 76.7 & 20.0 & 51.9$^\dagger$ & 43.8 & 52.2 & 40.9 & 979 / 1.00 \\
-M1b: Gate-2 Probe Only & 92.0 & 90.7 & 79.3 & 66.7 & 78.3 & 60.0 & 77.8$^\dagger$ & 77.1 & 78.7 & 71.6 & 429 / 1.08 \\
-M1c: Dual-Signal Cascade (Unbudg.) & 92.0 & 88.0 & 79.3 & 15.0 & 78.3 & 20.0 & 62.1$^\dagger$ & 65.6 & 67.8 & 56.6 & 680 / 1.04 \\
+M1b: Gate-2 Probe Only & 94.7 & 92.0 & 79.3 & 66.7 & 78.3 & 60.0 & 78.5$^\dagger$ & 77.8 & 79.4 & 72.3 & 429 / 1.08 \\
+M1c: Dual-Signal Cascade (Unbudg.) & 94.7 & 89.3 & 79.3 & 15.0 & 78.3 & 20.0 & 62.8$^\dagger$ & 66.2 & 68.5 & 57.3 & 680 / 1.04 \\
 \midrule
-M2-64: Fixed Cap ($B=64$ + Post-Anc.) & 92.0 & 90.7 & 81.3 & 80.0 & 81.7 & 80.0 & 84.3$^\dagger$ & 84.4 & 83.8 & 77.8 & 335 / 1.04 \\
-M2-128: Fixed Cap ($B=128$ + Post-Anc.) & 92.0 & 90.7 & 81.3 & 83.3 & 83.3 & 76.7 & 84.6$^\dagger$ & 84.9 & 83.6 & 77.8 & 355 / 1.04 \\
-M2-250: Fixed Cap ($B=250$ + Post-Anc.) & 92.0 & 90.7 & 81.3 & 85.0 & 81.7 & 76.7 & 84.6$^\dagger$ & 84.9 & 82.5 & 77.3 & 380 / 1.04 \\
-M2-Pre: Tiered + Pre-\texttt{</think>} Anc. & 92.0 & 89.3 & 81.3 & 83.3 & 81.7 & 70.0 & 82.9$^\dagger$ & 84.0 & 82.6 & 76.7 & 364 / 1.04 \\
-\textbf{M2: Full C-BARR ($\{64,128,250\}$ + Post-Anc.)} & 92.0 & 90.7 & 81.3 & 83.3 & 83.3 & 76.7 & 84.6$^{\dagger\ddagger}$ & 84.9 & 83.4 & 77.7 & 360 / 1.04 \\
-M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 92.0 & 90.7 & 81.3 & 83.3 & \textbf{91.7} & 73.3 & 85.4 & \textbf{85.8} & 83.6 & 78.1 & 384 / 1.04 \\
-M2-512: C-BARR Aux.\ Cap ($B=512$) & 92.0 & 90.7 & 82.0 & \textbf{86.7} & 81.7 & \textbf{83.3} & \textbf{86.1} & 65.6 & 80.7 & 76.9 & 445 / 1.04 \\
+M2-64: Fixed Cap ($B=64$ + Post-Anc.) & 94.7 & 92.0 & 81.3 & 80.0 & 81.7 & 80.0 & 84.9$^\dagger$ & 85.1 & 84.5 & 78.4 & 335 / 1.04 \\
+M2-128: Fixed Cap ($B=128$ + Post-Anc.) & 94.7 & 92.0 & 81.3 & 83.3 & 83.3 & 76.7 & 85.2$^\dagger$ & 85.6 & 84.3 & 78.5 & 355 / 1.04 \\
+M2-250: Fixed Cap ($B=250$ + Post-Anc.) & 94.7 & 92.0 & 81.3 & 85.0 & 81.7 & 76.7 & 85.2$^\dagger$ & 85.6 & 83.2 & 78.0 & 380 / 1.04 \\
+M2-Pre: Tiered + Pre-\texttt{</think>} Anc. & 94.7 & 92.0 & 81.3 & 83.3 & 81.7 & 70.0 & 83.8$^\dagger$ & 84.9 & 83.5 & 77.6 & 364 / 1.04 \\
+\textbf{M2: Full C-BARR ($\{64,128,250\}$ + Post-Anc.)} & 94.7 & 92.0 & 81.3 & 83.3 & 83.3 & 76.7 & 85.2$^{\dagger\ddagger}$ & 85.6 & 84.1 & 78.4 & 360 / 1.04 \\
+M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 94.7 & 92.0 & 81.3 & 83.3 & \textbf{91.7} & 73.3 & 86.1 & \textbf{86.4} & 84.3 & 78.8 & 384 / 1.04 \\
+M2-512: C-BARR Aux.\ Cap ($B=512$) & 94.7 & 92.0 & 82.0 & \textbf{86.7} & 81.7 & \textbf{83.3} & \textbf{86.7} & 66.2 & 81.4 & 77.5 & 445 / 1.04 \\
 \midrule
-s1 Budget Forcing \cite{muennighoff2025s1} ($B=250$, no anc.) & 93.3 & 90.7 & 82.7 & 81.7 & 85.0 & 80.0 & 85.6 & \textbf{85.8} & 75.3 & 75.1 & 534 / 1.00 \\
-Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=0$) & 93.3 & \textbf{96.0} & 80.0 & 81.7 & 83.3 & 80.0 & 85.7 & 85.6 & \textbf{85.6} & \textbf{79.5} & \textbf{305} / 1.00 \\
-Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$) & 92.0 & 88.0 & 82.0 & 80.0 & 86.7 & 76.7 & 84.2 & 84.7 & 74.3 & 74.0 & 535 / 1.00 \\
+s1 Budget Forcing \cite{muennighoff2025s1} ($B=250$, no anc.) & 93.3 & 90.7 & 82.7 & 81.7 & 85.0 & 80.0 & 85.6 & 85.8 & 75.3 & 75.1 & 534 / 1.00 \\
+Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=0$) & 94.7 & \textbf{96.0} & 80.0 & 81.7 & 83.3 & 80.0 & 85.9 & 85.8 & \textbf{85.8} & \textbf{79.7} & \textbf{305} / 1.00 \\
+Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$) & 92.0 & 89.3 & 82.0 & 80.0 & 86.7 & 76.7 & 84.4 & 84.9 & 74.5 & 74.2 & 535 / 1.00 \\
 \midrule
-\textit{Instance-Level Oracle (UB)} & 97.3 & 98.7 & 92.7 & 93.3 & 93.3 & 90.0 & 94.2 & 92.2 & 92.3 & 88.4 & 300 / 1.00 \\
+\textit{Instance-Level Oracle (UB)} & 97.3 & 98.7 & 92.7 & 93.3 & 93.3 & 90.0 & 94.2 & 92.4 & 92.4 & 88.5 & 298 / 1.00 \\
 \bottomrule
 \end{tabular}}}
 \end{table}
@@ -51,10 +51,10 @@ Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$) & 92.0 &
 \midrule
 \texttt{Qwen3.5-0.8B} & 18 DeltaNet + 6 Attn & 0.4 & 52.7 & 96.4 & 96.0 & 16.7 & 52.8 & 2.7 & \textbf{53.6} & 78.2 \\
 \texttt{Qwen3.5-2B} & 18 DeltaNet + 6 Attn & 1.1 & 52.7 & 82.4 & 80.2 & 7.6 & 67.7 & 13.7 & \textbf{69.6} & 79.7 \\
-\texttt{Qwen3.5-4B} & 24 DeltaNet + 8 Attn & 0.7 & 50.0 & 58.4 & 63.8 & 2.7 & 84.1 & 30.2 & \textbf{84.6} & 79.2 \\
-\texttt{Qwen3.5-9B} & 24 DeltaNet + 8 Attn & 0.9 & 43.8 & 51.3 & 53.1 & 2.4 & 87.5 & 38.3 & \textbf{86.0} & 77.2 \\
-\texttt{Qwen4-35B-A3B-FP8} & 30 DeltaNet + 10 QSA (MoE-FP8) & 8.2 & 11.6 & 6.9 & 5.3 & 1.1 & 82.0 & 75.7 & \textbf{82.2} & 42.9 \\
-\texttt{Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn & 4.2 & 13.1 & 21.1 & 16.7 & 3.3 & 74.8 & 60.8 & \textbf{72.6} & 72.1 \\
+\texttt{Qwen3.5-4B} & 24 DeltaNet + 8 Attn & 0.2 & 50.2 & 58.4 & 63.8 & 2.7 & 84.8 & 30.2 & \textbf{85.2} & 79.2 \\
+\texttt{Qwen3.5-9B} & 24 DeltaNet + 8 Attn & 0.7 & 43.6 & 51.3 & 53.1 & 2.4 & 87.9 & 38.8 & \textbf{86.2} & 77.2 \\
+\texttt{Qwen4-35B-A3B-FP8} & 30 DeltaNet + 10 QSA (MoE-FP8) & 8.0 & 7.6 & 6.9 & 5.3 & 1.1 & 83.3 & 80.8 & \textbf{85.1} & 42.9 \\
+\texttt{Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn & 4.2 & 12.9 & 21.1 & 16.7 & 3.3 & 74.8 & 61.0 & \textbf{72.6} & 72.1 \\
 \midrule
 \texttt{Qwen3-4B} & 36 Full GQA (Same-Family) & 3.6 & 18.0 & 51.1 & 16.2 & 4.7 & 82.3 & 69.6 & \textbf{82.3} & 73.0 \\
 \texttt{SmolLM3-3B} & 36 Full GQA (3:1 NoPE) & 13.6 & 9.6 & 32.0 & 11.3 & 9.6 & 67.2 & 69.4 & 68.5 & 62.0 \\
@@ -100,11 +100,11 @@ C-Cut: Intra-Trace Cut (No Anchor) & Halves distance; keeps early priming & 86.3
 \toprule
 \textbf{Routing / Probe Variant} & \textbf{Configuration} & \textbf{MacroAcc (\%)} $\uparrow$ & $\mathbf{OAA}_{250}$ (\%) $\uparrow$ & $\mathbf{U}_{0.05}$ (\%) $\uparrow$ & $\overline{\mathbf{T}}_{\text{tot}}$ $\downarrow$ \\
 \midrule
-Gate-2 Probe ($K=1$) & $\tau^*=0.850$ & 84.7 & 85.1 & 78.0 & 356 \\
-Gate-2 Probe ($K=4$) & $\tau^*=0.550$ & 84.4 & 84.9 & 77.5 & 369 \\
-Gate-2 Probe ($K=8$) & $\tau^*=0.850$ & 84.7 & 85.1 & 78.0 & 356 \\
-Gate-2 Probe ($K=16$) & $\tau^*=0.575$ & 84.5 & 85.1 & 78.0 & 358 \\
-Gate-2 Probe ($K=32$, full) & $\tau^*=0.650$ & 84.6 & 84.9 & 77.7 & 360 \\
+Gate-2 Probe ($K=1$) & $\tau^*=0.850$ & 85.3 & 85.8 & 78.7 & 356 \\
+Gate-2 Probe ($K=4$) & $\tau^*=0.550$ & 85.1 & 85.6 & 78.2 & 369 \\
+Gate-2 Probe ($K=8$) & $\tau^*=0.850$ & 85.3 & 85.8 & 78.7 & 356 \\
+Gate-2 Probe ($K=16$) & $\tau^*=0.575$ & 85.2 & 85.8 & 78.6 & 358 \\
+Gate-2 Probe ($K=32$, full) & $\tau^*=0.650$ & 85.2 & 85.6 & 78.4 & 360 \\
 Prefill MLP (\texttt{Qwen3.5-4B}) & Zero-Gen ($\tau^*=0.525$) & 84.1 & 84.9 & 77.8 & 357 \\
 Prefill MLP (\texttt{Qwen4-35B-A3B-FP8}) & Zero-Gen ($\tau^*=0.850$) & 82.9 & 83.1 & 77.3 & 291 \\
 Prefill MLP (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Zero-Gen ($\tau^*=0.850$) & 72.6 & 76.9 & 72.2 & 233 \\
@@ -160,18 +160,18 @@ Prefill MLP Probe (\texttt{SmolLM3-3B}) & Orig.\ $\to$ LLM Rewrite & 81.5 $\to$ 
 Stage-2 Bridge (\texttt{Qwen3.5-4B}) & Classic $\to$ \texttt{solve\_first} & 84.6 $\to$ 84.3 & $\text{OAA}_{250}$ 84.9 $\to$ 84.4 & $p=0.50$ (17 rep.) & 450 \\
 Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.5 $\to$ 67.0 & $\text{OAA}_{250}$ 72.0 $\to$ 69.6 & $p=0.0614$ (139 rep.) & 450 \\
 \midrule
-M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 85.7 & $\text{OAA}_{250}$ 86.0 & Tok 351 ($\Delta\text{PR}_0$ $+0.0$\,pp, $p=0.77$) & 450 \\
-M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 86.9 & $\text{OAA}_{250}$ 44.7 & Tok 621 ($\Delta\text{PR}_0$ $+1.2$\,pp, $p=0.30$) & 450 \\
-\texttt{s1} Budget Force ($B=250$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 79.7 & $\text{OAA}_{250}$ 81.6 & Tok 407 ($\Delta\mathbf{M2}$ $+2.4$\,pp, $p=0.51$) & 450 \\
-Prompt Rep.\ ($B=0$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 84.6 & $\text{OAA}_{250}$ 85.8 & Tok 225 ($\Delta\mathbf{M2}$ $-2.4$\,pp, $p=0.10$) & 450 \\
-Prompt Rep.\ ($B=250$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 79.3 & $\text{OAA}_{250}$ 81.6 & Tok 406 ($\Delta\mathbf{M2}$ $+2.8$\,pp, $p=0.55$) & 450 \\
-M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen4-35B-A3B-FP8}) & Composed C-BARR & Macro 84.5 & $\text{OAA}_{250}$ 85.1 & Tok 303 ($\Delta\text{PR}_0$ $-0.1$\,pp, $p=0.66$) & 450 \\
-M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen4-35B-A3B-FP8}) & Composed C-BARR & Macro 80.6 & $\text{OAA}_{250}$ 81.3 & Tok 406 ($\Delta\text{PR}_0$ $-4.1$\,pp, $p=0.0722$) & 450 \\
-\texttt{s1} Budget Force ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 58.9 & $\text{OAA}_{250}$ 62.9 & Tok 486 ($\Delta\mathbf{M2}$ $+13.7$\,pp, $p=4.17 \times 10^{-9}$) & 450 \\
-Prompt Rep.\ ($B=0$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 66.9 & $\text{OAA}_{250}$ 71.3 & Tok 204 ($\Delta\mathbf{M2}$ $+5.7$\,pp, $p=0.0035$) & 450 \\
-Prompt Rep.\ ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 57.2 & $\text{OAA}_{250}$ 61.6 & Tok 483 ($\Delta\mathbf{M2}$ $+15.4$\,pp, $p=8.48 \times 10^{-12}$) & 450 \\
-M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Composed C-BARR & Macro 72.7 & $\text{OAA}_{250}$ 77.3 & Tok 241 ($\Delta\text{PR}_0$ $+5.7$\,pp, $p=4.19 \times 10^{-5}$) & 450 \\
-M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Composed C-BARR & Macro 74.4 & $\text{OAA}_{250}$ 52.9 & Tok 489 ($\Delta\text{PR}_0$ $+7.5$\,pp, $p=1.74 \times 10^{-5}$) & 450 \\
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 85.9 & $\text{OAA}_{250}$ 86.2 & Tok 351 ($\Delta\text{PR}_0$ $+0.0$\,pp, $p=0.77$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen3.5-4B}) & Composed C-BARR & Macro 87.2 & $\text{OAA}_{250}$ 44.7 & Tok 621 ($\Delta\text{PR}_0$ $+1.2$\,pp, $p=0.29$) & 450 \\
+\texttt{s1} Budget Force ($B=250$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 85.1 & $\text{OAA}_{250}$ 86.9 & Tok 407 ($\Delta\mathbf{M2}$ $+0.0$\,pp, $p=0.55$) & 450 \\
+Prompt Rep.\ ($B=0$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 85.9 & $\text{OAA}_{250}$ 87.1 & Tok 225 ($\Delta\mathbf{M2}$ $-0.9$\,pp, $p=0.42$) & 450 \\
+Prompt Rep.\ ($B=250$) (\texttt{Qwen4-35B-A3B-FP8}) & Published Baseline & Macro 84.0 & $\text{OAA}_{250}$ 86.2 & Tok 406 ($\Delta\mathbf{M2}$ $+1.1$\,pp, $p=0.89$) & 450 \\
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen4-35B-A3B-FP8}) & Composed C-BARR & Macro 86.7 & $\text{OAA}_{250}$ 87.3 & Tok 303 ($\Delta\text{PR}_0$ $+0.8$\,pp, $p=1.00$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{Qwen4-35B-A3B-FP8}) & Composed C-BARR & Macro 85.2 & $\text{OAA}_{250}$ 85.6 & Tok 406 ($\Delta\text{PR}_0$ $-0.7$\,pp, $p=1.00$) & 450 \\
+\texttt{s1} Budget Force ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 74.7 & $\text{OAA}_{250}$ 78.7 & Tok 486 ($\Delta\mathbf{M2}$ $-2.1$\,pp, $p=0.32$) & 450 \\
+Prompt Rep.\ ($B=0$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 74.3 & $\text{OAA}_{250}$ 78.7 & Tok 204 ($\Delta\mathbf{M2}$ $-1.7$\,pp, $p=0.26$) & 450 \\
+Prompt Rep.\ ($B=250$) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Published Baseline & Macro 73.8 & $\text{OAA}_{250}$ 78.2 & Tok 483 ($\Delta\mathbf{M2}$ $-1.2$\,pp, $p=0.42$) & 450 \\
+M2 + Prompt Rep.\ ($B=0$ fast) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Composed C-BARR & Macro 72.7 & $\text{OAA}_{250}$ 77.3 & Tok 241 ($\Delta\text{PR}_0$ $-1.6$\,pp, $p=0.11$) & 450 \\
+M2-Adapt + Prompt Rep.\ ($B=0$ fast) (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Composed C-BARR & Macro 74.4 & $\text{OAA}_{250}$ 52.9 & Tok 489 ($\Delta\text{PR}_0$ $+0.2$\,pp, $p=1.00$) & 450 \\
 \texttt{s1} Budget Force ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 81.4 & $\text{OAA}_{250}$ 79.6 & Tok 567 ($\Delta\mathbf{M2}$ $+0.9$\,pp, $p=0.16$) & 450 \\
 Prompt Rep.\ ($B=0$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 82.8 & $\text{OAA}_{250}$ 82.2 & Tok 265 ($\Delta\mathbf{M2}$ $-0.6$\,pp, $p=1.00$) & 450 \\
 Prompt Rep.\ ($B=250$) (\texttt{Qwen3-4B}) & Published Baseline & Macro 80.5 & $\text{OAA}_{250}$ 79.3 & Tok 564 ($\Delta\mathbf{M2}$ $+1.8$\,pp, $p=0.18$) & 450 \\
@@ -187,14 +187,14 @@ M2-ZeroTok State (\texttt{Qwen3.5-0.8B}) & Zero-Token ($T_{\text{inj}}=0$) & Mac
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-0.8B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 58.5 & $\text{OAA}_{512}$ 43.3 & Tok 639 ($p=8.84 \times 10^{-75}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3.5-2B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 67.7 / Str.\ 68.3 & $\text{OAA}_{250}$ 70.4 & Tok 393 / 365 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3.5-2B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 75.2 & $\text{OAA}_{512}$ 52.0 & Tok 613 ($p=5.61 \times 10^{-76}$) & 450 \\
-M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 / Str.\ 82.6 & $\text{OAA}_{250}$ 84.4 & Tok 361 / 346 & 450 \\
-M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 86.9 & $\text{OAA}_{512}$ 61.6 & Tok 621 ($p=1.29 \times 10^{-67}$) & 450 \\
-M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 86.8 / Str.\ 87.7 & $\text{OAA}_{250}$ 86.4 & Tok 385 / 374 & 450 \\
-M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 88.5 & $\text{OAA}_{512}$ 61.8 & Tok 637 ($p=2.50 \times 10^{-58}$) & 450 \\
-M2-ZeroTok State (\texttt{Qwen4-35B-A3B-FP8}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 70.4 / Str.\ 76.6 & $\text{OAA}_{250}$ 76.0 & Tok 396 / 340 & 450 \\
-M2-Adapt Multi-Cap (\texttt{Qwen4-35B-A3B-FP8}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 80.3 & $\text{OAA}_{512}$ 82.0 & Tok 406 ($p=0.0385$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 84.4 / Str.\ 83.3 & $\text{OAA}_{250}$ 85.1 & Tok 361 / 346 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 87.2 & $\text{OAA}_{512}$ 61.6 & Tok 621 ($p=2.16 \times 10^{-69}$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen3.5-9B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 87.1 / Str.\ 87.9 & $\text{OAA}_{250}$ 86.7 & Tok 385 / 374 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen3.5-9B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 88.7 & $\text{OAA}_{512}$ 61.8 & Tok 637 ($p=4.98 \times 10^{-58}$) & 450 \\
+M2-ZeroTok State (\texttt{Qwen4-35B-A3B-FP8}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.8 / Str.\ 82.4 & $\text{OAA}_{250}$ 85.6 & Tok 325 / 307 & 450 \\
+M2-Adapt Multi-Cap (\texttt{Qwen4-35B-A3B-FP8}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 85.2 / St.\ 84.3 & $\text{OAA}_{512}$ 86.7 & Tok 404 / 373 ($p=0.0533$) & 450 \\
 M2-ZeroTok State (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 83.7 / Str.\ 78.4 & $\text{OAA}_{250}$ 83.3 & Tok 245 / 225 & 450 \\
-M2-Adapt Multi-Cap (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 74.0 / St.\ 79.0 & $\text{OAA}_{512}$ 57.1 & Tok 389 / 384 ($p=1.65 \times 10^{-6}$) & 450 \\
+M2-Adapt Multi-Cap (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 74.0 / St.\ 79.0 & $\text{OAA}_{512}$ 57.3 & Tok 387 / 382 ($p=2.61 \times 10^{-6}$) & 450 \\
 M2-ZeroTok State (\texttt{Qwen3-4B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 81.2 / Str.\ 81.4 & $\text{OAA}_{250}$ 80.9 & Tok 346 / 330 & 450 \\
 M2-Adapt Multi-Cap (\texttt{Qwen3-4B}) & $B_{\text{think}} \in \{0,\dots,512\}$ (dev-cal.) & Macro 84.4 & $\text{OAA}_{512}$ 59.3 & Tok 487 ($p=1.04 \times 10^{-14}$) & 450 \\
 M2-ZeroTok State (\texttt{SmolLM3-3B}) & Zero-Token ($T_{\text{inj}}=0$) & Macro 69.1 / Str.\ 69.7 & $\text{OAA}_{250}$ 72.2 & Tok 360 / 344 & 450 \\
@@ -229,10 +229,10 @@ A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B0} & 17.7\% (53/300) & 18.9\% / 
 A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{B1b} & 13.0\% (39/300) & 15.1\% / 0.0\% & $-16.7\%$ / 1484 & $N=300$ \\
 A: IFBench OOD (\texttt{SmolLM3-3B}) & \textbf{M2} & 18.0\% (54/300) & 19.2\% / 18.0\% & 4.7\% / 663 & $p_{\text{exact}}=0.0275$ (vs.\ B1b) \\
 \midrule
-B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} ($T=0.6, \text{pen.}=1.5$) & M2 $82.3 \pm 1.7$\% & $\text{OAA}_{250}$ $83.0 \pm 0.9$\% & $75.0$\% / $404 \pm 49$ & $\Delta$B1b $+41.5$\,pp (75.8\% saved) \\
-B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} (M2-Adapt, $T=0.6$) & M2-Adapt $84.3 \pm 2.4$\% & B0 $82.8$\% / B1b $40.8$\% & Tok $610 \pm 6$ & $\Delta$B1b $+43.5$\,pp \\
+B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} ($T=0.6, \text{pen.}=1.5$) & M2 $82.6 \pm 2.0$\% & $\text{OAA}_{250}$ $83.3 \pm 1.2$\% & $75.3$\% / $404 \pm 49$ & $\Delta$B1b $+41.6$\,pp (75.8\% saved) \\
+B: Sampled ($k=3$: 42,43,44) & \texttt{Qwen3.5-4B} (M2-Adapt, $T=0.6$) & M2-Adapt $84.6 \pm 1.9$\% & B0 $83.3$\% / B1b $41.0$\% & Tok $610 \pm 6$ & $\Delta$B1b $+43.6$\,pp \\
 B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} ($T=0.6, \text{pen.}=1.5$) & M2 $66.4 \pm 0.8$\% & $\text{OAA}_{250}$ $69.6 \pm 1.2$\% & $62.5$\% / $354 \pm 11$ & $\Delta$B1b $-8.2$\,pp (59.5\% saved) \\
-B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} (M2-Adapt, $T=0.6$) & M2-Adapt $70.4 \pm 1.3$\% & B0 $65.9$\% / B1b $74.6$\% & Tok $488 \pm 10$ & $\Delta$B1b $-4.3$\,pp \\
+B: Sampled ($k=3$: 42,43,44) & \texttt{SmolLM3-3B} (M2-Adapt, $T=0.6$) & M2-Adapt $71.4 \pm 3.0$\% & B0 $65.9$\% / B1b $74.6$\% & Tok $512 \pm 35$ & $\Delta$B1b $-3.2$\,pp \\
 \midrule
 C: Gate-2 L2 (\texttt{Qwen3.5-0.8B}) & $C=0.1$ & 54.3\% & 56.9\% & 49.0\% / 393 & $\tau^*=0.850$, $\|w\|_2=0.50$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-0.8B}) & $C=0.25$ (default) & 53.6\% & 56.2\% & 47.5\% / 436 & $\tau^*=0.525$, $\|w\|_2=0.76$ \\
@@ -242,18 +242,18 @@ C: Gate-2 L2 (\texttt{Qwen3.5-2B}) & $C=0.1$ & 70.5\% & 72.2\% & 64.3\% / 398 & 
 C: Gate-2 L2 (\texttt{Qwen3.5-2B}) & $C=0.25$ (default) & 69.6\% & 71.3\% & 63.7\% / 382 & $\tau^*=0.850$, $\|w\|_2=2.29$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-2B}) & $C=0.5$ & 70.9\% & 73.3\% & 65.5\% / 393 & $\tau^*=0.600$, $\|w\|_2=3.24$ \\
 C: Gate-2 L2 (\texttt{Qwen3.5-2B}) & $C=1.0$ & 71.3\% & 73.8\% & 65.9\% / 395 & $\tau^*=0.550$, $\|w\|_2=4.46$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=0.1$ & 84.8\% & 85.3\% & 78.2\% / 359 & $\tau^*=0.575$, $\|w\|_2=0.74$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=0.25$ (default) & 84.6\% & 84.9\% & 77.7\% / 360 & $\tau^*=0.650$, $\|w\|_2=1.40$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=0.5$ & 84.6\% & 84.9\% & 77.7\% / 358 & $\tau^*=0.725$, $\|w\|_2=2.08$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=1.0$ & 84.6\% & 84.9\% & 77.7\% / 359 & $\tau^*=0.775$, $\|w\|_2=2.89$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.1$ & 85.9\% & 85.8\% & 78.1\% / 382 & $\tau^*=0.450$, $\|w\|_2=1.07$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.25$ (default) & 86.0\% & 86.0\% & 78.4\% / 380 & $\tau^*=0.475$, $\|w\|_2=1.70$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.5$ & 85.9\% & 85.8\% & 78.2\% / 379 & $\tau^*=0.500$, $\|w\|_2=2.27$ \\
-C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=1.0$ & 86.0\% & 86.0\% & 78.7\% / 366 & $\tau^*=0.550$, $\|w\|_2=2.88$ \\
-C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.1$ & 82.1\% & 82.7\% & 76.0\% / 332 & $\tau^*=0.400$, $\|w\|_2=1.29$ \\
-C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.25$ (default) & 82.2\% & 82.9\% & 76.2\% / 334 & $\tau^*=0.375$, $\|w\|_2=1.83$ \\
-C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.5$ & 82.9\% & 83.1\% & 77.3\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.31$ \\
-C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=1.0$ & 82.9\% & 83.1\% & 77.3\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.83$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=0.1$ & 85.4\% & 86.0\% & 78.8\% / 359 & $\tau^*=0.575$, $\|w\|_2=0.74$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=0.25$ (default) & 85.2\% & 85.6\% & 78.4\% / 360 & $\tau^*=0.650$, $\|w\|_2=1.40$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=0.5$ & 85.2\% & 85.6\% & 78.4\% / 358 & $\tau^*=0.725$, $\|w\|_2=2.08$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-4B}) & $C=1.0$ & 85.2\% & 85.6\% & 78.4\% / 359 & $\tau^*=0.775$, $\|w\|_2=2.89$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.1$ & 86.1\% & 86.0\% & 78.4\% / 382 & $\tau^*=0.450$, $\|w\|_2=1.07$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.25$ (default) & 86.2\% & 86.2\% & 78.6\% / 380 & $\tau^*=0.475$, $\|w\|_2=1.70$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=0.5$ & 86.1\% & 86.0\% & 78.4\% / 379 & $\tau^*=0.500$, $\|w\|_2=2.27$ \\
+C: Gate-2 L2 (\texttt{Qwen3.5-9B}) & $C=1.0$ & 86.2\% & 86.2\% & 78.9\% / 366 & $\tau^*=0.550$, $\|w\|_2=2.88$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.1$ & 84.9\% & 85.6\% & 78.9\% / 332 & $\tau^*=0.400$, $\|w\|_2=1.29$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.25$ (default) & 85.1\% & 85.8\% & 79.1\% / 334 & $\tau^*=0.375$, $\|w\|_2=1.83$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=0.5$ & 84.3\% & 84.4\% & 78.6\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.31$ \\
+C: Gate-2 L2 (\texttt{Qwen4-35B-A3B-FP8}) & $C=1.0$ & 84.3\% & 84.4\% & 78.6\% / 291 & $\tau^*=0.850$, $\|w\|_2=2.83$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.1$ & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=1.48$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.25$ (default) & 72.6\% & 76.9\% & 72.3\% / 231 & $\tau^*=0.850$, $\|w\|_2=2.44$ \\
 C: Gate-2 L2 (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $C=0.5$ & 72.6\% & 76.9\% & 72.2\% / 232 & $\tau^*=0.850$, $\|w\|_2=3.41$ \\

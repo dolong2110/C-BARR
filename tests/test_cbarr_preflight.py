@@ -194,6 +194,37 @@ class TestCBARRPreflight(unittest.TestCase):
             ),
             1,
         )
+        # v0.9.6: LaTeX {,} thousands separators, ## Answer + italic *Check:* / ## Check / *(Note: ...)* asides
+        self.assertEqual(grade_gsm8k(r"Profit: $$\boxed{\$90{,}000}$$", 90000.0), 1)
+        self.assertEqual(
+            grade_gsm8k(
+                "## Answer\n\nJames pays **$110 per pair of shoes**.\n\n*Check:* $110 x 24 = $2640.",
+                110.0,
+            ),
+            1,
+        )
+        self.assertEqual(
+            grade_gsm8k(
+                "## Answer\n\n**78 teachers were at school.**\n\n*(Note: 82 - 13 + 9 = 78, original 82.)*",
+                78.0,
+            ),
+            1,
+        )
+        self.assertEqual(
+            grade_gsm8k(
+                "**Boys:** 20 - 3 = **17 boys**\n\n## Check\nBoys: 5 + 8 + 17 = 30 (half of 60)",
+                17.0,
+            ),
+            1,
+        )
+        # Ensure alternative-interpretation parenthetical footnote does not create false positive
+        self.assertEqual(
+            grade_gsm8k(
+                "## Total\n\n$15 + $30 + $60 = **$105**\n\n*(If instead hourly is $30, total would be $75.)*",
+                75.0,
+            ),
+            0,
+        )
         self.assertEqual(
             grade_gsm8k("To find the answer:\n\n1. Compute 99.\nFinal answer: 5.", 99.0),
             0,

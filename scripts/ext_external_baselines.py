@@ -219,13 +219,20 @@ def summarize_external_baselines(
     for r in eval_rows:
         uid = str(r["item"]["uid"])
         ext = ext_by_uid[uid]
+        tmp_ext = {
+            "item": r["item"],
+            "s1_b250": dict(ext["s1_b250"]),
+            "promptrep_b0": dict(ext["promptrep_b0"]),
+            "promptrep_b250": dict(ext["promptrep_b250"]),
+        }
+        _regrade_cached_gsm8k_row(tmp_ext)
         base_v = resolve_all_variants_for_item(r, params, rng_b2b, params.m2_escalation_rate_dev)
         runs_by_sys["B0"].append(base_v["B0"])
         runs_by_sys["B1b"].append(base_v["B1b"])
         runs_by_sys["M2"].append(base_v["M2"])
-        runs_by_sys["S1_B250"].append(ext["s1_b250"])
-        runs_by_sys["PromptRep_B0"].append(ext["promptrep_b0"])
-        runs_by_sys["PromptRep_B250"].append(ext["promptrep_b250"])
+        runs_by_sys["S1_B250"].append(tmp_ext["s1_b250"])
+        runs_by_sys["PromptRep_B0"].append(tmp_ext["promptrep_b0"])
+        runs_by_sys["PromptRep_B250"].append(tmp_ext["promptrep_b250"])
 
     # Optional Upgrade D: Empirical C-BARR + PromptRep(B=0) composition (zero-leakage calibrated on seed_60/dev_60)
     comp_cal_meta: dict[str, Any] = {}

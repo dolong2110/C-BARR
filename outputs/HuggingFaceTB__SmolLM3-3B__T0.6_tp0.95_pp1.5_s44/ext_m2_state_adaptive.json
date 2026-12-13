@@ -1,12 +1,14 @@
 {
   "model": "HuggingFaceTB/SmolLM3-3B",
-  "code_version": "0.8.9",
-  "git_rev": "faf5c96-dirty",
+  "code_version": "0.9.5",
+  "git_rev": "4b04696-dirty",
   "n_eval": 450,
   "adaptive_calibration": {
     "b1b_exhaust_cal": 0.041666666666666664,
     "is_concise_dense_regime": true,
     "b1b_sym_gain_cal": 0.08108108108108109,
+    "sym_512_g2_gated": false,
+    "best_plan_tier": "m2_b128",
     "use_prec_bridge": false,
     "best_g2_tier": "m2_b128",
     "use_state_plan": false,
