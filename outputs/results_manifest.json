@@ -1,12 +1,15 @@
 {
-  "results_seq": 116,
-  "results_version": "v0.8.9-res.116",
-  "code_version": "0.8.9",
-  "git_rev": "63b3fda-dirty",
-  "sync_label": "spotlight-v07-complete",
-  "updated_utc": "2026-12-06T22:27:17Z",
-  "consistent_code_versions": true,
-  "version_warnings": [],
+  "results_seq": 117,
+  "results_version": "v0.9.5-res.117",
+  "code_version": "0.9.5",
+  "git_rev": "6b51cd0-dirty",
+  "sync_label": "qwen4-m2ext-Qwen__Qwen4-35B-A3B-FP8",
+  "updated_utc": "2026-12-13T18:36:20Z",
+  "consistent_code_versions": false,
+  "version_warnings": [
+    "Multiple code versions across model results: 0.8.9, 0.9.1",
+    "Repo VERSION is v0.9.5, while models have versions: ['0.8.9', '0.9.1']"
+  ],
   "models": {
     "HuggingFaceTB__SmolLM3-3B": {
       "model": "HuggingFaceTB/SmolLM3-3B",
@@ -565,6 +568,69 @@
         "ext_math500_cache.jsonl.gz": "30d2f82f61a5d67dfa8d26e5fae1ef8793a5c8d49691e97f57c0fecb30ce15c2"
       }
     },
+    "Qwen__Qwen4-35B-A3B-FP8": {
+      "model": "Qwen/Qwen4-35B-A3B-FP8",
+      "code_version": "0.9.1",
+      "git_rev": "9e1266b-dirty",
+      "run_id": "20261209T220703Z",
+      "sync_seq": 1,
+      "result_version": "v0.9.1+m1",
+      "diag_pools": {
+        "default": {
+          "code_version": "0.9.1",
+          "git_rev": "9e1266b-dirty",
+          "run_id": "20261209T220703Z",
+          "seed": 42,
+          "lam_utility": 0.05,
+          "dtype": "torch.bfloat16"
+        },
+        "strict341": {
+          "code_version": "0.9.1",
+          "git_rev": "9e1266b-dirty",
+          "run_id": "20261209T220703Z",
+          "seed": 42,
+          "lam_utility": 0.05,
+          "dtype": "torch.bfloat16"
+        },
+        "diag491": {
+          "code_version": "0.9.1",
+          "git_rev": "9e1266b-dirty",
+          "run_id": "20261209T220703Z",
+          "seed": 42,
+          "lam_utility": 0.05,
+          "dtype": "torch.bfloat16"
+        }
+      },
+      "artifact_sha256": {
+        "calibration_summary.json": "71013835eac2e2b665d589f527990d71c67baeb4a2ec3a8da12513bb17a76f81",
+        "ext_deltanet_blend.json": "6bddb1d838a68380ff8eb494360f28d7ec15dd322863e4c149c383a1386e6be4",
+        "ext_deltanet_blend_conv_kv.json": "f88a455c59ba2d2b32cb7af3853c867a760474c0890ebf82370bb139c3f5ed2b",
+        "ext_external_baselines.json": "b3ba599b1c95e55d24e3220e03b6fa7830f71ef02cfc894422d6967c26433d3f",
+        "ext_ifbench_ood.json": "c458fab70c70a5b61ceedebd443f8ffa37a2cca985a6ab7416644dc2a480d55b",
+        "ext_m2_state_adaptive.json": "586473110d447f530bc27269f61fb34c4636ca647012fa27cf7bfaf16603f7a9",
+        "ext_math500_eval.json": "6b9b38d616c7647d3bdd01bd03e1d70693ae1858cffbf91ea85e1777350067cd",
+        "matrix_summary.json": "2a5a58bf9e68f17dc5dcee84a61cfc725046008618ce99caf8230d241b8edf9b",
+        "matrix_summary_diag491.json": "2a5a58bf9e68f17dc5dcee84a61cfc725046008618ce99caf8230d241b8edf9b",
+        "matrix_summary_strict341.json": "27ec27bcbc82a561442121e823d3a56d6607e2bb8e2e11a8baa118801b94ab85",
+        "prefill_mlp_summary.json": "5c153b7980547719ec77f3e8c0c07ac352de608c7f6e64856f8413e292dbad99",
+        "tables_rows.tex": "69eefa9de6ba9d230e202515a3e097cc683388119ff64ee98be6db6ad100b2de",
+        "tables_rows_diag491.tex": "69eefa9de6ba9d230e202515a3e097cc683388119ff64ee98be6db6ad100b2de",
+        "tables_rows_strict341.tex": "69eefa9de6ba9d230e202515a3e097cc683388119ff64ee98be6db6ad100b2de",
+        "seed_60_cache.jsonl.gz": "46a91a4c6d29cb8b7b3b65b1ce59422df9495c249a00a3db06f6dbe3e8c23f64",
+        "dev_60_cache.jsonl.gz": "5bfc7d0352ba567f4e8dc4a6b6fe17f019a43e8ca718a344b02599d4246a9500",
+        "eval_450_cache.jsonl.gz": "50fe4d17cbb540e9887dc0bf1b06dd2d34c5cbbca59ee436e9e94c47ead994a2",
+        "diag_ehurt_cache.jsonl.gz": "8410f4245a549a2f29c650b4ad1e5e1be8f1c3aae8c5862152c948386e5d1240",
+        "diag_controls_cache.jsonl.gz": "46e04f350daa187a787235157fccacc9b66530fa0bcad1157c4585d167dc4948",
+        "ext_deltanet_blend_cache.jsonl.gz": "683687cc09c11ac2e1525f0c0e5b26cd84be1746c562165c8a9d96ca6e0ab484",
+        "ext_ifbench_ood_cache.jsonl.gz": "2052dab8b0f70be34fe04ad7dc8c150aa2fef8762c482094387c96e16625bcc2",
+        "ext_m2_state_adaptive_cache.jsonl.gz": "b09e3a63989338c572c8a6b7ce80d29f428a10bfb63a74f952733a5f45b7953e",
+        "ext_dev60_state_cache.jsonl.gz": "1f5792670bec48e09e3d7fadad8b378fa78c0cc2e1f3876000c28e62ed84867e",
+        "ext_zerotok_latency_cache.jsonl.gz": "dca6ae437a09f723a0158f99d049b178cd7126a700a751c22fa24483aaddced9",
+        "ext_math500_cache.jsonl.gz": "5b86acd4f2e3752991c6474f2fadbba81eaf3e9cbb474336b8c0fddfd72c68be",
+        "ext_external_baselines_cache.jsonl.gz": "dea4758930f125eaf05d14a5c7d3fceb6e205e051a599c692f1ca6f86a75b150",
+        "ext_promptrep_comp_cache.jsonl.gz": "b07eb240d07ca9144e54d4b837452ff5d1ced5f5c50865083bc14d6b2ce8afd5"
+      }
+    },
     "nvidia__NVIDIA-Nemotron-Nano-9B-v2": {
       "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
       "code_version": "0.8.9",
@@ -630,20 +696,20 @@
     }
   },
   "phase7_sha256": {
-    "stats_summary.json": "aed1fcdf774dd9309e4a3fb26bc623c9913bf6f7b591a2087d4b53c1ff5ce131",
-    "paper_tables.tex": "4126f5f05f3f0657a542748accdd8363470352b40275f53709fcba6551f7a02f",
-    "PAPER_WRITING_DIGEST.md": "1ecd6185778c0104a0fece60fb16c32cdf3f49b4032d52f4c04e66db607213ca",
+    "stats_summary.json": "cc99314d81a3296c6a7cc69f734207d1763ffdc73fd5afb35fc01592607cb9ff",
+    "paper_tables.tex": "757f8789380a649a3927e8d1409ad4c9f46b8b63e31222d6e989f2bb34abae0b",
+    "PAPER_WRITING_DIGEST.md": "bd5e8a43cae2343e5cd9a552f7737a6f00accf94ab47653bb168c52fe54cfeb2",
     "PAPER_QUALITATIVE_EXAMPLES.md": "6b99d685341fa5171b65598db0b47972e740c6754b77955ccc740309ae1a89da",
     "llm_paraphrased_ifeval_450.jsonl": "6b001e8af8866f40c7dd07b0dd8303f1508d2c3e0b943b5d0f6216bd4dfc510f",
-    "paper/figures/fig0_cbarr_overview.pdf": "f510d2754541fb211224b7ea87fb7536d242d7ee3cc836de5b84096ba414df9a",
-    "paper/figures/fig1_pareto_frontier.pdf": "9c210df0f92abdc4a606013df3094d3d98a5766affdf4a99826e3324d1dfc075",
-    "paper/figures/fig2_bsr_sla_curve.pdf": "1e94dd16b158918ba3c3a6a011704afae6b1164dd7f87bdc7290d02bc2d29829",
-    "paper/figures/fig3_ehurt_causal_recovery.pdf": "5331fd18f7205da99f210210b58da275dcc3c4704f64e81b168d7f88b9e36250",
-    "paper/figures/fig4_horizons_and_w7.pdf": "4df2ef36baf0cac68f8b8edb4ea02f44ca2c5349cbec46fb97a670c5946394d1",
+    "paper/figures/fig0_cbarr_overview.pdf": "8243e7f1600df45f7300ba536745b2808410c15461827f9cd88ef8df7e5adcef",
+    "paper/figures/fig1_pareto_frontier.pdf": "cd8188ef193003450efc1cca014365132f2d0f8a9bf59763efb9c60e72a45100",
+    "paper/figures/fig2_bsr_sla_curve.pdf": "3738b59f3124f4cc06ea04d32e3bfef90f51412ef3f0c3e1de744af7e048409e",
+    "paper/figures/fig3_ehurt_causal_recovery.pdf": "379f558cded7a7d5cdd35ca5735d79428c951e733cb71ad6b54c619e235c7405",
+    "paper/figures/fig4_horizons_and_w7.pdf": "1b27131c7769871e246baf05ccf3c805ed41cf4ba9bae0e723bfd345eb71814d",
     "paper/tables/tab1_main_results.tex": "65b9fae3bbaede02b071e6dd54ed32a5d133ea5bc65d41ad25f82121920a9648",
-    "paper/tables/tab2_scale_pathology.tex": "8316618e59ade54a57fc5d162488d1941a6db0de8afb7313218b9c9c1ceeb926",
-    "paper/tables/tab3_diagnostic_control.tex": "131f49514d98f5ed470d8b6913072ce4c29475c8a4c9520183135a6e1a86666e",
-    "paper/tables/tab4_extensions_w7.tex": "059d166b1051cdad759debd888cff30e558b6f59d6ebeff2236deb31eae547c5",
-    "paper/tables/tab5_appendix_ood_r6_l2.tex": "614a656dcba324d22ce09099581494f59edcc901a4875365b2aff2028b56a7e5"
+    "paper/tables/tab2_scale_pathology.tex": "637f4ee4efcfd73086e8e588418f75704f4c35846dbc5a0ac2f2a2add45441ef",
+    "paper/tables/tab3_diagnostic_control.tex": "7f8ce341ac4f1f678669ffb1cdbcea3e0866ff4446f318f7e82255f5d65f45e6",
+    "paper/tables/tab4_extensions_w7.tex": "dbbe8bc07f6669c38311c1c0c49a202a57a53d2abf9f71a58b88571d31191222",
+    "paper/tables/tab5_appendix_ood_r6_l2.tex": "121f7a396c3bfabd636b02c3a283a1a088a46ceabcff16a62a97af1a4aa70217"
   }
 }
