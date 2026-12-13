@@ -1,6 +1,6 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.9.5` (`4b04696-dirty`)
+- **Analyzer Code Version**: `v0.9.6` (`6e50a02-dirty`)
 - **Evaluated Backbones (8)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`, `Qwen/Qwen4-35B-A3B-FP8`, `nvidia/NVIDIA-Nemotron-Nano-9B-v2`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
@@ -135,7 +135,7 @@
 ### `Qwen/Qwen4-35B-A3B-FP8`
 - **DeltaNet Recurrent State Blend (`conv=False, evict_kv=False`)** (`n=78`): `alpha=0.00`: **57.7%** (Inhib=63.6%, Struct=66.7%); `alpha=0.25`: **60.3%** (Inhib=75.8%, Struct=70.0%); `alpha=0.50`: **59.0%** (Inhib=72.7%, Struct=70.0%); `alpha=0.75`: **73.1%** (Inhib=81.8%, Struct=80.0%); `alpha=1.00`: **69.2%** (Inhib=66.7%, Struct=73.3%)
 - **DeltaNet Joint Recurrent + 1D Conv + `<think>` KV Eviction** (`n=78`): `alpha=0.00`: **66.7%** (Inhib=69.7%, Struct=73.3%); `alpha=0.25`: **76.9%** (Inhib=87.9%, Struct=83.3%); `alpha=0.50`: **75.6%** (Inhib=78.8%, Struct=86.7%); `alpha=0.75`: **88.5%** (Inhib=90.9%, Struct=100.0%); `alpha=1.00`: **83.3%** (Inhib=87.9%, Struct=90.0%)
-- **Prefill MLP Probe (`layer_-1`, `tau=0.850`)**: Eval Macro=82.9%, OAA_250=83.1%, U_0.05=77.3%, Tok=291 | Canonical Prec F1: Regex=86.0% vs MLP=78.4% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=79.3% (81.6%)**
+- **Prefill MLP Probe (`layer_-1`, `tau=0.850`)**: Eval Macro=84.3%, OAA_250=84.4%, U_0.05=78.6%, Tok=291 | Canonical Prec F1: Regex=86.0% vs MLP=78.4% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=79.3% (81.6%)**
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=83.8% (OAA_250=85.6%, 325t) | **`M2_Adapt` Macro=85.2%** (404t, vs B1b `+4.4pp` `p=0.0533`, vs B0 `+1.9pp` `p=0.0722`)
 - **Published External Baselines (`eval_450`)**: `S1_B250`=85.1% (407t, 54.82s, M2 Δ=`+0.0pp` `p=0.551`) | `PromptRep_B0`=85.9% (225t, 30.31s, M2 Δ=`-0.9pp` `p=0.418`) | `PromptRep_B250`=84.0% (406t, 54.26s, M2 Δ=`+1.1pp` `p=0.888`)
 - **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=79.0% (458t) | B1b=84.0% (562t, exh=5.0%) | M2_250=79.0% (491t) | **M2_Adapt=86.0%** (L1-2=86.2%, L4-5=81.2%, 578t)
