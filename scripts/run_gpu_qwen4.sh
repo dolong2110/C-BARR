@@ -531,7 +531,7 @@ run_stage_mlp() {
   MLP_ARGS=(--model "$MODEL_ID" --out-dir "$OUT_DIR" --shards "$SHARDS" --workers-per-gpu "$WORKERS_PER_GPU")
   [ -n "$GPU_IDS" ] && MLP_ARGS+=(--gpu-ids "$GPU_IDS")
   [ "$IS_MOCK" = "1" ] && MLP_ARGS+=(--mock)
-  [ -f "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl" ] && MLP_ARGS+=(--llm-para-file "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl")
+  [ -f "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl" ] && MLP_ARGS+=(--llm-paraphrase --llm-paraphrase-cache "$OUT_DIR/llm_paraphrased_ifeval_450.jsonl")
   "$PYTHON_BIN" scripts/ext_prefill_mlp.py "${MLP_ARGS[@]}"
   checkpoint_sync "mlp-${MODEL_SLUG}"
 }

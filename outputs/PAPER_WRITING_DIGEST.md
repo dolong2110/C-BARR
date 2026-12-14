@@ -1,6 +1,6 @@
 # C-BARR Final Paper-Writing Statistical & Mechanistic Digest
 
-- **Analyzer Code Version**: `v0.9.6` (`6e50a02-dirty`)
+- **Analyzer Code Version**: `v0.9.7` (`42bcf67-dirty`)
 - **Evaluated Backbones (8)**: `HuggingFaceTB/SmolLM3-3B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-0.8B`, `Qwen/Qwen3.5-2B`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B`, `Qwen/Qwen4-35B-A3B-FP8`, `nvidia/NVIDIA-Nemotron-Nano-9B-v2`
 - **Bootstrap Resamples**: `n_boot=10000` (`seed=42`)
 
@@ -122,8 +122,8 @@
 ### `Qwen/Qwen3.5-4B`
 - **DeltaNet Recurrent State Blend (`conv=False, evict_kv=False`)** (`n=336`): `alpha=0.00`: **93.2%** (Inhib=95.5%, Struct=94.8%); `alpha=0.25`: **95.2%** (Inhib=97.8%, Struct=97.4%); `alpha=0.50`: **95.2%** (Inhib=98.5%, Struct=96.1%); `alpha=0.75`: **94.0%** (Inhib=97.8%, Struct=94.8%); `alpha=1.00`: **91.7%** (Inhib=94.8%, Struct=93.5%)
 - **DeltaNet Joint Recurrent + 1D Conv + `<think>` KV Eviction** (`n=336`): `alpha=0.00`: **85.7%** (Inhib=96.3%, Struct=90.3%); `alpha=0.25`: **88.1%** (Inhib=96.3%, Struct=92.3%); `alpha=0.50`: **89.9%** (Inhib=95.5%, Struct=93.5%); `alpha=0.75`: **91.7%** (Inhib=95.5%, Struct=93.5%); `alpha=1.00`: **95.8%** (Inhib=98.5%, Struct=98.7%)
-- **Prefill MLP Probe (`layer_-1`, `tau=0.525`)**: Eval Macro=84.1%, OAA_250=84.9%, U_0.05=77.8%, Tok=357 | Canonical Prec F1: Regex=86.0% vs MLP=81.9% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=82.6% (81.6%)**
-- **Stage-2 Completion Bridge Replay (`replayed=17`)**: Classic Macro=84.6% (OAA_250=84.9%) vs SolveFirst Macro=84.3% (OAA_250=84.4%)
+- **Prefill MLP Probe (`layer_-1`, `tau=0.525`)**: Eval Macro=84.8%, OAA_250=85.6%, U_0.05=78.4%, Tok=357 | Canonical Prec F1: Regex=86.0% vs MLP=81.9% | `IFEval++` Paraphrase Prec F1 (Rec): Regex=78.9% (69.0%) vs **MLP=82.6% (81.6%)**
+- **Stage-2 Completion Bridge Replay (`replayed=17`)**: Classic Macro=85.2% (OAA_250=85.6%) vs SolveFirst Macro=85.1% (OAA_250=85.3%)
 - **End-to-End State & Regime-Adaptive C-BARR**: `M2_ZeroTok` Macro=84.4% (OAA_250=85.1%, 361t) | **`M2_Adapt` Macro=87.2%** (621t, vs B1b `+56.9pp` `p=2.16e-69`, vs B0 `+2.4pp` `p=0.174`)
 - **Published External Baselines (`eval_450`)**: `S1_B250`=85.6% (534t, 20.94s, M2 Δ=`-0.3pp` `p=1`) | `PromptRep_B0`=85.9% (305t, 15.68s, M2 Δ=`-0.7pp` `p=1`) | `PromptRep_B250`=84.4% (535t, 26.55s, M2 Δ=`+0.8pp` `p=0.766`)
 - **MATH-500 Hard Reasoning (`N=200`, Levels 1-5)**: B0=70.0% (689t) | B1b=24.5% (1930t, exh=75.5%) | M2_250=70.0% (864t) | **M2_Adapt=75.5%** (L1-2=93.8%, L4-5=58.8%, 1606t)
