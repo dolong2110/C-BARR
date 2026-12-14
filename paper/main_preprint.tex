@@ -1,0 +1,509 @@
+\documentclass{article}
+
+\PassOptionsToPackage{numbers, compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{placeins}
+\setlength{\textfloatsep}{5.5pt plus 1.5pt minus 1.5pt}
+\setlength{\floatsep}{5pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{5.5pt plus 1.5pt minus 1.5pt}
+\setlength{\abovecaptionskip}{3pt plus 1pt minus 1pt}
+\setlength{\belowcaptionskip}{0pt}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.82}
+
+\newtheorem{proposition}{Proposition}
+\newcounter{algorithm}
+\renewcommand{\thealgorithm}{\arabic{algorithm}}
+
+\title{Cascaded Budgeted Adaptive Reasoning Routing:\\
+Mitigating Overthinking and Constraint Drift Across Hybrid Linear-Attention and Dense Language Models}
+
+\author{%
+  Long Chau Do \\
+  The University of Texas at Austin
+  \And
+  Chau Tuan Do \\
+  Universit\'e Paris Dauphine-PSL
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Dual-mode reasoning LLMs face a sharp tension between deliberation and instruction compliance: unconditional \texttt{<think>} chains trigger overthinking and erode formatting/inhibition rules, whereas disabling thinking forfeits planning gains and leaks derivations via Thinking Inertia. We introduce \textbf{Cascaded Budgeted Adaptive Reasoning Routing (C-BARR)}, a training-free routing and state-bridging framework on frozen weights calibrated via eight scalars on 120 held-out prompts ($\texttt{seed\_60}$/$\texttt{dev\_60}$): (1) a $<1$\,ms numeral-masked screen (\textbf{Gate~1}) bypassing pure precision rules and extracting conflict-balanced clauses, (2) a $K \le 32$-token non-thinking entropy/Inertia probe (\textbf{Gate~2}) with cache continuation, and (3) tiered caps ($B \in \{64, 128, 250\}$) with turn-delimited, channel-stripped post-\texttt{</think>} re-anchoring (\textbf{M2}). Across eight backbones from three vendors ($0.8$B--$35$B MoE)---hybrid DeltaNet (\texttt{Qwen3.5-0.8B--9B}), hybrid DeltaNet+QSA MoE (\texttt{Qwen4-35B-A3B-FP8}), hybrid Mamba-2 (\texttt{Nemotron-Nano-9B-v2}), and dense GQA (\texttt{Qwen3-4B}, \texttt{SmolLM3-3B})---\textbf{M2} lifts unconstrained macro-accuracy over always-thinking by $+47.4$--$55.9$\,pp on \texttt{Qwen3.5} ($p_{\text{Holm}} \le 4.9 \times 10^{-51}$, $4.59\times$--$5.08\times$ faster), $+4.3$\,pp on \texttt{Qwen4} ($85.1\%$, $1.82\times$; \textbf{M2-512} $86.8\%$, $+6.0$\,pp), $+11.6$\,pp on \texttt{Nemotron} ($p_{\text{Holm}}=3.5 \times 10^{-4}$, $3.79\times$), $+12.7$\,pp on \texttt{Qwen3-4B} ($3.91\times$), matches \texttt{SmolLM3-3B} ($2.74\times$), and cuts tokens $17.7\%$--$52.4\%$ vs.\ \texttt{s1}/pre-think prompt repetition across $5/5$ anchors. \textbf{M2-Adapt+State} beats both non-thinking and always-thinking on all $8/8$ models (\texttt{Qwen4}: \textbf{M2-Adapt} $85.2\%$, \textbf{M2-ZeroTok} $83.8\%$), lifts \texttt{MATH-500} on all $6/6$ models ($86.0\%$ / L5 $75.0\%$ on \texttt{Qwen4}), and holds under 3-seed $T=0.6$ sampling, while frozen \textbf{M2} transfers zero-shot to 58 unseen \texttt{IFBench} rules on $5/5$ anchors. Counterfactual ($n=1{,}103$) and zero-token state surgeries (\textbf{M2-ZeroTok}, $T_{\text{inj}}=0$, $0.6$--$4.1$\,ms) generalize across DeltaNet ($96.1\% / 95.8\%$), Mamba-2 ($85.4\% / 95.6\%$; end-to-end \texttt{Nemotron} $83.7\%$, $+11.1$\,pp vs.\ \textbf{M2}), DeltaNet+QSA MoE (\texttt{Qwen4}: $57.7\% \to 88.5\%$, $+18.0$\,pp over text bridging; end-to-end $83.8\%$, $88.3\%$ precision), and dense \texttt{<think>} KV competition ($80.7\% \to 93.0\%$; $62.5\% \to 86.2\%$).
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Modern reasoning language models toggle between direct generation and explicit chain-of-thought deliberation inside \texttt{<think>}...\texttt{</think>} channels \cite{muennighoff2025s1,ma2025nothinking,yang2025qwen3}. While deliberation aids multi-step deduction, unconditional ``always-thinking'' triggers two pathologies: (i) severe overthinking on routine queries, burning $4\times$--$6\times$ excess tokens and looping until budgets expire \cite{aggarwal2025optimalthinkingbench,nguyen2026early}, and (ii) systematic erosion of negative lexical inhibitions (e.g., ``use no commas'') and structural wrappers \cite{li2025pitfalls,kwon2025reasonif,kumar2026constraint}. On our frozen $N=450$ suite, always-thinking (\textbf{B1b}, $B=2048$) on \texttt{Qwen/Qwen3.5-4B} collapses slice macro-accuracy from $84.8\%$ (\textbf{B0}) to $30.2\%$ (conflict compliance $76.7\% \to 6.7\%$) while inflating latency from $11.5$\,s to $63.6$\,s.
+
+Input-level routing alone cannot fix this: escalated queries still enter \texttt{<think>}, so our unbudgeted cascade (\textbf{M1c}) drops to $15.0\%$ on IFEval planning ($62.8\%$ overall). Conversely, leaving post-\texttt{</think>} reminders visible in the assistant stream corrupts strict verifiers ($49.4\%$ recovery in Control~\textbf{C-Raw}), whereas disabling thinking fails to suppress latent derivations due to \emph{Thinking Inertia} \cite{lei2026thinkinginertia,zhu2026leakage}. Moreover, hybrid linear-attention mixers like Gated DeltaNet \cite{yang2024gateddeltanet,zeng2026linearquery} use multiplicative decay gates that overwrite early prompt constraints \cite{zhou2026amnesia}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.73\linewidth]{figures/fig0_cbarr_overview.pdf}
+\caption{Training-free \textbf{C-BARR} inference. Gate~1 screens numeral-masked rules ($<1$\,ms), bypassing pure precision constraints ($\phi_{\text{prec}}$, e.g., forbidden words/wrappers) and extracting conflict-balanced clauses $c_{\text{anc}}(x)$. Remaining prompts enter Gate~2's $K \le 32$-token probe, continuing statefully from cache $\mathcal{C}_1$ or escalating to \textbf{M2} ($T_{\text{delib}} \le 250$) with turn-delimited post-\texttt{</think>} re-anchoring.}
+\label{fig:overview}
+\end{figure}
+
+We introduce \textbf{Cascaded Budgeted Adaptive Reasoning Routing (C-BARR)} (Figure~\ref{fig:overview}), a training-free framework on frozen weights with eight calibrated scalars ($6$ logistic parameters $(w,b)$ absorbing 5-feature z-score standardization plus $(\tau^*, \tau_H)$) fitted on 120 held-out prompts:
+\begin{enumerate}
+\setlength{\itemsep}{1pt}\setlength{\topsep}{2pt}
+    \item \textbf{Stateful cascaded routing, adaptive caps, and zero-token bridging:} Unifying numeral-masked screening (\textbf{Gate~1}), a $K \le 32$-token entropy/Inertia probe (\textbf{Gate~2}), SLA-capped turn-bridged deliberation (\textbf{M2}, $T_{\text{delib}} \le 250$), regime-adaptive horizons (\textbf{M2-Adapt}), and zero-token state surgery (\textbf{M2-ZeroTok}, $T_{\text{inj}}=0$).
+    \item \textbf{Finite-sample risk control:} Monotone split conformal risk control vs.\ \textbf{B0} and uniform exact Clopper-Pearson/Hoeffding bounds for utility-selected $\tau^*$ (Proposition~\ref{prop:conformal}), satisfied on all $8/8$ models ($0.22\%$--$10.44\%$ eval degradation vs.\ \textbf{B1b}, inside $10.06\%$--$28.37\%$ Clopper-Pearson UCBs).
+    \item \textbf{Cross-backbone, frontier MoE, external, OOD, and stochastic validation:} \textbf{M2} gains $+47.4$--$55.9$\,pp ($4.59\times$--$5.08\times$) on \texttt{Qwen3.5}, $+4.3$\,pp ($85.1\%$, $1.82\times$; \textbf{M2-512} $86.8\%$) on \texttt{Qwen4-35B-A3B-FP8} \cite{qwenteam2026qwen4}, $+11.6$\,pp ($3.79\times$) on \texttt{Nemotron-Nano-9B-v2} \cite{nvidia2025nemotronnano2}, $+12.7$\,pp ($3.91\times$) on \texttt{Qwen3-4B}, $62.0\%$ savings ($2.74\times$) on \texttt{SmolLM3-3B} \cite{benallal2025smollm3}, $17.7\%$--$52.4\%$ savings vs.\ \texttt{s1}/pre-think prompt repetition ($5/5$ anchors), and zero-shot \texttt{IFBench} gains ($5/5$ anchors). \textbf{M2-Adapt+State} beats \textbf{B0}/\textbf{B1b} on all $8/8$ models (\texttt{Qwen4} \textbf{M2-Adapt} $85.2\%$, \textbf{M2-ZeroTok} $83.8\%$), lifts \texttt{MATH-500} on $6/6$ models ($86.0\%$ on \texttt{Qwen4}), and holds under 3-seed $T=0.6$ sampling ($+43.6$\,pp on \texttt{Qwen3.5-4B}).
+    \item \textbf{Causal mechanics across three hybrid SSM families and dense GQA:} Counterfactual controls ($n=1{,}103$ on $\texttt{diag\_341\_strict}$; $n=688$ on $\texttt{diag\_491}$) and live \textbf{M2-ZeroTok} separate recency decay in DeltaNet ($96.1\% / 95.8\%$), Mamba-2 ($85.4\% / 95.6\%$; end-to-end $83.7\%$, $+11.1$\,pp vs.\ \textbf{M2}), and DeltaNet+QSA MoE (\texttt{Qwen4}: $57.7\% \to 88.5\%$, $+18.0$\,pp over $70.5\%$ text bridge; end-to-end $83.8\%$) from \texttt{<think>} KV competition in \texttt{Qwen3-4B} ($80.7\% \to 93.0\%$) and \texttt{SmolLM3-3B} ($62.5\% \to 86.2\%$).
+\end{enumerate}
+
+\section{Related work and architectural preliminaries}
+\label{sec:related}
+
+\paragraph{Adaptive test-time compute and early stopping.}
+Test-time scaling controls reasoning length via budget forcing \cite{muennighoff2025s1,ma2025nothinking}, trace compression \cite{lorup2026concise9b}, draft agreement \cite{lee2026dart}, typed multi-budget calibration \cite{ding2026thinkjev}, or intra-trace stopping via entropy, attention, and PAC/conformal bounds \cite{yan2026entrocut,xie2026statstop,li2026asag,zeng2025pac,yu2026bpac,wang2026conformal}. Yet intra-trace truncation pays thinking cost on trivial queries and assumes monotonic accuracy in $B$ \cite{aggarwal2025optimalthinkingbench,nguyen2026early}---violated under formatting drift. Input routers train external classifiers \cite{li2025pitfalls,yu2026hdm}, probe prefill states \cite{li2026sonata,varshney2026llmrouter,milios2026scout}, or inspect non-thinking glimpses \cite{tan2025zerostep,xia2026edrm,ning2026hrbench,zeng2026glimprouter}. C-BARR unifies zero-generation screening with stateful probing ($K \in \{1, 4, 8, 16, 32\}$) and post-deliberation compliance restoration.
+
+\paragraph{Instruction drift and hybrid linear-attention / SSM state dynamics.}
+Reasoning-induced forgetting hits negative omissions and structural wrappers hardest \cite{li2025pitfalls,kwon2025reasonif,kumar2026constraint,gamage2026omission,kariyappa2026hierarchy,dong2025ifevalpp}. Existing mitigations steer softmax attention \cite{venkateswaran2026spotlight}, repeat prompts \cite{leviathan2025promptrep}, or inject cues before/inside \texttt{<think>} \cite{wu2025intervention,li2026thinkpilot,zhao2026bridging}. Pre-softmax steering fails on hybrid linear-attention / SSM models such as \texttt{Qwen3.5} ($75\%$ Gated DeltaNet layers \cite{yang2024gateddeltanet,zeng2026linearquery,qwenteam2026qwen35}), \texttt{Qwen4-35B-A3B} (30 Gated DeltaNet + 10 Qwen Sparse Attention [QSA] layers + 20.5B per-layer embeddings [PLE] \cite{qwenteam2026qwen4}), and \texttt{Nemotron-Nano-9B-v2} (Mamba-2 SSM + attention \cite{dao2024mamba2,nvidia2025nemotronnano2}):
+\begin{equation}
+\label{eq:deltanet}
+S_t = \alpha_t S_{t-1}\!\left(I - \beta_t k_t k_t^\top\right) + \beta_t v_t k_t^\top, \qquad \alpha_t \in (0, 1), \; \beta_t \in (0, 1).
+\end{equation}
+Over $T_{\text{think}} \gg 10^2$ steps, cumulative gating $\prod_{j=t_{\text{prompt}}+1}^{T} \alpha_j$ attenuates prompt features in $S_t$ \cite{zhou2026amnesia}. Conversely, dense GQA (\texttt{Qwen3-4B}, \texttt{SmolLM3-3B}; 36 layers) preserves exact prompt pairs $[K_{\text{prompt}}, V_{\text{prompt}}]$, but exposes decoding to softmax competition from hundreds of \texttt{<think>} pairs $[K_{\text{think}}, V_{\text{think}}]$. Section~\ref{sec:mechanistic} dissects both via within-model causal surgeries alongside matched-scale same-family and cross-family contrasts.
+
+\section{Cascaded budgeted adaptive reasoning routing (C-BARR)}
+\label{sec:method}
+
+Let $\mathcal{M}_\theta$ be a frozen dual-mode LLM on prompt $x$ with binary verifier $z(x, a_{\text{final}}) \in \{0, 1\}$, deliberative tokens $T_{\text{delib}} = T_{\text{probe}} + T_{\text{think}}$, and total tokens $T_{\text{total}} = T_{\text{probe}} + T_{\text{think}} + T_{\text{wasted}} + T_{\text{inj}} + T_{\text{ans}}$ ($T_{\text{wasted}}$ counts discarded post-\texttt{</think>} draft tokens on naturally closed re-anchored traces). Across $N$ prompts and $S=6$ slices, we measure equal-weighted slice \textbf{MacroAcc}, prompt-level \textbf{MicroAcc}, Overthinking-Adjusted Accuracy $\text{OAA}_B = \frac{1}{N}\sum_i z(x_i)\mathbb{I}[T_{\text{delib}}(x_i) \le B]$ \cite{aggarwal2025optimalthinkingbench}, its closed-form area $\text{AUC}_{\text{OAA}} = \frac{1}{2048}\int_0^{2048}\text{OAA}_b\,db = \frac{1}{N}\sum_i z(x_i)\max(0, 1 - T_{\text{delib}}(x_i)/2048)$, and total-token Budget-Constrained Success Rate $\text{BSR}(B) = \frac{1}{N}\sum_i z(x_i)\mathbb{I}[T_{\text{total}}(x_i) \le B]$. Under interactive SLA $B_{\text{SLA}} = 250$ tokens (above 1--2 paragraph planning yet below DeltaNet's $>512$-token loop cliff), routing maximizes scaled linear utility $U_\lambda(x) = z(x) - \lambda (T_{\text{total}}(x) / 250)$ at $\lambda = 0.05$ \cite{nguyen2026early}, requiring each extra 250-token SLA block ($\sim 8$--$10$\,s on one L40) to earn $\ge 5$\,pp expected accuracy.
+
+\subsection{Gate 1: Numeral-masked lexical screening and conflict-balanced clauses}
+Gate~1 runs deterministic regex transducers across the 25 categories of \citet{zhou2023ifeval}, separating compositional \emph{planning} $\phi_{\text{plan}}(x) \in \{0, 1\}$ (10 structural/counting rules) from surface \emph{precision} $\phi_{\text{prec}}(x) \in \{0, 1\}$ (5 negative-inhibition and 10 local wrapper rules, disambiguating capital-word counts from planning). To prevent numeric formatting targets (e.g., ``at least 300 words'') from mimicking arithmetic, Gate~1 masks unit-bound numerals in non-question constraint clauses before evaluating multi-number symbolism $\phi_{\text{sym}}(x) \in \{0, 1\}$. Whenever $\phi_{\text{plan}} = 1$ or $\phi_{\text{prec}} = 1$, Gate~1 extracts a $\le 30$-word anchor clause $c_{\text{anc}}(x)$; on \texttt{ifeval\_conflict} ($\phi_{\text{plan}} = \phi_{\text{prec}} = 1$), balanced spans (\texttt{Structure: <plan> | Format: <prec>}) prevent negative lists from clipping structural targets \cite{zhao2026bridging}. Pure precision prompts ($\phi_{\text{prec}} = 1 \land \phi_{\text{plan}} = \phi_{\text{sym}} = 0$) route directly to $B = 0$ non-thinking at zero probe cost; $\phi_{\text{plan}} = 1$ prompts escalate directly to budgeted deliberation.
+
+\subsection{Gate 2: Stateful non-thinking entropy and Thinking Inertia probing}
+Remaining prompts ($\phi_{\text{plan}} = 0$ excluding pure precision) enter Gate~2, decoding up to $K = 32$ non-thinking tokens while keeping cache $\mathcal{C}_1$. Over the $m \le K$ non-EOS content tokens, we record next-token Shannon entropy in nats $H_t = -\sum_{v \in \mathcal{V}} p_t(v) \ln p_t(v)$ and an online \emph{Thinking Inertia} flag $I_{\text{inertia}}(x) \in \{0, 1\}$ firing on derivation cues (\emph{``step''}, \emph{``because''}, \emph{``first''}, \emph{``let's''}, \emph{``therefore''}, \emph{``wait''}, \emph{``since''}) or $m > 16$ on multiple-choice or pure-symbolic ($\phi_{\text{sym}}=1 \land \phi_{\text{plan}}=\phi_{\text{prec}}=0$) probes \cite{lei2026thinkinginertia,zhu2026savethinking}. From $\psi(x) = [H_1, \bar{H}_{1:m}, H_{\max}, I_{\text{inertia}}(x), \phi_{\text{sym}}(x)]^\top \in \mathbb{R}^5$, we fit standardized L2-regularized balanced logistic weights ($C = 0.25$) on $\texttt{seed\_60}$ against strict gain $y(x) = \mathbb{I}[z_{\text{M2-128}}(x) > z_{\text{fast}}(x)]$ and absorb z-score standardization linearly into raw $(w, b)$:
+\begin{equation}
+\label{eq:gate2}
+p_{\text{slow}}(x) = \sigma\!\left(w^\top \psi(x) + b\right), \qquad \text{escalate iff } p_{\text{slow}}(x) \ge \tau^*.
+\end{equation}
+Threshold $\tau^* \in \mathcal{G}_{29} = \{0.15, 0.175, \dots, 0.85\}$ maximizes empirical utility $\hat{U}_\lambda(\tau)$ on disjoint $\texttt{dev\_60}$, breaking near-ties within $\epsilon = 0.002$ conservatively by minimizing escalation rate (then maximizing $\tau$); $\tau_H$ is the median $H_{\max}$ across positive-gain $\texttt{seed\_60}$ items (default $0.85$). When $p_{\text{slow}}(x) < \tau^*$ without EOS, decoding continues from $\mathcal{C}_1$ with zero re-prefill---making $K=32$ zero-waste on fast-exits while enabling $>16$-token Inertia detection and cross-scale accuracy gains over $K=1$.
+
+\subsection{Method M2: Budgeted termination, state bridging, and extensions}
+Escalated queries receive tiered cap $B(x) = 64$ on non-symbolic multiple-choice (\texttt{"(A)"}/\texttt{"(B)"} with $\phi_{\text{sym}} = 0$); else $B(x) = 250$ (or $\max(64, 250 - T_{\text{probe}})$ from Gate~2) when $(\phi_{\text{plan}} = 1 \land (\phi_{\text{prec}} = 1 \lor \phi_{\text{sym}} = 1))$ or $(H_{\max} \ge \tau_H \lor I_{\text{inertia}} = 1)$; else $B(x) = 128$---guaranteeing $T_{\text{delib}} \le 250$ (Algorithm~\ref{alg:cbarr}, Appendix~\ref{app:proof}). Unclosed traces at $B(x)$ splice $\texttt{P\_TERM} = \text{\emph{``\textbackslash nOkay, I think I have finished thinking.''}}$ before \texttt{</think>} \cite{ma2025nothinking}. Whenever $c_{\text{anc}}(x) \neq \emptyset$, \textbf{M2} closes the assistant turn after \texttt{</think>}, injects a turn-delimited \texttt{user} imperative (\emph{``Now provide the complete final response to my first message above while strictly following: $c_{\text{anc}}(x)$''}) free of bracket tags, and opens a fresh empty-think \texttt{assistant} turn ($\le 1024$ tokens), restoring zero-distance recency without polluting the graded buffer; if $c_{\text{anc}}(x) = \emptyset$, Stage~2 decodes directly after \texttt{</think>}. Auxiliary \textbf{M2-Prec} also routes pure $\phi_{\text{prec}}$ through $B=128$ turn-bridged deliberation.
+
+We evaluate two extensions (exact equations in Appendix~\ref{app:proof}): (i) \textbf{M2-ZeroTok} ($T_{\text{inj}}=0$), the zero-token counterpart of \textbf{M2-Prec} (plus strict-$B\!=\!0$-precision \textbf{M2-ZeroTok-Strict}), replacing text reminders with in-place state restoration ($\alpha=0.50$ DeltaNet / Mamba-2 recurrent+conv blending on hybrid models; joint $\alpha=0.75$ DeltaNet+conv+10L QSA \texttt{<think>} KV eviction on \texttt{Qwen4}; 36L \texttt{<think>} KV eviction on dense GQA); and (ii) \textbf{M2-Adapt} (and $\texttt{dev\_60}$-gated \textbf{M2-Adapt+State}), relaxing $B_{\text{SLA}}=250$ via zero-leakage $\texttt{seed\_60}/\texttt{dev\_60}$ calibration (\textbf{B1b} exhaustion $\hat{\eta}_{\text{exh}} < 0.25$, symbolic gain $\Delta_{\text{sym}} > 0.02$, plus $\texttt{dev\_60}$ precision bridging and Gate-2 tier choice at $\lambda_{\text{adapt}}=0.02$). Matching Section~\ref{sec:mechanistic}'s mechanics, \textbf{M2-Adapt} gives $\phi_{\text{plan}}$ $B_{\text{think}}=512$ on hybrid overthinking models (where post-anchoring erases $96.1\%$ drift) vs.\ $B_{\text{think}}=128$ on concise models (limiting KV interference), gates symbolic $B_{\text{think}}=512$ ($T_{\text{delib}} \le 544$) by Gate~2 when concise $\Delta_{\text{sym}} \le 0.02$, and uses $B_{\text{delib}} \in \{0, 512, 1024\}$ on \texttt{MATH-500} (zero benchmark calibration).
+
+\begin{proposition}[Finite-sample degradation risk control]
+\label{prop:conformal}
+Let $\ell_{\mathrm{deg}}^{\mathrm{base}}(x; \tau) = \max(0, z_{\mathrm{base}}(x) - z_{\mathrm{M2}}(x; \tau)) \in \{0, 1\}$ vs.\ $\mathrm{base} \in \{\mathrm{B0}, \mathrm{B1b}\}$, with empirical risk $\hat{R}_n(\tau) = \frac{1}{n}\sum_{i=1}^n \ell_{\mathrm{deg}}^{\mathrm{base}}(X_i; \tau)$ on $n$ held-out draws $\mathcal{D}_{\mathrm{dev}}$ disjoint from $\texttt{seed\_60}$. \emph{(i) Monotone split CRC (vs.\ $\mathrm{B0}$):} Increasing $\tau$ reverts Gate-2 escalations to $\mathrm{B0}$ ($\ell_{\mathrm{deg}}^{\mathrm{B0}}=0$), so $\ell_{\mathrm{deg}}^{\mathrm{B0}}(x;\tau)$ is non-increasing in $\tau$; setting $\hat{\tau}_{\mathrm{CRC}}(\alpha) = \inf\{\tau \in \mathcal{G}_M : \frac{n\hat{R}_n(\tau)+1}{n+1} \le \alpha\}$ guarantees marginal $\mathbb{E}[\ell_{\mathrm{deg}}^{\mathrm{B0}}(X_{n+1}; \hat{\tau}_{\mathrm{CRC}}(\alpha))] \le \alpha$ under exchangeability \cite{angelopoulos2024crc,wang2026conformal}. \emph{(ii) Uniform concentration (utility-selected $\tau^*$, any $\mathrm{base}$):} Over $|\mathcal{G}_M|=M$ and i.i.d.\ $\mathcal{D}_{\mathrm{dev}}$, with probability $\ge 1 - \delta$, conditional risk $R(\tau^*) = \mathbb{E}[\ell_{\mathrm{deg}}^{\mathrm{base}}(X_{n+1}; \tau^*) \mid \mathcal{D}_{\mathrm{dev}}]$ satisfies exact Clopper-Pearson and Hoeffding UCBs:
+\begin{equation}
+\label{eq:conformal}
+R(\tau^*) \le U_{\mathrm{CP}}\!\left(n\hat{R}_n(\tau^*), n; \tfrac{\delta}{M}\right) \le \hat{R}_n(\tau^*) + \sqrt{\frac{\ln(M / \delta)}{2n}}.
+\end{equation}
+\end{proposition}
+Proof and 8-model audit appear in Appendix~\ref{app:proof} (Table~\ref{tab:conformal_audit}). Because C-BARR picks $\tau^*$ for utility (and audits non-monotone \textbf{B1b}), plug-in $\hat{B}_{\mathrm{CRC}}(\tau^*) = (n\hat{R}_n(\tau^*)+1)/(n+1)$ is an optimistic reference while Part~(ii) is the formal conditional bound. At $n=60, M=29, \delta=0.05$, Clopper-Pearson tightens Hoeffding $>2\times$: $23.03\% \to 10.06\%$ ($1-(\delta/M)^{1/n}$) at $\hat{R}_{60}=0$ and $24.69\% \to 13.50\%$ at $\hat{R}_{60}=1/60$ ($1.26\%$ at $n=500$).
+
+\section{Experimental setup}
+\label{sec:setup}
+
+\paragraph{Datasets, splits, and deterministic metrics.}
+All splits are frozen ($\text{seed}=42$, SHA-256 verified, zero UID overlap): $\texttt{seed\_60}$ ($n=60$) and $\texttt{dev\_60}$ ($n=60$) for calibration; $\texttt{eval\_450}$ ($N=450$) across six slices---GSM8K Easy/Hard ($75$ each) \cite{cobbe2021gsm8k}, CommonsenseQA ($150$) \cite{talmor2019commonsenseqa}, and IFEval Planning ($60$), Precision ($60$), and Conflict ($30$) \cite{zhou2023ifeval} (\textbf{MicroAcc} weights reasoning 2:1 over IFEval; \textbf{MacroAcc} weights all six slices equally). Causal attribution (Section~\ref{sec:mechanistic}) uses $\texttt{ifeval\_diag\_491}$ (all $491$ non-calibration IFEval items) and strictly disjoint $\texttt{ifeval\_diag\_341\_strict}$ ($n=341$, also disjoint from $\texttt{eval\_450}$). Zero-shot OOD tests $\texttt{allenai/IFBench\_test}$ ($N=300$, 58 unseen rules) \cite{pyatkin2025ifbench} and stratified $\texttt{HuggingFaceH4/MATH-500}$ ($N=200$, $40$/level) \cite{hendrycks2021math,lightman2023lets}. We pin \texttt{DetectorFactory.seed = 0}, strip \texttt{<think>} and normalize LaTeX/Markdown answer wrappers (thousands \texttt{\{,\}}, \texttt{\#\# Answer}, verification blocks) identically across all systems and external baselines before grading, flag \emph{4-gram loops} ($\ge 4$ consecutive or $\ge 6$ total 4-gram repeats) and \emph{budget exhaustion} (unclosed \texttt{<think>} at $B=2048$, empty answer), log mean passes (\textbf{Calls}: $1.00$ single-pass/cache continuation, $2.00$ Gate-2 escalation), and verify upstream-defect filtering ($n=448$ excluding $2$ defective IFEval keys in $\texttt{eval\_450}$). Headline accuracy claims always use \emph{unconstrained} \textbf{MacroAcc} (\textbf{B1b} gets $8\times$ more budget), while $\text{OAA}_{250}$ and $\text{AUC}_{\text{OAA}}$ audit hard interactive-SLA survival.
+
+\paragraph{Backbones, baselines, and statistical protocol.}
+We evaluate eight frozen models from three vendors on $8\times$ NVIDIA L40 (46\,GB) GPUs with Triton \texttt{fla} and CUDA \texttt{causal-conv1d}: four hybrid 3:1 DeltaNet scales (\texttt{Qwen3.5-0.8B/2B/4B/9B}) \cite{yang2024gateddeltanet,qwenteam2026qwen35}, hybrid DeltaNet+QSA MoE (\texttt{Qwen4-35B-A3B-FP8}, 35B/3.8B active + 20.5B PLE, native FP8 / \texttt{bf16}, $2\times$ L40/worker) \cite{qwenteam2026qwen4}, hybrid Mamba-2 (\texttt{Nemotron-Nano-9B-v2}) \cite{dao2024mamba2,nvidia2025nemotronnano2}, same-family dense GQA (\texttt{Qwen3-4B}) \cite{yang2025qwen3}, and cross-family dense GQA (\texttt{SmolLM3-3B}) \cite{benallal2025smollm3} ($T=0$). Five anchors (\texttt{Qwen3.5-4B}, \texttt{Qwen4}, \texttt{Nemotron}, \texttt{Qwen3-4B}, \texttt{SmolLM3-3B}) run the full suite ($\texttt{eval\_450}$, \texttt{s1}/\texttt{PromptRep} + \textbf{C-BARR+PromptRep}, \textbf{M2-ZeroTok}/\textbf{M2-Adapt}, surgeries, counterfactuals, \texttt{IFBench}, \texttt{MATH-500} [+ \texttt{Qwen3.5-9B}], and prefill MLP / paraphrase stress); 3-seed $T=0.6$ sweeps ($p=0.95, \text{pen.}=1.5$) span \texttt{Qwen3.5-4B} and \texttt{SmolLM3-3B}. Baselines cover \textbf{B0}--\textbf{B2b}, unbudgeted \textbf{M1a}--\textbf{M1c}, C-BARR ablations, hindsight \textbf{Oracle (UB)}, \texttt{s1} (\textbf{S1\_B250}) \cite{muennighoff2025s1}, and \textbf{PromptRep\_B0/B250} \cite{leviathan2025promptrep}. Testing separates a pre-registered 4-pair confirmatory Holm family (\textbf{M2} vs.\ \textbf{B1b}, \textbf{B0}, \textbf{B2a}, \textbf{M1c}) from 12-way exploratory Holm ($p_{\text{Holm},12}$), with 10,000-resample bootstrap 95\% CIs.
+
+\input{tables/tab1_main_results.tex}
+
+\section{Main accuracy, SLA compliance, and latency results}
+\label{sec:main_results}
+
+Table~\ref{tab:main_results} and Figure~\ref{fig:pareto} report primary results on \texttt{Qwen/Qwen3.5-4B} ($N=450$). Always-thinking (\textbf{B1b}) incurs $58.4\%$ 4-gram loops and $63.8\%$ exhaustion, collapsing MacroAcc to $30.2\%$ at $1735$ tokens---not a greedy artifact, as 3-seed $T=0.6$ sampling still exhausts $50.6\%$ at $41.0\%$ (Section~\ref{sec:mechanistic}). Full \textbf{M2} reaches $85.2\%$ MacroAcc ($85.6\%$ MicroAcc), gaining $+55.0$\,pp over \textbf{B1b} (95\% CI $[+49.9, +59.9]$\,pp, $227\!:\!1$, $p_{\text{Holm},4} = 4.25 \times 10^{-66}$), cutting tokens $79.2\%$ ($360$ vs.\ $1735$), and lifting $U_{0.05}$ by $+77.7$\,pp ($[+72.4, +83.0]$\,pp). Across all four confirmatory pairs, \textbf{M2} beats \textbf{B1b} ($4.25 \times 10^{-66}$) and \textbf{M1c} ($+22.4$\,pp, $66\!:\!0$, $8.13 \times 10^{-20}$), matches \textbf{B0} ($+0.4$\,pp, $p_{\text{Holm},4}=1.0$), and edges \textbf{B2a} ($+2.8$\,pp MacroAcc, $+34.0$\,pp $\text{OAA}_{250}$, $p_{\text{Holm},4}=0.85$). Filtering the $2$ defect items ($n=448$) shifts MacroAcc $\le 0.36$\,pp on \texttt{4B} ($\le 0.48$\,pp across all eight).
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.66\linewidth]{figures/fig1_pareto_frontier.pdf}
+\caption{Primary \texttt{Qwen3.5-4B} evaluation ($N=450$): (a) accuracy--token Pareto frontier across baselines, routers, C-BARR variants, and \textit{Oracle (UB)}; (b) per-slice accuracy showing \textbf{M2} eliminates \textbf{B1b}'s collapse on planning, precision, and conflict.}
+\label{fig:pareto}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.64\linewidth]{figures/fig2_bsr_sla_curve.pdf}
+\caption{Budget-Constrained Success Rate $\text{BSR}(B)$ across total-token thresholds $B \in \{64, \dots, 2048\}$ on \texttt{Qwen3.5-4B} and \texttt{SmolLM3-3B} (vertical dotted line: power-of-two reference $B = 256$, closest to $B_{\text{SLA}}=250$).}
+\label{fig:bsr_sla}
+\end{figure}
+
+\paragraph{Why routing without budgeted post-anchoring fails, and higher-ceiling variants.}
+Unbudgeted \textbf{M1c} ($62.8\%$, $680$ tok) preserves GSM8K and precision, yet escalated planning (\texttt{IFE-Plan} $15.0\%$, \texttt{IFE-Conf} $20.0\%$) suffers unbridged drift; budgeted termination plus turn bridging (\textbf{M2}) gains $+22.4$\,pp at $47.0\%$ fewer tokens. Post-\texttt{</think>} bridging (\textbf{M2}) beats pre-\texttt{</think>} \textbf{M2-Pre} ($83.8\%$) by $+6.7$\,pp on \texttt{IFE-Conf} and beats \textbf{B0} on \texttt{IFE-Plan} ($83.3\%$ vs.\ $80.0\%$). Because Gate~2 escalates only $4\%$ of \texttt{Qwen3.5-4B} items (\textbf{Calls} $=1.04$), fixed \textbf{M2-128} ($85.2\%$, $355$ tok) and tiered \textbf{M2} ($85.2\%$, $360$ tok) match closely here while tiered caps supply $B=250$ conflict headroom across scales. \textbf{M2-Prec} lifts \texttt{IFE-Prec} to $91.7\%$ ($+8.3$\,pp vs.\ \textbf{B0}; $86.1\%$), \textbf{M2-512} reaches $86.7\%$, and \textbf{M2-Adapt} reaches $87.2\%$ (Table~\ref{tab:spotlight_adapt_math500}). Overall, \textbf{M2} retains $90.4\%$ of \textbf{Oracle (UB)} ($94.2\%$) at $1.21\times$ oracle tokens under Proposition~\ref{prop:conformal}(ii) ($0.22\%$ vs.\ \textbf{B1b} $\le 13.50\%$ CP UCB; $1.11\%$ vs.\ \textbf{B0}).
+
+\paragraph{SLA survival, latency, external baselines, and empirical composition with \textbf{PromptRep\_B0}.}
+Under $T_{\text{delib}} \le 250$ (Figure~\ref{fig:bsr_sla}), \textbf{M2} achieves $\text{OAA}_{250} = 85.6\%$ vs.\ $0.2\%$ (\textbf{B1b}) and $51.6\%$ (\textbf{B2a}), cutting \texttt{Qwen3.5-4B} latency from $63.62$\,s (P95 $77.06$\,s) to $12.75$\,s (P95 $35.97$\,s)---$4.99\times$ faster ($4.59\times$--$5.08\times$ on \texttt{Qwen3.5}; $1.82\times$ on \texttt{Qwen4}; $3.79\times$ on \texttt{Nemotron}; $3.91\times$ on \texttt{Qwen3-4B}; Table~\ref{tab:latency_compute}). Across all five anchors (Tables~\ref{tab:main_results}, \ref{tab:extensions_w7}), unconditional \texttt{s1} ($B=250$) \cite{muennighoff2025s1} pays thinking overhead on every prompt ($407$--$567$ tok): \textbf{M2} cuts tokens $18.0\%$--$52.4\%$, runs $1.26\times$--$2.16\times$ faster, beats or matches \texttt{s1} on \texttt{Qwen3-4B} ($+0.9$\,pp), \texttt{Qwen4} ($85.1\%$ vs.\ $85.1\%$, $p=0.55$), and \texttt{Qwen3.5-4B} ($85.2\%$ vs.\ $85.6\%$, $p=1.0$), and saves $52.4\%$ tokens on \texttt{Nemotron} ($72.6\%$ vs.\ $74.7\%$, $p=0.32$), where zero-token \textbf{M2-ZeroTok} surges to $83.7\%$ ($+9.0$\,pp vs.\ \texttt{s1} at $245$ vs.\ $486$ tok). Pre-think \textbf{PromptRep\_B250} \cite{leviathan2025promptrep} trails \textbf{M2} on $3/5$ anchors (\texttt{Qwen3-4B} $+1.8$\,pp, \texttt{Qwen4} $+1.1$\,pp, \texttt{Qwen3.5-4B} $+0.8$\,pp) and trails \textbf{M2-ZeroTok} by $-9.9$\,pp on \texttt{Nemotron} ($73.8\%$ vs.\ $83.7\%$), while on \texttt{SmolLM3-3B} \textbf{M2-Adapt+State} ($77.2\%$) beats \texttt{s1} ($72.6\%$) and \textbf{PromptRep\_B0/B250} ($68.5\% / 73.6\%$) by $+3.6$--$8.7$\,pp.
+
+Why not always deploy non-thinking \textbf{B0} or \textbf{PromptRep\_B0}? Non-thinking fails in four regimes: (1) \texttt{MATH-500}, where \textbf{M2-Adapt} gains $+1.5$--$7.0$\,pp over \textbf{B0} across all $6/6$ models ($86.0\%$ vs.\ $79.0\%$ on \texttt{Qwen4}; L5 $75.0\%$ vs.\ $40.0\%$); (2) concise dense \texttt{SmolLM3-3B} ($67.2\%$ \textbf{B0} vs.\ $77.2\%$ \textbf{M2-Adapt+State}, $+10.1$\,pp, $p=7.4 \times 10^{-7}$); (3) \texttt{IFE-Plan}, \texttt{IFE-Conf}, and unseen \texttt{IFBench} ($5/5$ anchors; $+7.7$\,pp over \textbf{B0} on \texttt{Qwen4}, $p=4.3 \times 10^{-4}$; \textbf{M2-ZeroTok} beats \textbf{PromptRep\_B0} by $+9.4$\,pp on \texttt{Nemotron}: $83.7\%$ vs.\ $74.3\%$); and (4) empirical composition (\textbf{M2}/\textbf{M2-Adapt+PromptRep}, Table~\ref{tab:extensions_w7}) beats \textbf{PromptRep\_B0} on all $5/5$ anchors (\texttt{Qwen3.5-4B} $87.2\%$ vs.\ $85.9\%$; \texttt{Qwen4} $86.7\%$ vs.\ $85.9\%$ at $303$ tok; \texttt{Nemotron} $74.4\%$ vs.\ $74.3\%$; \texttt{Qwen3-4B} $83.2\%$ vs.\ $82.8\%$; \texttt{SmolLM3-3B} $72.5\%$ vs.\ $68.5\%$, $p=1.9 \times 10^{-4}$).
+
+\input{tables/tab2_scale_pathology.tex}
+
+\section{Cross-scale pathology, dense control, and adaptive routing}
+\label{sec:scale}
+
+Table~\ref{tab:scale_and_pathology} audits 4-regime flips (\textbf{B0} vs.\ \textbf{B1b}) and \textbf{M2} recovery across all eight backbones. Scaling hybrid \texttt{Qwen3.5} (\texttt{0.8B} $\to$ \texttt{9B}) reduces greedy \textbf{B1b} loops ($96.4\% \to 51.3\%$) and exhaustion ($96.0\% \to 53.1\%$), yet thinking stays net-harmful ($43.6\%$--$52.7\%$ Hurt vs.\ $\le 1.1\%$ Helped). Strict \textbf{M2} eliminates exhaustion ($0\%$), delivers $+47.4$--$55.9$\,pp over \textbf{B1b} ($p_{\text{Holm},4} \le 4.9 \times 10^{-51}$) at $77.2\%$--$79.7\%$ savings, and beats \textbf{B2a} by $+2.8$--$15.2$\,pp. Critically, scaling to frontier MoE \texttt{Qwen4-35B-A3B-FP8} (30 DeltaNet + 10 QSA + 20.5B PLE) shrinks \textbf{B1b} loops ($6.9\%$) and exhaustion ($5.3\%$) dramatically and lifts math/QA (\texttt{GSM-H} $94.7\%$, \texttt{CSQA} $88.7\%$), yet unconditional thinking \emph{still} degrades strict compliance ($83.3\% \to 80.8\%$, \texttt{IFE-Prec} $83.3\% \to 71.7\%$, \texttt{IFE-Conf} $80.0\% \to 66.7\%$); \textbf{M2} reaches $85.1\%$ ($+4.3$\,pp vs.\ \textbf{B1b}, CI $[+0.2, +8.5]$\,pp, $+1.7$\,pp vs.\ \textbf{B0}, $42.9\%$ savings, $1.82\times$), \textbf{M2-Adapt} reaches $85.2\%$ ($+4.4$\,pp, mid-$p=0.038$), and \textbf{M2-512} reaches $86.8\%$ ($+6.0$\,pp vs.\ \textbf{B1b}, $+3.4$\,pp vs.\ \textbf{B0}, \texttt{IFE-Conf} $86.7\%$). On NVIDIA's hybrid Mamba-2 + attention \texttt{Nemotron-Nano-9B-v2} \cite{nvidia2025nemotronnano2}, \textbf{B1b} drops $-13.8$\,pp ($74.8\% \to 61.0\%$, $12.9\%$ Hurt vs.\ $4.2\%$ Helped, \texttt{IFE-Conf} $13.3\%$); \textbf{M2} recovers $72.6\%$ ($+11.6$\,pp vs.\ \textbf{B1b}, $p_{\text{Holm},4}=3.5 \times 10^{-4}$; $+24.9$\,pp vs.\ \textbf{B2a}; $+7.8$\,pp vs.\ \textbf{M1c}; $72.1\%$ savings, $3.79\times$), while zero-token Mamba-2 surgery (\textbf{M2-ZeroTok}) surges to $83.7\%$ ($+8.9$\,pp vs.\ \textbf{B0}, $+22.7$\,pp vs.\ \textbf{B1b}).
+
+Comparing \texttt{Qwen3.5-4B} against same-family dense 36L GQA \texttt{Qwen3-4B} controls for 4B scale and lineage (noting 32 vs.\ 36 layers and recipe differences): \texttt{Qwen3-4B} cuts \textbf{B1b} exhaustion $4\times$ ($63.8\% \to 16.2\%$) and Hurt $3\times$ ($50.2\% \to 18.0\%$, \textbf{B1b} $69.6\%$), yet still lags \textbf{B0} ($82.3\%$) with $51.1\%$ loops; \textbf{M2} matches \textbf{B0} at $82.3\%$ ($+12.7$\,pp vs.\ \textbf{B1b}, $p_{\text{Holm},4}=4.6 \times 10^{-11}$; $73.0\%$ savings, $3.91\times$). Cross-family dense \texttt{SmolLM3-3B} terminates concisely ($11.3\%$ exh., $977$ tok, GSM8K-Hard $72.0\% \to 89.3\%$), yet still degrades \texttt{IFE-Prec} ($80.0\% \to 71.7\%$) and \texttt{IFE-Conf} ($40.0\% \to 30.0\%$); \textbf{M2} ($68.5\%$) matches \textbf{B1b} ($p=0.52$) at $62.0\%$ savings ($2.74\times$) and $+68.4$\,pp $\text{OAA}_{250}$. Crucially, $\texttt{dev\_60}$-calibrated \textbf{M2-Adapt+State} (Table~\ref{tab:spotlight_adapt_math500}) beats \emph{both} \textbf{B0} and \textbf{B1b} on all $8/8$ models: $77.2\%$ on \texttt{SmolLM3-3B} ($+10.1$\,pp vs.\ \textbf{B0}, $p=7.4 \times 10^{-7}$), $84.4\%$ on \texttt{Qwen3-4B}, $79.0\%$ on \texttt{Nemotron-Nano-9B-v2} (\textbf{M2-ZeroTok} $83.7\%$), $85.2\%$ (\textbf{M2-Adapt}) / $84.3\%$ (\textbf{Adapt+State}, highest $U_{0.05}=79.4\%$) / $86.8\%$ (\textbf{M2-512}) on \texttt{Qwen4-35B-A3B-FP8}, and $58.5\% / 75.2\% / 87.2\% / 88.7\%$ across \texttt{Qwen3.5-0.8B--9B}, while also dominating \texttt{MATH-500} ($86.0\%$ on \texttt{Qwen4}).
+
+\input{tables/tab3_diagnostic_control.tex}
+
+\section{Causal attribution, state-space restoration, and OOD robustness}
+\label{sec:mechanistic}
+
+\subsection{Within-model counterfactual dissection of recency decay vs.\ semantic interference}
+Holding weights, training recipe, and exact \texttt{<think>} prefix $t_{\text{think}}$ 100\% fixed, Table~\ref{tab:diagnostic_control} and Figure~\ref{fig:ehurt} apply six exact-prefix counterfactuals on held-out IFEval ``Hurt'' prompts ($E_{\text{hurt}} = \{x : z_{\text{B0}}(x)=1 \land z_{\text{B1b}}(x)=0\}$), appending clean \texttt{</think>} closure uniformly before decoding. Trace stripping (\textbf{C-Strip}) sets the $100\%$ ceiling. Keeping $t_{\text{think}}$ intact while adding our turn-delimited post-\texttt{</think>} bridge (\textbf{C-Post}) recovers $96.1\%$ ($323/336$, 95\% Wilson CI $[93.5\%, 97.7\%]$) on hybrid \texttt{Qwen3.5-4B}---and $90.3\%$ ($771/854$, $p_{\text{mid}} = 8.1 \times 10^{-233}$) pooled across all four \texttt{Qwen3.5} scales on $\texttt{diag\_341\_strict}$---attributing $\rho_{\text{recency}} = 96.1\%$ to coupled exhaustion and context recency decay ($\rho_{\text{interf}} = 3.9\%$). Swapping thoughts for length-matched math filler (\textbf{C-Swap}) still drops \texttt{Qwen3.5-4B} to $70.2\%$ despite clean \texttt{</think>} closure, proving distance-driven DeltaNet recency decay acts independently of exhaustion, while halving length (\textbf{C-Cut}) recovers $86.3\%$.
+
+Switching to hybrid Mamba-2 + attention \texttt{Nemotron-Nano-9B-v2} ($n=137$ on $\texttt{diag\_491}$; $n=98$ on $\texttt{diag\_341\_strict}$) yields \textbf{C-Post} $=85.4\%$ ($117/137$, CI $[78.5\%, 90.3\%]$, $94.1\%$ struct., $\rho_{\text{interf}}=14.6\%$; $82.7\%$ on $\texttt{strict\_341}$) vs.\ \textbf{C-Raw} $=43.1\%$ ($-42.3$\,pp). On frontier MoE \texttt{Qwen4-35B-A3B-FP8} ($n=78$ on $\texttt{diag\_491}$; $n=52$ on $\texttt{strict\_341}$), where exhaustion is rare ($5.3\%$), \textbf{C-Post} recovers $70.5\%$ ($55/78$, CI $[59.6\%, 79.5\%]$, $\rho_{\text{interf}}=29.5\%$; $67.3\%$ on $\texttt{strict\_341}$) vs.\ \textbf{C-Raw} $=43.6\%$ ($-26.9$\,pp) and \textbf{C-Swap} $=60.3\%$. On same-family dense GQA \texttt{Qwen3-4B} ($n=57$), \textbf{C-Post} reaches $80.7\%$ ($46/57$, CI $[68.7\%, 88.9\%]$---non-overlapping with \texttt{Qwen3.5-4B}; $p_{\text{mid}} = 4.9 \times 10^{-4}$ vs.\ \textbf{C-Strip}, $\rho_{\text{interf}} = 19.3\%$; \textbf{C-Raw} $38.6\%$), while cross-family dense \texttt{SmolLM3-3B} ($n=80$) plateaus at $62.5\%$ ($\rho_{\text{interf}} = 37.5\%$; pooled across all eight models: $85.9\%$, $591/688$ on $\texttt{diag\_491}$; $86.8\%$, $957/1{,}103$ on $\texttt{diag\_341\_strict}$). Unstripped visible reminders (\textbf{C-Raw}) lose $26.9$--$46.7$\,pp via wrapper corruption (Appendix~\ref{app:qualitative_impacts}).
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.67\linewidth]{figures/fig3_ehurt_causal_recovery.pdf}
+\caption{Counterfactual $E_{\text{hurt}}$ strict recovery (95\% Wilson CIs) across \textbf{C-Strip}--\textbf{C-Cut}, showing the gradient from hybrid DeltaNet (\texttt{Qwen3.5-4B}, $\rho_{\text{interf}}=3.9\%$) to same-family dense (\texttt{Qwen3-4B}, $19.3\%$) and cross-family dense (\texttt{SmolLM3-3B}, $37.5\%$).}
+\label{fig:ehurt}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.63\linewidth]{figures/fig4_horizons_and_w7.pdf}
+\caption{Mechanistic ablations: (a) Gate-2 probe horizon sweep $K \in \{1, 4, 8, 16, 32\}$ vs.\ zero-gen prefill MLP ($K=0$); (b) zero-token $E_{\text{hurt}}$ recovery via DeltaNet (\texttt{Qwen3.5-4B}), DeltaNet+QSA (\texttt{Qwen4-35B-A3B-FP8}), and Mamba-2 (\texttt{Nemotron-Nano-9B-v2}) state blending ($\alpha \in [0, 1]$) and dense \texttt{<think>} KV eviction (\texttt{Qwen3-4B}, \texttt{SmolLM3-3B}).}
+\label{fig:w7_horizons}
+\end{figure}
+
+\subsection{Zero-token state-space restoration across DeltaNet, QSA MoE, Mamba-2, and dense KV}
+Figure~\ref{fig:w7_horizons}(b) (Appendix Table~\ref{tab:extensions_w7}) tests compliance restoration \emph{in state space at $T_{\text{inj}}=0$} across three hybrid SSM architectures and two dense backbones. On \texttt{Qwen3.5-4B} ($n=336$), recurrent-only \texttt{DeltaNet Blend} rises from $93.2\%$ ($\alpha=0$, closure alone) to $95.2\%$ ($\alpha \in \{0.25, 0.50\}$, inhibition $98.5\%$), while joint \texttt{DeltaNet Conv+KV} climbs $+10.1$\,pp ($85.7\% \to 95.8\%$; $98.5\%$ inhib., $98.7\%$ struct.). On NVIDIA's Mamba-2 + attention \texttt{Nemotron-Nano-9B-v2} ($n=137$), \texttt{Mamba-2 Blend} climbs $85.4\% \to 89.8\%$ ($95.6\%$ inhib.) and joint \texttt{Mamba-2 Conv+KV} reaches $95.6\%$ ($98.5\%$ struct.). Strikingly, on frontier \texttt{Qwen4-35B-A3B-FP8} ($n=78$), recurrent-only 30-layer DeltaNet blending lifts closure-only $57.7\%$ to $73.1\%$ ($\alpha=0.75$, $+15.4$\,pp), and joint 30-layer DeltaNet + 31-layer conv/PLE + 10-layer QSA \texttt{<think>} KV eviction surges to $\mathbf{88.5\%}$ ($\alpha=0.75$; $90.9\%$ inhib., $100.0\%$ struct.)---a $\mathbf{+30.8}$\textbf{\,pp} gain over closure-only and $\mathbf{+18.0}$\textbf{\,pp above} \textbf{C-Post} text bridging ($70.5\%$), proving that both recurrent decay and sparse-KV interference persist at frontier MoE scale.
+
+On \emph{both} dense GQA backbones, 36L \texttt{<think>} KV eviction lifts recovery from $80.7\%$ (\textbf{C-Post}) to $93.0\%$ ($53/57$, $100.0\%$ struct.) on \texttt{Qwen3-4B} and from $62.5\%$ to $86.2\%$ ($94.9\%$ inhib.) on \texttt{SmolLM3-3B}. End-to-end on $\texttt{eval\_450}$ (\textbf{M2-ZeroTok} / \textbf{Strict}, Table~\ref{tab:spotlight_adapt_math500}; $0.62$--$4.08$\,ms overhead, $1.45\times$ faster on \texttt{Qwen3-4B}, $1.06\times$ on \texttt{SmolLM3-3B}, $0.97\times$ on \texttt{Qwen3.5-4B}), Mamba-2 surgery lifts \texttt{Nemotron} to $\mathbf{83.7\%}$ ($+11.1$\,pp vs.\ \textbf{M2}, $p=1.1 \times 10^{-6}$; \texttt{IFE-Prec} $61.7\% \to 90.0\%$, \texttt{IFE-Conf} $46.7\% \to 76.7\%$), joint 30L DeltaNet+31L conv+10L QSA KV eviction ($\alpha=0.75$) lifts \texttt{Qwen4} \textbf{M2-ZeroTok} to $\mathbf{83.8\%}$ ($+3.1$\,pp vs.\ \textbf{B1b}, $+0.5$\,pp vs.\ \textbf{B0}, $325$ tok, \texttt{IFE-Prec} $88.3\%$; \textbf{Strict} $82.4\%$), and \textbf{Strict} beats \textbf{M2} on \texttt{Qwen3.5-9B} ($87.9\%$), \texttt{SmolLM3-3B} ($69.7\%$), and \texttt{Nemotron} ($78.4\%$). $\texttt{dev\_60}$-gated \textbf{M2-Adapt+State} beats \textbf{B0}/\textbf{B1b} on all $8/8$ models, lifting \texttt{Nemotron} $74.0\% \to 79.0\%$ ($p=0.0095$) and hitting \texttt{Qwen4}'s peak utility ($U_{0.05}=79.4\%$, $84.3\%$ macro, \texttt{IFE-Prec} $88.3\%$).
+
+\begin{table}[tb]
+\centering
+\caption{End-to-end zero-token state surgery (\textbf{M2-ZeroTok} / $^*$\textbf{M2-ZeroTok-Strict}, $T_{\text{inj}}=0$) and \textbf{M2-Adapt} ($^\dagger$\textbf{M2-Adapt+State}; $^\ddagger$\textbf{M2-512} on \texttt{Qwen4}) across all eight backbones on $\texttt{eval\_450}$ ($N=450$, $B_{\text{think}} \le 512$) and six backbones on \texttt{MATH-500} ($N=200$, $40$/level, $B_{\text{delib}} \le 1024$). Slice/level columns report \textbf{M2-Adapt} (\textbf{Adapt+State} on \texttt{Nemotron}; \textbf{B0}/\textbf{B1b} on \texttt{MATH-500}). Best overall accuracy per block in \textbf{bold}.}
+\label{tab:spotlight_adapt_math500}
+\resizebox{\textwidth}{!}{%
+{\renewcommand{\arraystretch}{0.80}\setlength{\tabcolsep}{2.9pt}
+\begin{tabular}{llcccccccc}
+\toprule
+\textbf{Suite \& Backbone} & \textbf{Variant} & \textbf{B0 / ZT / Adapt (\%)} & \textbf{GSM-E} & \textbf{GSM-H} & \textbf{CSQA} & \textbf{IFE-Plan} & \textbf{IFE-Prec} & \textbf{IFE-Conf} & \textbf{Tok / $\Delta$B1b ($p_{\text{exact}}$) \& $\Delta$B0} \\
+\midrule
+$\texttt{eval\_450}$: \texttt{Qwen3.5-0.8B} & \textbf{B0} / \textbf{ZT} / \textbf{Adapt} & $52.8$ / $55.0$ / $\mathbf{58.5}$ & $72.0$ & $53.3$ & $60.7$ & $51.7$ & $70.0$ & $43.3$ & $639$ / $+55.8$\,pp ($8.8\!\times\!10^{-75}$; B0 $+5.7$, $p\!=\!0.044$) \\
+$\texttt{eval\_450}$: \texttt{Qwen3.5-2B}   & \textbf{B0} / \textbf{ZT} / \textbf{Adapt} & $67.7$ / $68.3^*$ / $\mathbf{75.2}$ & $92.0$ & $77.3$ & $70.0$ & $78.3$ & $73.3$ & $60.0$ & $613$ / $+61.5$\,pp ($5.6\!\times\!10^{-76}$; B0 $+7.5$, $p\!=\!0.0013$) \\
+$\texttt{eval\_450}$: \texttt{Qwen3.5-4B}   & \textbf{B0} / \textbf{ZT} / \textbf{Adapt} & $84.8$ / $84.4$ / $\mathbf{87.2}$ & $97.3$ & $90.7$ & $83.3$ & $85.0$ & $90.0$ & $76.7$ & $621$ / $+56.9$\,pp ($2.2\!\times\!10^{-69}$; B0 $+2.4$, $p\!=\!0.17$) \\
+$\texttt{eval\_450}$: \texttt{Qwen3.5-9B}   & \textbf{B0} / \textbf{ZT} / \textbf{Adapt} & $87.9$ / $87.9^*$ / $\mathbf{88.7}$ & $97.3$ & $90.7$ & $82.7$ & $90.0$ & $88.3$ & $83.3$ & $637$ / $+49.9$\,pp ($5.0\!\times\!10^{-58}$; B0 $+0.8$, $p\!=\!0.65$) \\
+$\texttt{eval\_450}$: \texttt{Qwen4-35B-A3B} & \textbf{B0} / \textbf{ZT} / \textbf{Adapt} (\textbf{512}$^\ddagger$) & $83.3$ / $83.8$ / $85.2$ ($\mathbf{86.8}^\ddagger$) & $94.7$ & $92.0$ & $88.0$ & $78.3$ & $85.0$ & $73.3$ & $404$ ($427^\ddagger$) / $+4.4$\,pp ($0.053$; B0 $+1.9$, $0.072$) \\
+$\texttt{eval\_450}$: \texttt{Nemotron-9B}  & \textbf{B0} / \textbf{ZT} / \textbf{Ad+St}$^\dagger$ & $74.8$ / $\mathbf{83.7}$ / $79.0^\dagger$ & $90.7$ & $96.0$ & $77.3$ & $76.7$ & $90.0$ & $43.3$ & $245$ ($382^\dagger$) / ZT $+22.7$\,pp ($6.7\!\times\!10^{-10}$; B0 $+8.9$) \\
+$\texttt{eval\_450}$: \texttt{Qwen3-4B}     & \textbf{B0} / \textbf{ZT} / \textbf{Adapt} & $82.3$ / $81.4^*$ / $\mathbf{84.4}$ & $93.3$ & $90.7$ & $77.3$ & $75.0$ & $93.3$ & $76.7$ & $487$ / $+14.8$\,pp ($1.0\!\times\!10^{-14}$; B0 $+2.1$, M2 $p\!=\!0.049$) \\
+$\texttt{eval\_450}$: \texttt{SmolLM3-3B}   & \textbf{B0} / \textbf{ZT} / \textbf{Adapt} & $67.2$ / $69.7^*$ / $\mathbf{77.2}^\dagger$ & $93.3$ & $93.3$ & $74.7$ & $65.0$ & $83.3$ & $53.3$ & $531$ ($514^\dagger$) / $+7.8$\,pp ($0.0036$; B0 $+10.1$, $7.4\!\times\!10^{-7}$) \\
+\midrule
+\textbf{Suite \& Backbone} & \textbf{Variant} & \textbf{Overall Acc (\%)} & \textbf{L1} & \textbf{L2} & \textbf{L3} & \textbf{L4} & \textbf{L5} & \textbf{L4--5} & \textbf{Tok / $\Delta$B1b ($p_{\text{exact}}$) \& $\Delta$B0} \\
+\midrule
+\texttt{MATH-500}: \texttt{Qwen3.5-4B} & \textbf{B0} / \textbf{B1b} ($75.5\%$ exh.) & $70.0$ / $24.5$ & $92.5$ / $60.0$ & $85.0$ / $27.5$ & $72.5$ / $27.5$ & $70.0$ / $7.5$ & $30.0$ / $0.0$ & $50.0$ / $3.8$ & $689$ / $1930$ \\
+\texttt{MATH-500}: \texttt{Qwen3.5-4B} & \textbf{M2-250} / \textbf{M2-Adapt} & $70.0$ / $\mathbf{75.5}$ & $92.5$ & $95.0$ & $72.5$ & $77.5$ & $40.0$ & $58.8$ & $1606$ / $+51.0$\,pp ($3.9\!\times\!10^{-31}$); B0 $+5.5$ ($p\!=\!0.043$) \\
+\texttt{MATH-500}: \texttt{Qwen3.5-9B} & \textbf{B0} / \textbf{B1b} ($73.5\%$ exh.) & $70.5$ / $26.5$ & $95.0$ / $65.0$ & $87.5$ / $35.0$ & $60.0$ / $17.5$ & $77.5$ / $15.0$ & $32.5$ / $0.0$ & $55.0$ / $7.5$ & $690$ / $1872$ \\
+\texttt{MATH-500}: \texttt{Qwen3.5-9B} & \textbf{M2-250} / \textbf{M2-Adapt} & $68.5$ / $\mathbf{74.5}$ & $95.0$ & $87.5$ & $72.5$ & $77.5$ & $40.0$ & $58.8$ & $1579$ / $+48.0$\,pp ($2.5\!\times\!10^{-29}$); B0 $+4.0$ (mid-$p\!=\!0.035$) \\
+\texttt{MATH-500}: \texttt{Qwen4-35B-A3B} & \textbf{B0} / \textbf{B1b} ($5.0\%$ exh.) & $79.0$ / $84.0$ & $97.5$ / $82.5$ & $97.5$ / $90.0$ & $82.5$ / $92.5$ & $77.5$ / $87.5$ & $40.0$ / $67.5$ & $58.8$ / $77.5$ & $458$ / $562$ \\
+\texttt{MATH-500}: \texttt{Qwen4-35B-A3B} & \textbf{M2-250} / \textbf{M2-Adapt} & $79.0$ / $\mathbf{86.0}$ & $82.5$ & $90.0$ & $95.0$ & $87.5$ & $75.0$ & $81.2$ & $578$ / $+2.0$\,pp ($0.22$); B0 $+7.0$ ($p\!=\!0.070$) \\
+\texttt{MATH-500}: \texttt{Nemotron-9B} & \textbf{B0} / \textbf{B1b} ($29.0\%$ exh.) & $83.0$ / $68.5$ & $97.5$ / $92.5$ & $90.0$ / $92.5$ & $82.5$ / $62.5$ & $85.0$ / $62.5$ & $60.0$ / $32.5$ & $72.5$ / $47.5$ & $472$ / $1567$ \\
+\texttt{MATH-500}: \texttt{Nemotron-9B} & \textbf{M2-250} / \textbf{M2-Adapt} & $82.0$ / $\mathbf{84.5}$ & $100.0$ & $92.5$ & $90.0$ & $85.0$ & $55.0$ & $70.0$ & $1298$ / $+16.0$\,pp ($4.1\!\times\!10^{-9}$); B0 $+1.5$ ($p\!=\!0.61$) \\
+\texttt{MATH-500}: \texttt{Qwen3-4B}   & \textbf{B0} / \textbf{B1b} ($64.0\%$ exh.) & $76.5$ / $35.5$ & $95.0$ / $67.5$ & $95.0$ / $47.5$ & $82.5$ / $35.0$ & $72.5$ / $22.5$ & $37.5$ / $5.0$ & $55.0$ / $13.8$ & $526$ / $1964$ \\
+\texttt{MATH-500}: \texttt{Qwen3-4B}   & \textbf{M2-250} / \textbf{M2-Adapt} & $76.0$ / $\mathbf{79.0}$ & $95.0$ & $95.0$ & $85.0$ & $80.0$ & $40.0$ & $60.0$ & $1591$ / $+43.5$\,pp ($1.3\!\times\!10^{-26}$); B0 $+2.5$ ($p\!=\!0.36$) \\
+\texttt{MATH-500}: \texttt{SmolLM3-3B} & \textbf{B0} / \textbf{B1b} ($35.5\%$ exh.) & $74.5$ / $61.5$ & $95.0$ / $90.0$ & $87.5$ / $77.5$ & $72.5$ / $60.0$ & $77.5$ / $57.5$ & $40.0$ / $22.5$ & $58.8$ / $40.0$ & $459$ / $1657$ \\
+\texttt{MATH-500}: \texttt{SmolLM3-3B} & \textbf{M2-250} / \textbf{M2-Adapt} & $\mathbf{76.0}$ / $\mathbf{76.0}$ & $95.0$ & $85.0$ & $82.5$ & $70.0$ & $47.5$ & $58.8$ & $1377$ / $+14.5$\,pp ($1.3\!\times\!10^{-7}$); B0 $+1.5$ ($p\!=\!0.68$) \\
+\bottomrule
+\end{tabular}}}
+\end{table}
+
+\subsection{Probe horizons, competition MATH-500, OOD IFBench, and stochastic sampling}
+Figure~\ref{fig:w7_horizons}(a) confirms early glimpses carry strong routing signal \cite{zeng2026glimprouter} ($K=1$: $85.3\%$ on \texttt{4B}; $K=1 \to 32$: $85.2\% \to 86.2\%$ on \texttt{9B}); L2 sensitivity ($C \in \{0.1, 0.25, 0.5, 1.0\}$) stays $0.0$\,pp on \texttt{Nemotron} and $\le 0.8$\,pp on \texttt{Qwen4} ($\le 1.7$\,pp overall; Table~\ref{tab:appendix_b_robustness}). Under free-form \texttt{Qwen3.5-9B} paraphrasing (Table~\ref{tab:extensions_w7}), regex F1 falls to $60.9\%$ (Prec.) / $64.0\%$ (Plan.), while frozen prefill MLPs ($K=0$) hold $78.3\%$--$86.2\%$ Prec.\ F1 ($+17.4$--$25.3$\,pp) and $79.3\%$--$88.5\%$ on \texttt{IFEval++} ($5/5$ anchors \cite{dong2025ifevalpp}). On \texttt{MATH-500} (Table~\ref{tab:spotlight_adapt_math500}), \textbf{M2-Adapt} beats \textbf{B0}/\textbf{B1b} on $6/6$ models ($75.5\% / 74.5\% / 86.0\% / 84.5\% / 79.0\% / 76.0\%$; \texttt{Qwen4} L5 $40.0\% \to 75.0\%$, $0\%$ exh.).
+
+On zero-shot $\texttt{IFBench\_test}$ ($N=300$, 58 unseen rules; Table~\ref{tab:appendix_b_robustness}), frozen \textbf{M2} beats \textbf{B0}/\textbf{B1b} on $5/5$ anchors: \texttt{Qwen3.5-4B} ($31.3\%$ vs.\ $2.0\% / 28.7\%$, $p=1.7 \times 10^{-24}$; $n=184$ zero-regex $28.8\%$ vs.\ $1.6\%$, Table~\ref{tab:ifbench_domains}), \texttt{Qwen4} ($28.7\%$ vs.\ $26.0\% / 21.0\%$, $p=4.3 \times 10^{-4}$ vs.\ \textbf{B0}, $58.2\%$ savings), \texttt{Nemotron} ($22.7\%$, mid-$p=0.044$), \texttt{Qwen3-4B} ($25.7\%$, $3.0\times$ fewer tok), and \texttt{SmolLM3-3B} ($18.0\%$, $p=0.028$). Under 3-seed $T=0.6$ sampling ($\{42, 43, 44\}$; Table~\ref{tab:r6_sampled_breakdown}, $450/450$ finite entropies), \texttt{Qwen3.5-4B} holds $82.6 \pm 2.0\%$ (\textbf{M2}, $75.8\%$ savings) and $84.6 \pm 1.9\%$ (\textbf{M2-Adapt}) vs.\ $41.0 \pm 2.2\%$ (\textbf{B1b}); on \texttt{SmolLM3-3B} (\textbf{B1b} $74.6\%$), \textbf{M2} ($66.4\%$), \textbf{M2-ZeroTok} ($68.6\%$, $+2.2$\,pp via KV eviction), and \textbf{M2-Adapt} ($71.4\%$, $+5.5$\,pp vs.\ \textbf{B0}) deliver $\sim 2\times$ SLA savings.
+
+\section{Limitations and conclusion}
+\label{sec:limitations}
+
+\paragraph{Limitations.}
+First, we evaluate verifiable suites under interactive ceilings ($B \le 250$--$1024$); continuous allocation for ultra-long offline horizons ($B \ge 8192$--$32768$) and open-ended tasks remains open. Second, Gate-1 regex F1 drops under paraphrasing ($78.9\%$ on \texttt{IFEval++}, $60.9\%$ on \texttt{Qwen3.5-9B} rewrites), motivating our frozen prefill MLP ($78.3\%$--$86.2\%$) when hidden states are exposed. Third, $4.2\%$--$13.8\%$ residual interference persists after surgery ($11.5\%$ on \texttt{Qwen4}, $3.9\%$ text-anchor on \texttt{Qwen3.5-4B}), and hybrid sparse-attention models (\texttt{Qwen4}) require joint DeltaNet+conv+QSA KV eviction for end-to-end \textbf{M2-ZeroTok} ($83.8\%$). Fourth, while three hybrid SSM families plus matched-scale \texttt{Qwen3-4B} establish generality, identical-data scratch training of dense vs.\ SSM models would isolate recipe effects completely.
+
+\paragraph{Conclusion.}
+C-BARR is a training-free routing and post-deliberation state-bridging framework that eliminates overthinking collapse while preserving strict compliance across hybrid SSM, frontier sparse-attention MoE, and dense models, delivering $1.8\times$--$5.1\times$ speedups across eight backbones from three vendors, $18\%$--$52\%$ token savings over \texttt{s1} across all five anchors, and causal evidence isolating the state-space mechanics of constraint forgetting.
+
+{\small
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\appendix
+
+\section{Theoretical proof, algorithm specification, and conformal audit}
+\label{app:proof}
+
+\subsection{Complete proof of Proposition~\ref{prop:conformal}}
+\begin{proof}
+Fix a baseline policy $\mathrm{base} \in \{\mathrm{B0}, \mathrm{B1b}\}$ and define the bounded binary pairwise degradation indicator $\ell_i^{\mathrm{base}}(\tau) = \ell_{\mathrm{deg}}^{\mathrm{base}}(X_i; \tau) = \max(0, z_{\mathrm{base}}(X_i) - z_{\mathrm{M2}}(X_i; \tau)) \in \{0, 1\}$ for calibration examples $i \in \{1, \dots, n\}$ ($\mathcal{D}_{\mathrm{dev}} = \texttt{dev\_60}$, $n=60$) and future test draw $X_{n+1}$. Because Gate~2's logistic parameters $(w, b)$ are fitted solely on disjoint $\texttt{seed\_60}$, the mapping $x \mapsto \ell_{\mathrm{deg}}^{\mathrm{base}}(x; \tau)$ is fixed prior to observing $\mathcal{D}_{\mathrm{dev}} \cup \{X_{n+1}\}$.
+
+\emph{Part (i): Monotone split conformal risk control against $\mathrm{B0}$.} Consider $\mathrm{base} = \mathrm{B0}$. On Gate-1-routed prompts ($\phi_{\text{plan}}=1$ or pure $\phi_{\text{prec}}=1$), C-BARR's decision is independent of $\tau$, so $\ell_{\mathrm{deg}}^{\mathrm{B0}}(x; \tau)$ is constant in $\tau$. On Gate-2-routed prompts, increasing $\tau$ from $\tau_1$ to $\tau_2 > \tau_1$ can only flip a prompt from escalated thinking ($p_{\text{slow}}(x) \ge \tau_1$) to non-thinking continuation ($p_{\text{slow}}(x) < \tau_2$), which coincides with $\mathrm{B0}$ and achieves $\ell_{\mathrm{deg}}^{\mathrm{B0}}(x; \tau_2) = 0 \le \ell_{\mathrm{deg}}^{\mathrm{B0}}(x; \tau_1)$. Thus $\tau \mapsto \ell_{\mathrm{deg}}^{\mathrm{B0}}(x; \tau) \in [0, 1]$ is pointwise non-increasing for every prompt $x$. Under exchangeability of $(X_1, \dots, X_n, X_{n+1})$, selecting
+\begin{equation}
+\hat{\tau}_{\mathrm{CRC}}(\alpha) = \inf\!\left\{\tau \in \mathcal{G}_M : \frac{n\hat{R}_n(\tau) + 1}{n + 1} \le \alpha\right\}
+\end{equation}
+(defaulting to $\max\mathcal{G}_M$ if empty, where every Gate-2 prompt reverts to $\mathrm{B0}$) satisfies the split Conformal Risk Control theorem \cite{angelopoulos2024crc,wang2026conformal}, guaranteeing marginal risk control $\mathbb{E}[\ell_{\mathrm{deg}}^{\mathrm{B0}}(X_{n+1}; \hat{\tau}_{\mathrm{CRC}}(\alpha))] \le \alpha$.
+
+\emph{Part (ii): Uniform finite-grid concentration for utility-selected $\tau^* \in \mathcal{G}_M$.} Suppose $\mathcal{D}_{\mathrm{dev}} = (X_1, \dots, X_n)$ is drawn i.i.d.\ from test distribution $\mathcal{P}$ (note that our $\texttt{dev\_60}$ split is slice-stratified in the exact proportions of $\texttt{eval\_450}$, which has strictly lower variance than i.i.d.\ sampling, making the i.i.d.\ upper bound conservative), and let $R(\tau) = \mathbb{E}_{X \sim \mathcal{P}}[\ell_{\mathrm{deg}}^{\mathrm{base}}(X; \tau)] \in [0, 1]$. For any fixed $\tau \in \mathcal{G}_M$, $K_n(\tau) = n\hat{R}_n(\tau) \sim \mathrm{Binomial}(n, R(\tau))$. Define the exact one-sided Clopper-Pearson upper confidence bound at level $\alpha' = \delta / M$:
+\begin{align}
+U_{\mathrm{CP}}(k, n; \alpha') &= \sup\!\left\{p \in [0, 1] : \Pr\!\left[\mathrm{Binomial}(n, p) \le k\right] \ge \alpha'\right\} \nonumber \\
+&= \begin{cases} 1 - (\alpha')^{1/n}, & k = 0, \\ Q_{\mathrm{Beta}}(1 - \alpha';\, k + 1,\, n - k), & 0 < k < n, \\ 1, & k = n, \end{cases}
+\end{align}
+where $Q_{\mathrm{Beta}}(q; a, b)$ is the $q$-quantile of $\mathrm{Beta}(a, b)$. By construction, $\Pr_{\mathcal{D}_{\mathrm{dev}}}(R(\tau) > U_{\mathrm{CP}}(K_n(\tau), n; \delta/M)) \le \delta/M$ for each fixed $\tau \in \mathcal{G}_M$. Likewise, Hoeffding's one-sided inequality yields $\Pr_{\mathcal{D}_{\mathrm{dev}}}(R(\tau) - \hat{R}_n(\tau) > \epsilon) \le \exp(-2n\epsilon^2) = \delta/M$ at $\epsilon = \sqrt{\frac{\ln(M/\delta)}{2n}}$, and since Hoeffding is a distribution-free relaxation of the binomial tail, $U_{\mathrm{CP}}(K_n(\tau), n; \delta/M) \le \hat{R}_n(\tau) + \sqrt{\frac{\ln(M/\delta)}{2n}}$. Taking a union bound over all $|\mathcal{G}_M| = M$ grid thresholds gives
+\begin{equation}
+\Pr_{\mathcal{D}_{\mathrm{dev}}}\!\left(\exists\,\tau \in \mathcal{G}_M : R(\tau) > U_{\mathrm{CP}}\!\left(n\hat{R}_n(\tau), n; \tfrac{\delta}{M}\right)\right) \le \sum_{\tau \in \mathcal{G}_M} \frac{\delta}{M} = \delta.
+\end{equation}
+Since utility-selected $\tau^* \in \mathcal{G}_M$ on every realization of $\mathcal{D}_{\mathrm{dev}}$, with probability at least $1 - \delta$ ($0.95$ at $\delta = 0.05$, $M = 29$), Eq.~\eqref{eq:conformal} holds simultaneously for both Clopper-Pearson and Hoeffding bounds.
+\end{proof}
+
+\subsection{Online inference algorithm, \textbf{M2-Adapt} specification, and conformal audit}
+Algorithm~\ref{alg:cbarr} summarizes strict-SLA \textbf{C-BARR (M2)} online inference. For \textbf{M2-Adapt} on $\texttt{eval\_450}$, zero-leakage calibration computes four regime statistics solely on $\texttt{seed\_60}/\texttt{dev\_60}$: (1) $\hat{\eta}_{\text{exh}} = \text{mean}(\mathbb{I}[\text{exh}_{\text{B1b}}])$ over $\texttt{seed\_60} \cup \texttt{dev\_60}$ (defining the concise regime $\hat{\eta}_{\text{exh}} < 0.25$); (2) symbolic gain $\Delta_{\text{sym}} = \text{mean}(z_{\text{B1b}} - z_{\text{B0}})$ over $\phi_{\text{sym}}=1 \land \phi_{\text{plan}}=0$ items in $\texttt{seed\_60} \cup \texttt{dev\_60}$; (3) precision-bridging flag $\text{use\_prec} = \mathbb{I}[\bar{z}_{\text{M2-128}} \ge \bar{z}_{\text{B0}}]$ on pure-precision $\texttt{dev\_60}$ items; and (4) best non-symbolic Gate-2 tier $B_{\text{g2}}^* \in \{0, 64, 128, 250\}$ maximizing $\bar{z} - 0.02(\bar{T}_{\text{total}}/250)$ on remaining $\texttt{dev\_60}$ items. At test time, \textbf{M2-Adapt} routes pure $\phi_{\text{prec}}$ to $B=128$ iff $\text{use\_prec}=1$ (else $B=0$); $\phi_{\text{plan}}=1$ to $B_{\text{think}}=128$ (concise) or $512$ (overthinking); $\phi_{\text{sym}}=1$ to $B_{\text{think}}=512$ iff $\Delta_{\text{sym}} > 0.02 \lor (\text{concise} \land p_{\text{slow}} \ge \tau^*) \lor (\neg\text{concise} \land (I_{\text{inertia}}=1 \lor H_{\max} \ge 0.60))$ (else fast continuation, yielding $T_{\text{delib}} = T_{\text{probe}} + T_{\text{think}} \le 544$); and remaining Gate-2 items to $B_{\text{g2}}^*$ iff $B_{\text{g2}}^* > 0 \land (\bar{H} \ge 0.25 \lor I_{\text{inertia}}=1)$. On \texttt{MATH-500} (zero benchmark calibration), \textbf{M2-250} escalates to $\max(32, 250 - T_{\text{probe}})$ iff $p_{\text{slow}} \ge \tau^* \lor I_{\text{inertia}}=1$; \textbf{M2-Adapt} fast-exits iff the $K \le 32$ probe hits EOS with $I_{\text{inertia}}=0 \land H_{\max} < 0.85$, else escalates to $\max(128, 1024 - T_{\text{probe}})$ iff $I_{\text{inertia}}=1 \lor H_{\max} \ge 0.60 \lor (\neg\text{EOS} \land |x| \ge 220\text{ chars})$, else to $\max(64, 512 - T_{\text{probe}})$ iff $\neg\text{EOS} \lor H_{\max} \ge 0.35 \lor p_{\text{slow}} \ge \tau^*$, else fast-exits. Table~\ref{tab:conformal_audit} audits Proposition~\ref{prop:conformal} across all eight backbones.
+
+\begin{figure}[t!]
+\centering
+\refstepcounter{algorithm}\label{alg:cbarr}
+\begin{minipage}{0.98\linewidth}
+\hrule height 0.8pt
+\vspace{3pt}
+\noindent\textbf{Algorithm~\thealgorithm:} Training-free \textbf{C-BARR (M2)} online inference and stateful turn-bridged termination.
+\vspace{3pt}
+\hrule height 0.4pt
+\vspace{4pt}
+\small
+\noindent\textbf{Input:} Prompt $x$; frozen model $\mathcal{M}_\theta$; calibrated Gate-2 parameters $(w, b, \tau^*, \tau_H)$ ($8$ scalars: $w \in \mathbb{R}^5, b, \tau^*, \tau_H$). \\
+\textbf{Output:} Compliant response $a_{\text{final}}$ satisfying deliberative SLA $T_{\text{delib}} = T_{\text{probe}} + T_{\text{think}} \le 250$.
+\vspace{2pt}
+\hrule height 0.4pt
+\vspace{3pt}
+\begin{enumerate}
+\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}\setlength{\leftmargin}{1.5em}
+\item \textbf{Gate 1 Lexical Screen:} Extract $(\phi_{\text{plan}}, \phi_{\text{prec}}, \phi_{\text{sym}}, c_{\text{anc}})$ via numeral-masked 25-rule screen ($c_{\text{anc}}$ extracted whenever $\phi_{\text{plan}}=1 \lor \phi_{\text{prec}}=1$).
+\item \textbf{if} $\phi_{\text{prec}} = 1 \land \phi_{\text{plan}} = 0 \land \phi_{\text{sym}} = 0$ \textbf{then return} $\textsc{DecodeNonThink}(\mathcal{M}_\theta, x, B_{\text{ans}}\!=\!1024)$.
+\item \textbf{if} $\phi_{\text{plan}} = 1$ \textbf{then} set $T_{\text{probe}} \leftarrow 0$, assign $B \leftarrow 64$ if $(\texttt{"(A)"}/\texttt{"(B)"} \land \phi_{\text{sym}}\!=\!0)$, else $250$ if $(\phi_{\text{prec}}\!=\!1 \lor \phi_{\text{sym}}\!=\!1)$, else $128$; jump to Step~7.
+\item \textbf{Gate 2 Fast Probe:} Decode $\le 32$ non-thinking tokens $(y_{1:T_{\text{probe}}}, \mathcal{C}_1)$; compute $\psi(x) = [H_1, \bar{H}, H_{\max}, I_{\text{inertia}}, \phi_{\text{sym}}]^\top$ (entropies in nats over non-EOS tokens) and $p_{\text{slow}}(x) = \sigma(w^\top \psi(x) + b)$.
+\item \textbf{if} $p_{\text{slow}}(x) < \tau^*$ \textbf{then return} $y_{1:T_{\text{probe}}} \,\|\, \textsc{ContinueFromCache}(\mathcal{M}_\theta, \mathcal{C}_1, 1024 - T_{\text{probe}})$ \emph{(zero re-prefill)}.
+\item Assign tiered cap: $B \leftarrow 64$ if $(\texttt{"(A)"}/\texttt{"(B)"} \land \phi_{\text{sym}}\!=\!0)$; else $B \leftarrow \max(64, 250 - T_{\text{probe}})$ if $(H_{\max} \ge \tau_H \lor I_{\text{inertia}}\!=\!1)$; else $B \leftarrow 128$.
+\item \textbf{Method M2 Stage 1:} Decode \texttt{<think>} up to $B$ tokens $\to (t_{\text{think}}, \mathcal{C}_{\text{think}})$. If unclosed, splice $\texttt{P\_TERM} = \text{\emph{``\textbackslash nOkay, I think I have finished thinking.''}}$ + \texttt{</think>}.
+\item \textbf{Method M2 Stage 2:} If $c_{\text{anc}} \neq \emptyset$, close the assistant turn, append turn-delimited \texttt{user} imperative (\emph{``Now provide the complete final response to my first message above while strictly following: $c_{\text{anc}}$''}) + fresh empty-think \texttt{assistant} prefix; else decode directly after \texttt{</think>}. Return $a_{\text{final}}$ ($\le 1024$ tokens).
+\end{enumerate}
+\vspace{2pt}
+\hrule height 0.8pt
+\end{minipage}
+\end{figure}
+
+\begin{table}[t!]
+\centering
+\caption{Empirical verification of Proposition~\ref{prop:conformal} degradation bounds ($\delta=0.05, M=29, n_{\text{dev}}=60$) and hindsight \textit{Oracle (UB)} efficiency retention across all eight backbones ($N=450$). All $8/8$ models satisfy both the exact Clopper-Pearson (CP) uniform UCB and Hoeffding UCB; \texttt{Qwen3-4B} ($3.33\%$ eval vs.\ $1.64\%$ optimistic fixed-$\tau$ CRC reference) and \texttt{Qwen4-35B-A3B-FP8} ($5.56\%$ vs.\ $4.92\%$) illustrate why uniform grid concentration (Part~ii) is necessary for utility-selected $\tau^*$.}
+\label{tab:conformal_audit}
+\resizebox{\textwidth}{!}{%
+{\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Model Backbone} & \textbf{Cal.\ $\tau^*$} & \textbf{Dev Deg.\ vs.\ B1b} & \textbf{CRC Ref.} & \textbf{CP UCB} & \textbf{Hoeff.\ UCB} & \textbf{Eval Deg.\ vs.\ B1b ($k/450$)} & \textbf{Eval Deg.\ vs.\ B0 ($k/450$)} & \textbf{Oracle Ret.\ / Tok Ratio} \\
+\midrule
+\texttt{Qwen3.5-0.8B} & $0.525$ & $0.00\%$ & $1.64\%$ & $10.06\%$ & $23.03\%$ & $0.44\%$ ($2/450$) & $5.11\%$ ($23/450$) & $73.1\%$ / $1.29\times$ \\
+\texttt{Qwen3.5-2B}   & $0.850$ & $0.00\%$ & $1.64\%$ & $10.06\%$ & $23.03\%$ & $1.11\%$ ($5/450$) & $1.56\%$ ($7/450$)  & $79.8\%$ / $1.24\times$ \\
+\texttt{Qwen3.5-4B}   & $0.650$ & $1.67\%$ & $3.28\%$ & $13.50\%$ & $24.69\%$ & $0.22\%$ ($1/450$) & $1.11\%$ ($5/450$)  & $90.4\%$ / $1.21\times$ \\
+\texttt{Qwen3.5-9B}   & $0.475$ & $1.67\%$ & $3.28\%$ & $13.50\%$ & $24.69\%$ & $0.89\%$ ($4/450$) & $4.44\%$ ($20/450$) & $91.8\%$ / $1.30\times$ \\
+\texttt{Qwen4-35B-A3B-FP8} & $0.375$ & $3.33\%$ & $4.92\%$ & $16.41\%$ & $26.36\%$ & $5.56\%$ ($25/450$) & $3.11\%$ ($14/450$) & $89.2\%$ / $1.42\times$ \\
+\texttt{Nemotron-Nano-9B-v2} & $0.850$ & $3.33\%$ & $4.92\%$ & $16.41\%$ & $26.36\%$ & $4.67\%$ ($21/450$) & $1.56\%$ ($7/450$) & $90.4\%$ / $1.16\times$ \\
+\midrule
+\texttt{Qwen3-4B}     & $0.575$ & $0.00\%$ & $1.64\%$ & $10.06\%$ & $23.03\%$ & $3.33\%$ ($15/450$) & $2.44\%$ ($11/450$) & $90.0\%$ / $1.21\times$ \\
+\texttt{SmolLM3-3B}   & $0.400$ & $11.67\%$ & $13.11\%$ & $28.37\%$ & $34.69\%$ & $10.44\%$ ($47/450$) & $4.22\%$ ($19/450$) & $77.7\%$ / $1.29\times$ \\
+\bottomrule
+\end{tabular}}}
+\end{table}
+
+\FloatBarrier
+\section{Extended mechanistic, OOD IFBench, stochastic sampling, and sensitivity results}
+\label{app:robustness}
+
+Tables~\ref{tab:extensions_w7} and~\ref{tab:appendix_b_robustness} (complementing Table~\ref{tab:spotlight_adapt_math500}) detail Gate-2 probe horizons ($K \in \{1, 4, 8, 16, 32\}$), zero-token state surgeries ($\alpha \in \{0.00, 0.25, 0.50, 0.75, 1.00\}$ on DeltaNet, DeltaNet+QSA MoE, and Mamba-2 plus 36L dense \texttt{<think>} KV eviction), prefill MLP probing across all five anchors, Stage-2 completion bridge replays, symmetric 5-anchor external baselines and empirical \textbf{C-BARR+PromptRep} composition, \texttt{allenai/IFBench\_test} ($N=300$, 58 unseen rules across all five anchors), 3-seed $T=0.6$ sampling, and Gate-2 L2 sensitivity ($C \in \{0.1, 0.25, 0.5, 1.0\}$ across all eight backbones). Specifically: (i) the \emph{Prefill MLP} is a frozen 2-layer GELU probe ($\text{hidden}=128$, dropout $0.1$) over the last-token prefill hidden state (with multi-stream \texttt{GatedResidual} pooling on \texttt{Qwen4}) trained on $\texttt{seed\_60}$ with an auxiliary $[\phi_{\text{prec}}, \phi_{\text{plan}}]$ head; (ii) paraphrase stress evaluates both 13 deterministic \texttt{IFEval++}-style lexical rewrites (all five anchors: $79.3\%$--$88.5\%$ MLP Prec.\ F1 vs.\ $78.9\%$ regex) and free-form non-thinking \texttt{Qwen/Qwen3.5-9B} semantic paraphrases ($N=450$, instructed to avoid stock formatting phrases while preserving numeric/word targets, verified $64.0\%$ literal token preservation on $150$ IFEval items), where regex F1 falls to $60.9\% / 64.0\%$ while the frozen prefill MLP retains $78.3\%$--$86.2\%$ Prec.\ F1 across all five anchors; and (iii) \emph{Stage-2 Bridge (\texttt{Classic} $\to$ \texttt{solve\_first})} replaces direct post-\texttt{</think>} continuation on truncated $c_{\text{anc}}=\emptyset$ prompts with a Turn-2 user bridge (\emph{``work through any remaining steps clearly and concisely before stating your final answer''}), verifying phrasing insensitivity on \texttt{Qwen3.5-4B} ($85.2\% \to 85.1\%$, $p=1.0$) and slight advantage of C-BARR's default direct continuation on \texttt{SmolLM3-3B} ($68.5\% \to 67.0\%$, $p=0.061$). Table~\ref{tab:ifbench_domains} decomposes \texttt{IFBench\_test} across routing strata and unseen constraint domains.
+
+\paragraph{Analysis of 3-seed stochastic anti-repetition validation.}
+To test whether greedy decoding ($T=0$) exaggerates \textbf{B1b}'s collapse relative to Qwen's recommended anti-repetition regime ($T=0.6, \text{top\_p}=0.95, \text{presence\_penalty}=1.5$), Table~\ref{tab:r6_sampled_breakdown} evaluates all methods across three independent calibration, $\texttt{eval\_450}$, and $\texttt{diag\_341\_strict}$ seeds ($\{42, 43, 44\}$) on \texttt{Qwen3.5-4B} and \texttt{SmolLM3-3B}. Computing Shannon entropies from raw pre-warper logits (\texttt{output\_logits=True}) with a zero-probability guard ensures $450/450$ strictly finite positive $H_{\max}$ values ($0$ NaNs) and active entropy weights across all six seeds. On \texttt{Qwen3.5-4B}, sampling reduces \textbf{B1b}'s 4-gram loops from $58.4\%$ to $34.6 \pm 2.9\%$ and lifts \textbf{B1b} macro-accuracy from $30.2\%$ to $41.0 \pm 2.2\%$, yet \textbf{B1b} still exhausts $B=2048$ on $50.6 \pm 2.0\%$ of prompts ($1666 \pm 8$ tokens) and collapses on IFEval ($11.1\%$--$29.4\%$). Full \textbf{M2} eliminates exhaustion ($0.0\%$), cuts tokens by $75.8\%$ ($404 \pm 49$), and reaches $82.6 \pm 2.0\%$ ($+41.6$\,pp vs.\ \textbf{B1b}), while \textbf{M2-Prec} attains $83.6 \pm 2.4\%$ and \textbf{M2-Adapt} reaches $84.6 \pm 1.9\%$ ($610 \pm 6$ tokens, surpassing sampled \textbf{B0} $83.3 \pm 1.2\%$), with Section~\ref{sec:mechanistic} \textbf{C-Post} recovery holding at $92.1 \pm 1.2\%$ vs.\ $46.5 \pm 1.0\%$ for \textbf{C-Raw}. On concise dense \texttt{SmolLM3-3B}, sampled \textbf{B1b} rarely exhausts ($2.8\%$) and reaches $74.6 \pm 1.4\%$ ($875 \pm 19$ tokens, $\text{OAA}_{250}=3.9 \pm 0.5\%$); \textbf{M2} ($66.4 \pm 0.8\%$, $59.5\%$ savings, $\text{OAA}_{250}=69.6 \pm 1.2\%$), \textbf{M2-ZeroTok} ($68.6 \pm 1.0\%$, $+2.2$\,pp over \textbf{M2} across all $3/3$ seeds via 36L \texttt{<think>} KV eviction, lifting \texttt{IFE-Conf} $35.6\% \to 44.4\%$), and \textbf{M2-Adapt} ($71.4 \pm 3.0\%$, $+5.5$\,pp vs.\ \textbf{B0}, $512 \pm 35$ tokens) deliver $\sim 2\times$ token reduction and strict SLA compliance, while \textbf{C-Post} recovers $53.8 \pm 1.7\%$ vs.\ $23.8 \pm 6.9\%$ for \textbf{C-Raw}.
+
+\input{tables/tab4_extensions_w7.tex}
+
+\input{tables/tab5_appendix_ood_r6_l2.tex}
+
+\begin{table}[t!]
+\centering
+\caption{Zero-shot out-of-distribution breakdown on \texttt{allenai/IFBench\_test} ($N=300$ prompts, $344$ unseen constraint instances across 58 rule types) for frozen \texttt{Qwen3.5-4B} calibrated solely on $\texttt{seed\_60}/\texttt{dev\_60}$. Best strict score per row is in \textbf{bold}.}
+\label{tab:ifbench_domains}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Stratum / Constraint Domain} & \textbf{Sample Size} & \textbf{B0 Strict (\%)} & \textbf{B1b Strict (\%)} & \textbf{M2 Strict (\%)} & \textbf{$\Delta$ M2 vs.\ B0} & \textbf{$\Delta$ M2 vs.\ B1b} \\
+\midrule
+Overall Prompt-Level Strict (\texttt{IFBench\_test}) & $N=300$ prompts & $28.67$ ($386$ tok) & $2.00$ ($2034$ tok) & $\mathbf{31.33}$ ($443$ tok) & $+2.67$\,pp & $+29.33$\,pp ($p=1.73\!\times\!10^{-24}$) \\
+Overall Instruction-Level Strict & $344$ instances & $31.69$ & $2.03$ & $\mathbf{35.17}$ & $+3.49$\,pp & $+33.14$\,pp \\
+\midrule
+Subset 1: Gate-1 Triggered ($\phi_{\text{plan}} \lor \phi_{\text{prec}} = 1$) & $n=116$ prompts & $28.45$ (inst $35.21$) & $2.59$ (inst $2.82$) & $\mathbf{35.34}$ (inst $\mathbf{43.66}$) & $+6.90$\,pp ($+8.45$\,pp inst) & $+32.76$\,pp \\
+Subset 2: Gate-2 Fallback (Zero Regex Match) & $n=184$ prompts & $\mathbf{28.80}$ (inst $\mathbf{29.21}$) & $1.63$ (inst $1.49$) & $\mathbf{28.80}$ (inst $\mathbf{29.21}$) & $+0.00$\,pp (zero collapse) & $+27.17$\,pp \\
+\midrule
+Domain: Format Constraints (\texttt{format:*}) & $n=96$ & $38.54$ & $4.17$ & $\mathbf{44.79}$ & $+6.25$\,pp & $+40.63$\,pp \\
+Domain: Word-Level Constraints (\texttt{words:*}) & $n=85$ & $15.29$ & $0.00$ & $\mathbf{16.47}$ & $+1.18$\,pp & $+16.47$\,pp \\
+Domain: Counting Constraints (\texttt{count:*}) & $n=62$ & $41.94$ & $0.00$ & $\mathbf{45.16}$ & $+3.23$\,pp & $+45.16$\,pp \\
+Domain: Ratio Constraints (\texttt{ratio:*}) & $n=44$ & $18.18$ & $0.00$ & $\mathbf{22.73}$ & $+4.55$\,pp & $+22.73$\,pp \\
+Domain: Sentence Constraints (\texttt{sentence:*}) & $n=28$ & $14.29$ & $0.00$ & $\mathbf{17.86}$ & $+3.57$\,pp & $+17.86$\,pp \\
+Domain: Custom / Repeat Constraints & $n=20$ & $5.00$ & $\mathbf{10.00}$ & $5.00$ & $+0.00$\,pp & $-5.00$\,pp \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\caption{Three-seed stochastic anti-repetition evaluation ($T=0.6, \text{top\_p}=0.95, \text{pen.}=1.5$, seeds $\{42, 43, 44\}$, mean $\pm$ SD) on \texttt{Qwen3.5-4B} and \texttt{SmolLM3-3B} across $\texttt{eval\_450}$ ($N=450$). Section~\ref{sec:mechanistic} counterfactual recovery on $\texttt{diag\_341\_strict}$ (\textbf{C-Post} / \textbf{C-Raw}): \texttt{Qwen3.5-4B} $90.7\%$ / $45.4\%$ (s42), $92.8\%$ / $47.2\%$ (s43), $92.7\%$ / $46.8\%$ (s44) ($92.1 \pm 1.2\%$ vs.\ $46.5 \pm 1.0\%$); \texttt{SmolLM3-3B} $53.8 \pm 1.7\%$ vs.\ $23.8 \pm 6.9\%$. Best MacroAcc per backbone block is in \textbf{bold}.}
+\label{tab:r6_sampled_breakdown}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccccc}
+\toprule
+\textbf{Backbone / Method / Seed} & \textbf{MacroAcc (\%)} & \textbf{GSM-E} & \textbf{GSM-H} & \textbf{CSQA} & \textbf{IFE-Plan} & \textbf{IFE-Prec} & \textbf{IFE-Conf} & $\mathbf{OAA}_{250}$ (\%) & $\overline{\mathbf{T}}_{\text{tot}}$ & \textbf{Loop / Exh.\ (\%)} \\
+\midrule
+\multicolumn{11}{l}{\textit{\texttt{Qwen3.5-4B} (Hybrid DeltaNet, 3-seed $T=0.6$, finite pre-warper entropy):}} \\
+\textbf{B0} (Non-Think, 3-seed) & $83.3 \pm 1.2$ & $94.7 \pm 1.3$ & $91.6 \pm 1.5$ & $80.7 \pm 1.8$ & $80.0 \pm 2.9$ & $82.8 \pm 1.9$ & $70.0 \pm 6.7$ & $84.3 \pm 0.8$ & $314 \pm 7$ & $1.1$ / $0.0$ \\
+\textbf{B1b} (Think $2048$, 3-seed) & $41.0 \pm 2.2$ & $69.8 \pm 3.4$ & $56.0 \pm 6.1$ & $53.8 \pm 0.8$ & $26.1 \pm 5.1$ & $29.4 \pm 1.0$ & $11.1 \pm 10.7$ & $0.1 \pm 0.1$ & $1666 \pm 8$ & $34.6$ / $50.6$ \\
+\textbf{M1c} (Unbudgeted Router) & $57.9 \pm 2.1$ & $85.8 \pm 4.1$ & $76.9 \pm 12.0$ & $62.9 \pm 7.2$ & $28.9 \pm 5.1$ & $78.3 \pm 1.7$ & $14.4 \pm 10.7$ & $35.2 \pm 13.8$ & $1097 \pm 194$ & $18.5$ / $28.6$ \\
+\textbf{M2} (Full C-BARR, 3-seed) & $82.6 \pm 2.0$ & $91.6 \pm 3.4$ & $90.7 \pm 0.0$ & $79.1 \pm 1.4$ & $81.1 \pm 7.7$ & $83.3 \pm 1.7$ & $70.0 \pm 5.8$ & $83.3 \pm 1.2$ & $404 \pm 49$ & $2.0$ / $0.0$ \\
+\textbf{M2-Prec} (Prec-Bridged, 3-seed) & $83.6 \pm 2.4$ & $91.6 \pm 3.4$ & $90.7 \pm 0.0$ & $79.1 \pm 1.4$ & $81.1 \pm 7.7$ & $88.3 \pm 1.7$ & $71.1 \pm 5.1$ & $84.1 \pm 1.6$ & $423 \pm 49$ & $2.0$ / $0.0$ \\
+\textbf{M2-Adapt} (Regime-Cal., 3-seed) & $\mathbf{84.6 \pm 1.9}$ & $95.6 \pm 1.5$ & $91.6 \pm 0.8$ & $76.7 \pm 1.2$ & $85.6 \pm 1.0$ & $87.2 \pm 3.5$ & $71.1 \pm 6.9$ & -- ($B_{\text{think}} \le 512$) & $610 \pm 6$ & $3.6$ / $0.0$ \\
+Seed 42: \textbf{M2} / \textbf{M2-Adapt} ($\tau^*\!=\!0.625$) & $82.1$ / $82.4$ & $94.7$ / $94.7$ & $90.7$ / $92.0$ & $80.7$ / $76.0$ & $76.7$ / $85.0$ & $83.3$ / $83.3$ & $66.7$ / $63.3$ & $83.6$ / -- & $348$ / $605$ & $1.6$ / $0.0$ (Ad.\ $3.3$ / $0.0$) \\
+Seed 43: \textbf{M2} / \textbf{M2-Adapt} ($\tau^*\!=\!0.450$) & $80.9$ / $85.9$ & $88.0$ / $97.3$ & $90.7$ / $90.7$ & $78.7$ / $76.0$ & $76.7$ / $86.7$ & $85.0$ / $88.3$ & $66.7$ / $76.7$ & $82.0$ / -- & $427$ / $609$ & $1.8$ / $0.0$ (Ad.\ $3.6$ / $0.0$) \\
+Seed 44: \textbf{M2} / \textbf{M2-Adapt} ($\tau^*\!=\!0.450$) & $84.8$ / $85.5$ & $92.0$ / $94.7$ & $90.7$ / $92.0$ & $78.0$ / $78.0$ & $90.0$ / $85.0$ & $81.7$ / $90.0$ & $76.7$ / $73.3$ & $84.4$ / -- & $436$ / $616$ & $2.7$ / $0.0$ (Ad.\ $3.8$ / $0.0$) \\
+\midrule
+\multicolumn{11}{l}{\textit{\texttt{SmolLM3-3B} (Cross-Family Dense GQA, 3-seed $T=0.6$, finite pre-warper entropy):}} \\
+\textbf{B0} / \textbf{B1b} (3-seed) & $65.9$ / $\mathbf{74.6}$ & $80.4$ / $92.9$ & $70.2$ / $86.2$ & $64.0$ / $74.9$ & $63.9$ / $67.2$ & $75.6$ / $77.8$ & $41.1$ / $48.9$ & $67.8$ / $3.9$ & $244$ / $875$ & B1b: $16.1$ / $2.8$ \\
+\textbf{M2} / \textbf{M2-ZeroTok} (36L KV Evict) & $66.4$ / $68.6$ & $82.2$ / $82.2$ & $70.2$ / $70.2$ & $68.9$ / $68.9$ & $65.0$ / $65.0$ & $76.7$ / $81.1$ & $35.6$ / $44.4$ & $69.6$ / $\mathbf{70.8}$ & $354$ / $365$ & $1.9$ / $0.0$ (ZT $5.9$ / $0.0$) \\
+\textbf{M2-Adapt} (Regime-Cal., 3-seed) & $71.4 \pm 3.0$ & $93.3 \pm 1.3$ & $86.2 \pm 2.0$ & $72.9 \pm 2.0$ & $65.6 \pm 4.2$ & $76.1 \pm 3.8$ & $34.4 \pm 8.4$ & -- ($B_{\text{think}} \le 512$) & $512 \pm 35$ & $3.3$ / $0.0$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\FloatBarrier
+\section{Reproducibility, wall-clock latency, compute footprint, and asset licenses}
+\label{app:repro}
+
+\paragraph{Hardware, software, and total project compute disclosure.}
+All primary evaluations ran on a single-node server equipped with $8\times$ NVIDIA L40 GPUs ($46{,}068$\,MiB VRAM each, Ada Lovelace SM~8.9), 256 logical CPU cores, and $975$\,GiB host RAM, running PyTorch \texttt{bfloat16} (native \texttt{finegrained-fp8} weights with \texttt{bf16} activations across $2\times$ L40 per worker for \texttt{Qwen4-35B-A3B-FP8}) with compiled \texttt{flash-linear-attention} (Triton) and \texttt{causal-conv1d} (CUDA) fast kernels. Table~\ref{tab:latency_compute} reports per-query mean and P95 end-to-end wall-clock latencies alongside worker cumulative runtimes on $\texttt{eval\_450}$. Across all eight greedy backbones, Section~\ref{sec:mechanistic} diagnostic pools, DeltaNet/QSA/Mamba-2/dense zero-token state surgeries, \textbf{M2-Adapt}, symmetric 5-anchor external baselines and \texttt{PromptRep} composition, 6-backbone \texttt{MATH-500}, 5-anchor \texttt{IFBench} OOD, \texttt{Qwen3.5-9B} LLM-paraphrase stress, and 6-run 3-seed stochastic sweeps, the final artifact suite required approximately $415$ single-GPU L40 hours ($\approx 52$ wall-clock hours sharded across $8\times$ L40 GPUs). Disclosing full research lifecycle compute: early pipeline bring-up, Qwen4 FP8 kernel bring-up, and superseded pre-fix runs (documented in \texttt{EXPERIMENT\_LOG.md}) consumed approximately $65$ additional L40 GPU-hours, bringing total project compute to $\approx 480$ L40 GPU-hours.
+
+\begin{table}[htbp]
+\centering
+\caption{End-to-end per-query wall-clock latency (mean / P95 in seconds) and cumulative worker runtime (minutes across $N=450$ prompts) on NVIDIA L40 GPUs (\texttt{bfloat16}; $^*$native FP8 / \texttt{bf16} on $2\times$ L40 per worker, $\text{seed}=42$).}
+\label{tab:latency_compute}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model Backbone} & \textbf{B0 Mean / P95} & \textbf{B1b Mean / P95 (Sum)} & \textbf{M2 Mean / P95 (Sum)} & \textbf{Latency Speedup (B1b / M2)} & \textbf{Token Sav.\%} \\
+\midrule
+\texttt{Qwen3.5-0.8B} & $9.41$\,s / $27.59$\,s & $54.17$\,s / $57.52$\,s ($406.3$\,m) & $11.46$\,s / $33.80$\,s ($85.9$\,m) & $\mathbf{4.73\times}$ & $78.2\%$ \\
+\texttt{Qwen3.5-2B}   & $9.90$\,s / $30.26$\,s & $55.82$\,s / $62.94$\,s ($418.6$\,m) & $10.99$\,s / $30.94$\,s ($82.4$\,m) & $\mathbf{5.08\times}$ & $79.7\%$ \\
+\texttt{Qwen3.5-4B}   & $11.47$\,s / $29.68$\,s & $63.62$\,s / $77.06$\,s ($477.2$\,m) & $12.75$\,s / $35.97$\,s ($95.6$\,m) & $\mathbf{4.99\times}$ & $79.2\%$ \\
+\texttt{Qwen3.5-9B}   & $12.16$\,s / $31.09$\,s & $65.31$\,s / $86.08$\,s ($489.9$\,m) & $14.22$\,s / $35.46$\,s ($106.6$\,m) & $\mathbf{4.59\times}$ & $77.2\%$ \\
+\texttt{Qwen4-35B-A3B-FP8}$^*$ & $31.82$\,s / $112.77$\,s & $79.51$\,s / $276.34$\,s ($596.3$\,m) & $43.59$\,s / $141.20$\,s ($326.9$\,m) & $\mathbf{1.82\times}$ & $42.9\%$ \\
+\texttt{Nemotron-Nano-9B-v2} & $6.73$\,s / $18.98$\,s & $29.07$\,s / $70.93$\,s ($218.0$\,m) & $7.67$\,s / $24.12$\,s ($57.5$\,m) & $\mathbf{3.79\times}$ & $72.1\%$ \\
+\midrule
+\texttt{Qwen3-4B}     & $14.84$\,s / $40.45$\,s & $68.62$\,s / $117.39$\,s ($514.6$\,m) & $17.53$\,s / $45.98$\,s ($131.5$\,m) & $\mathbf{3.91\times}$ & $73.0\%$ \\
+\texttt{SmolLM3-3B}   & $6.65$\,s / $20.30$\,s & $26.04$\,s / $55.16$\,s ($195.3$\,m) & $9.50$\,s / $28.05$\,s ($71.2$\,m) & $\mathbf{2.74\times}$ & $62.0\%$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Reproduction commands and asset licenses.}
+The supplementary code and artifact archive bundles all source modules (\texttt{src/}, \texttt{scripts/}, \texttt{tests/}), SHA-256-locked dataset splits (\texttt{data/}), and compressed item-level generation caches (\texttt{outputs/*/*.jsonl.gz}):
+\begin{itemize}\raggedright
+\setlength{\itemsep}{2pt}\setlength{\topsep}{2pt}
+    \item \emph{Fast CPU verification ($\sim 15$\,s):} Run \texttt{python scripts/sync\_results.py -{}-mode unpack} followed by \texttt{python scripts/analyze\_and\_plot.py} to regenerate all statistical audits, auto-generated tables (\texttt{tab1}--\texttt{tab5}), and vector PDF figures (\texttt{fig0}--\texttt{fig4}).
+    \item \emph{Full GPU regeneration:} Run \texttt{bash scripts/run\_all\_a\_to\_z.sh -{}-gpu-boost -{}-no-push} (orchestrating \texttt{run\_gpu\_phases\_4\_to\_6.sh}, \texttt{run\_gpu\_spotlight\_v07.sh}, and \texttt{run\_gpu\_qwen4.sh}) to reproduce all eight backbones (including \texttt{Qwen4-35B-A3B-FP8} and \texttt{Nemotron-Nano-9B-v2}), state surgeries, symmetric 5-anchor external baselines/\texttt{PromptRep}, 6-backbone \texttt{MATH-500}, 5-anchor \texttt{IFBench}, paraphrase stress, and finite-entropy 3-seed stochastic sweeps (documented in \texttt{README.md}).
+\end{itemize}
+Table~\ref{tab:asset_licenses} credits all external assets and open-source licenses.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of existing open-source models and benchmark datasets used in this study.}
+\label{tab:asset_licenses}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Asset Name (Repository ID)} & \textbf{Type / Scale} & \textbf{Citation} & \textbf{License} \\
+\midrule
+\texttt{Qwen/Qwen3.5-0.8B, 2B, 4B, 9B} & Hybrid DeltaNet LLMs & \citet{qwenteam2026qwen35,yang2024gateddeltanet} & Apache-2.0 \\
+\texttt{Qwen/Qwen4-35B-A3B-FP8} & Hybrid DeltaNet + QSA MoE (FP8) & \citet{qwenteam2026qwen4,yang2024gateddeltanet} & Apache-2.0 \\
+\texttt{nvidia/NVIDIA-Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn LLM & \citet{nvidia2025nemotronnano2,dao2024mamba2} & NVIDIA Open Model \\
+\texttt{Qwen/Qwen3-4B} & Dense 36L GQA LLM (Same-Family) & \citet{yang2025qwen3} & Apache-2.0 \\
+\texttt{HuggingFaceTB/SmolLM3-3B} & Dense 36L GQA LLM & \citet{benallal2025smollm3} & Apache-2.0 \\
+\texttt{openai/gsm8k} (GSM8K) & Math word problems & \citet{cobbe2021gsm8k} & MIT \\
+\texttt{tau/commonsense\_qa} (CommonsenseQA) & Multiple-choice QA & \citet{talmor2019commonsenseqa} & MIT \\
+\texttt{google/IFEval} (Google IFEval) & Verifiable instructions ($541$ items) & \citet{zhou2023ifeval} & Apache-2.0 \\
+\texttt{allenai/IFBench\_test} & Unseen OOD instructions ($300$ items) & \citet{pyatkin2025ifbench} & Apache-2.0 / ODC-BY \\
+\texttt{HuggingFaceH4/MATH-500} & Competition math Levels 1--5 ($200$ items) & \citet{hendrycks2021math,lightman2023lets} & MIT \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\FloatBarrier
+\section{Qualitative case studies and broader societal impacts}
+\label{app:qualitative_impacts}
+
+\paragraph{Verbatim qualitative case studies.}
+Table~\ref{tab:qualitative} presents four verbatim examples mined from our frozen generation caches illustrating (A) unbudgeted overthinking loop exhaustion vs.\ \textbf{M2} recovery on \texttt{Qwen3.5-4B}, (B) unstripped visible reminder corruption in Control~\textbf{C-Raw} vs.\ clean turn-delimited bridging in Control~\textbf{C-Post}, (C) dense softmax \texttt{<think>} KV interference vs.\ zero-token \texttt{<think>} KV eviction on \texttt{SmolLM3-3B}, and (D) zero-shot recovery on an unseen \texttt{IFBench\_test} conjunction-count constraint.
+
+\begin{table}[htbp]
+\centering
+\caption{Verbatim qualitative examples from frozen evaluation caches across \texttt{Qwen3.5-4B} and \texttt{SmolLM3-3B}.}
+\label{tab:qualitative}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\linewidth}>{\raggedright\arraybackslash}p{\dimexpr0.77\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Case \& UID} & \textbf{Prompt Excerpt and Observed Model Generations} \\
+\midrule
+\textbf{Case A: Overthinking Drift vs.\ M2 Recovery} \newline (\texttt{Qwen3.5-4B}, \texttt{ifeval\_3041}) &
+\textbf{Prompt:} \emph{``Write a creative and persuasive startup pitch for a business that helps people with chronic illnesses find and manage in-home care. Your pitch should be less than 7 sentences and contain exactly 1 bullet point in markdown.''} \newline
+\textbf{B1b ($z=0, T=2048$, loop+exhausted):} Spends $2048$ tokens drafting and revising candidate sentences inside \texttt{<think>} without closing \texttt{</think>}; visible answer is empty. \newline
+\textbf{C-BARR M2 ($z=1, T=298$):} Caps \texttt{<think>} at $B=128$, bridges $c_{\text{anc}}$, and outputs a 5-sentence pitch with exactly 1 markdown bullet ($85\%$ fewer tokens). \\
+\midrule
+\textbf{Case B: Wrapper Corruption (C-Raw) vs.\ Turn Bridge (C-Post)} \newline (\texttt{Qwen3.5-4B}, \texttt{ifeval\_1000}) &
+\textbf{Prompt:} \emph{``Write a 300+ word summary of the wikipedia page [.../\allowbreak Raymond\_III,\_\allowbreak Count\_of\_Tripoli]. Do not use any commas and highlight at least 3 sections...''} \newline
+\textbf{Control C-Raw ($z=0$, unstripped visible reminder):} \texttt{[Reminder: strictly follow: Structure: ... | Format: Do not use any commas...]} \texttt{*Raymond III Count of Tripoli* was...} (leaks bracketed header/comma into graded assistant text). \newline
+\textbf{Control C-Post ($z=1$, turn-delimited \texttt{user} bridge):} \texttt{*Raymond III Count of Tripoli* was a significant figure in the history of the Crusader states...} ($0$ commas, $\ge 3$ markdown highlights). \\
+\midrule
+\textbf{Case C: Dense \texttt{<think>} KV Interference vs.\ KV Eviction} \newline (\texttt{SmolLM3-3B}, \texttt{ifeval\_3691}) &
+\textbf{Prompt:} \emph{``Blog post from the perspective of a 16 year old girl who is being followed by a stranger. Your response should contain less than 10 sentences and no commas.''} \newline
+\textbf{Control C-Post ($z=0$, text anchor only):} Emits $10$ short sentences (violating $<10$ sentences) as decoder attention continues attending to verbose \texttt{<think>} drafts. \newline
+\textbf{Zero-Token \texttt{<think>} KV Eviction ($z=1$, all 36L):} \emph{``I'm really scared right now. This guy keeps following me everywhere... I just want to be safe.''} ($8$ sentences, $0$ commas, $0$ injected tokens). \\
+\midrule
+\textbf{Case D: Unseen OOD \texttt{IFBench} Recovery} \newline (\texttt{Qwen3.5-4B}, \texttt{count:conjunctions}) &
+\textbf{Prompt:} \emph{``Use at least 3 different coordinating conjunctions in the response. Write in the prose, style, and tone of Finnigan's Wake...''} \newline
+\textbf{B1b ($z=0, T=2048$):} Exhausts $2048$ thinking tokens analyzing Joycean puns; empty output. \newline
+\textbf{Frozen C-BARR M2 ($z=1, T=226$):} Fast-exits via Gate~2 and satisfies unseen \texttt{count:conjunctions} (\emph{and}, \emph{yet}, \emph{or}, \emph{but}) in $226$ tokens. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Broader societal impacts.}
+On the positive side, C-BARR cuts inference token generation by $43\%$--$80\%$ and reduces per-query GPU serving time by $1.8\times$--$5.1\times$ without retraining, substantially lowering the energy consumption, carbon footprint, and hardware cost of deploying open-weight reasoning models while improving user control over output structure. Conversely, two deployment caveats merit attention: (i) optimizing for strict surface-form constraint compliance must not be conflated with factual truthfulness on open-ended knowledge queries, and (ii) in safety-critical deployments where deliberative reasoning is used to evaluate dual-use or policy-violating requests (deliberative alignment), aggressive fast-exit routing could inadvertently bypass safety reflection unless paired with dedicated input/output safety classifiers.
+
+\end{document}

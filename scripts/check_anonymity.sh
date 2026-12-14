@@ -25,7 +25,7 @@ fi
 TARGETS=()
 while IFS= read -r -d '' f; do
   TARGETS+=("$f")
-done < <(find "$PAPER_DIR" -type f \( -name '*.tex' -o -name '*.bib' \) -print0)
+done < <(find "$PAPER_DIR" -type f \( -name '*.tex' -o -name '*.bib' \) ! -name '*_preprint.tex' -print0)
 
 # Resolve OS username dynamically so the repository never stores local account names literally
 CURRENT_USER="$(id -un 2>/dev/null || true)"
