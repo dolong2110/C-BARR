@@ -3,7 +3,7 @@
 % Table 1: Main C-BARR Comparison (Qwen/Qwen3.5-4B)
 \begin{table}[t]
 \centering
-\caption{Main results across the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Headline evaluation leads with unconstrained MacroAcc, efficiency-adjusted utility $U_{0.05}$, $\text{AUC}_{\text{OAA}}$, and total tokens $\overline{T}_{\text{tot}}$; $\text{OAA}_{250}$ equals MicroAcc on \textbf{M2} by cap design ($T_{\text{delib}} \le 250$). Best deployable value per column (excluding hindsight \textit{Oracle (UB)}) is in \textbf{bold}. $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b} across the 12 core systems; $^\ddagger p_{\text{Holm},4} < 0.05$ (pre-registered 4-pair confirmatory family).}
+\caption{Main comparison on the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Top four blocks compare core $T_{\text{delib}} \le 250$ systems (direct \textbf{B0}, thinking \textbf{B1b}, routers, core \textbf{M2}, and \texttt{s1}/\texttt{PromptRep}); the bottom block separates follow-up variants (\textbf{M2-Prec}, \textbf{M2-512}; grouped in Section~\ref{sec:mechanistic}). Best deployable value per column (excl.\ \textit{Oracle}) in \textbf{bold}. $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b}; $^\ddagger p_{\text{Holm},4} < 0.05$ (confirmatory).}
 \label{tab:main_results}
 \resizebox{\textwidth}{!}{%
 {\setlength{\tabcolsep}{3.5pt}
@@ -26,12 +26,14 @@ M2-128: Fixed Cap ($B=128$ + Post-Anc.) & 94.7 & 92.0 & 81.3 & 83.3 & 83.3 & 76.
 M2-250: Fixed Cap ($B=250$ + Post-Anc.) & 94.7 & 92.0 & 81.3 & 85.0 & 81.7 & 76.7 & 85.2$^\dagger$ & 85.6 & 83.2 & 78.0 & 380 / 1.04 \\
 M2-Pre: Tiered + Pre-\texttt{</think>} Anc. & 94.7 & 92.0 & 81.3 & 83.3 & 81.7 & 70.0 & 83.8$^\dagger$ & 84.9 & 83.5 & 77.6 & 364 / 1.04 \\
 \textbf{M2: Full C-BARR ($\{64,128,250\}$ + Post-Anc.)} & 94.7 & 92.0 & 81.3 & 83.3 & 83.3 & 76.7 & 85.2$^{\dagger\ddagger}$ & 85.6 & 84.1 & 78.4 & 360 / 1.04 \\
-M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 94.7 & 92.0 & 81.3 & 83.3 & \textbf{91.7} & 73.3 & 86.1 & \textbf{86.4} & 84.3 & 78.8 & 384 / 1.04 \\
-M2-512: C-BARR Aux.\ Cap ($B=512$) & 94.7 & 92.0 & 82.0 & \textbf{86.7} & 81.7 & \textbf{83.3} & \textbf{86.7} & 66.2 & 81.4 & 77.5 & 445 / 1.04 \\
 \midrule
 s1 Budget Forcing \cite{muennighoff2025s1} ($B=250$, no anc.) & 93.3 & 90.7 & 82.7 & 81.7 & 85.0 & 80.0 & 85.6 & 85.8 & 75.3 & 75.1 & 534 / 1.00 \\
 Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=0$) & 94.7 & \textbf{96.0} & 80.0 & 81.7 & 83.3 & 80.0 & 85.9 & 85.8 & \textbf{85.8} & \textbf{79.7} & \textbf{305} / 1.00 \\
 Prompt Repetition \cite{leviathan2025promptrep} ($x \,\|\, x$, $B=250$) & 92.0 & 89.3 & 82.0 & 80.0 & 86.7 & 76.7 & 84.4 & 84.9 & 74.5 & 74.2 & 535 / 1.00 \\
+\midrule
+\multicolumn{12}{l}{\textit{Follow-up auxiliary variants (precision bridging or relaxed cap $B=512$; grouped in Section~\ref{sec:mechanistic}):}} \\
+M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$) & 94.7 & 92.0 & 81.3 & 83.3 & \textbf{91.7} & 73.3 & 86.1 & \textbf{86.4} & 84.3 & 78.8 & 384 / 1.04 \\
+M2-512: C-BARR Aux.\ Cap ($B=512$) & 94.7 & 92.0 & 82.0 & \textbf{86.7} & 81.7 & \textbf{83.3} & \textbf{86.7} & 66.2 & 81.4 & 77.5 & 445 / 1.04 \\
 \midrule
 \textit{Instance-Level Oracle (UB)} & 97.3 & 98.7 & 92.7 & 93.3 & 93.3 & 90.0 & 94.2 & 92.4 & 92.4 & 88.5 & 298 / 1.00 \\
 \bottomrule

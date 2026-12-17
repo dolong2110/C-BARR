@@ -1034,7 +1034,7 @@ def generate_latex_table_parts(
         rf"% Table 1: Main C-BARR Comparison ({t1_key})",
         r"\begin{table}[t]",
         r"\centering",
-        rf"\caption{{Main results across the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Headline evaluation leads with unconstrained MacroAcc, efficiency-adjusted utility $U_{{0.05}}$, $\text{{AUC}}_{{\text{{OAA}}}}$, and total tokens $\overline{{T}}_{{\text{{tot}}}}$; $\text{{OAA}}_{{250}}$ equals MicroAcc on \textbf{{M2}} by cap design ($T_{{\text{{delib}}}} \le 250$). Best deployable value per column (excluding hindsight \textit{{Oracle (UB)}}) is in \textbf{{bold}}. $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}} across the 12 core systems; $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (pre-registered 4-pair confirmatory family).}}",
+        rf"\caption{{Main comparison on the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Top four blocks compare core $T_{{\text{{delib}}}} \le 250$ systems (direct \textbf{{B0}}, thinking \textbf{{B1b}}, routers, core \textbf{{M2}}, and \texttt{{s1}}/\texttt{{PromptRep}}); the bottom block separates follow-up variants (\textbf{{M2-Prec}}, \textbf{{M2-512}}; grouped in Section~\ref{{sec:mechanistic}}). Best deployable value per column (excl.\ \textit{{Oracle}}) in \textbf{{bold}}. $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}}; $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (confirmatory).}}",
         r"\label{tab:main_results}",
         r"\resizebox{\textwidth}{!}{%",
         r"{\setlength{\tabcolsep}{3.5pt}",
@@ -1099,10 +1099,6 @@ def generate_latex_table_parts(
             else (r"$^\dagger$" if has_dag else (r"$^\ddagger$" if has_ddag else ""))
         )
         t1_lines.append(_row_tex(VARIANT_LATEX_LABELS[k], t1_sys[k], sig=sig))
-    if "M2_Prec" in t1_rep.get("auxiliary_systems", {}):
-        t1_lines.append(_row_tex(r"M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$)", t1_rep["auxiliary_systems"]["M2_Prec"]))
-    if "M2_B512" in t1_rep.get("auxiliary_systems", {}):
-        t1_lines.append(_row_tex(r"M2-512: C-BARR Aux.\ Cap ($B=512$)", t1_rep["auxiliary_systems"]["M2_B512"]))
     if isinstance(t1_ext_b, dict) and isinstance(t1_ext_b.get("systems"), dict):
         t1_lines.append(r"\midrule")
         for bk, blbl in (
@@ -1112,6 +1108,16 @@ def generate_latex_table_parts(
         ):
             if bk in t1_ext_b["systems"]:
                 t1_lines.append(_row_tex(blbl, t1_ext_b["systems"][bk]))
+    has_aux = any(ak in t1_rep.get("auxiliary_systems", {}) for ak in ("M2_Prec", "M2_B512"))
+    if has_aux:
+        t1_lines.append(r"\midrule")
+        t1_lines.append(
+            r"\multicolumn{12}{l}{\textit{Follow-up auxiliary variants (precision bridging or relaxed cap $B=512$; grouped in Section~\ref{sec:mechanistic}):}} \\"
+        )
+        if "M2_Prec" in t1_rep.get("auxiliary_systems", {}):
+            t1_lines.append(_row_tex(r"M2-Prec: C-BARR Aux.\ ($\phi_{\text{prec}} \to \text{M2-128}$)", t1_rep["auxiliary_systems"]["M2_Prec"]))
+        if "M2_B512" in t1_rep.get("auxiliary_systems", {}):
+            t1_lines.append(_row_tex(r"M2-512: C-BARR Aux.\ Cap ($B=512$)", t1_rep["auxiliary_systems"]["M2_B512"]))
     t1_lines.append(r"\midrule")
     t1_lines.append(_row_tex(r"\textit{Instance-Level Oracle (UB)}", t1_orc, allow_bold=False))
     t1_lines.extend([r"\bottomrule", r"\end{tabular}}}", r"\end{table}"])
