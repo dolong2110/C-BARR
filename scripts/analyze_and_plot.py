@@ -1902,23 +1902,23 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
         ax.add_patch(patch)
         ax.text(
             x + w / 2,
-            y + h - 0.10,
+            y + h - 0.08,
             title,
             ha="center",
             va="top",
-            fontsize=9.2,
+            fontsize=10.3,
             fontweight="bold",
             color="#111111",
             zorder=3,
         )
         ax.text(
             x + w / 2,
-            y + (h - 0.28) / 2,
+            y + (h - 0.30) / 2,
             body,
             ha="center",
             va="center",
-            fontsize=8.0,
-            linespacing=1.18,
+            fontsize=8.9,
+            linespacing=1.15,
             color="#222222",
             zorder=3,
         )
@@ -1951,7 +1951,7 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
                 label,
                 ha="center",
                 va="center",
-                fontsize=7.7,
+                fontsize=8.4,
                 color=col,
                 fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.95),
@@ -2072,7 +2072,7 @@ def plot_fig1_pareto_frontier(
     ext_b = bundles[t_key].get("ext_external_baselines")
     ext_sys = ext_b.get("systems", {}) if isinstance(ext_b, dict) else {}
 
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.8, 2.85))
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(11.4, 2.75))
 
     style_groups = [
         (["B0", "B1a", "B1b", "B2a", "B2b"], OKABE_ITO["grey"], "o", "Baselines (B0\u2013B2b)"),
