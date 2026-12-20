@@ -675,7 +675,11 @@ def run_section6_diagnostics(
 ) -> dict[str, Any]:
     """Runs Causal Diagnostic Controls (Trace Stripping vs. Post-Think Re-Anchoring) on E_hurt."""
     filler_text = " ".join(x.get("rationale_gold", "") for x in gsm_seed_items)
-    filler_ids = engine.tok.encode(filler_text, add_special_tokens=False)
+    filler_ids = (
+        engine.tok.encode(filler_text, add_special_tokens=False)
+        if getattr(engine, "tok", None) is not None
+        else []
+    )
     eff_conc = max(1, int(concurrency))
 
     # Identify E_hurt: items where thinking directly caused failure (Pass(B0)=1 and Fail(B1b)=0).
@@ -942,8 +946,12 @@ class _TokenizerOnlyEngine:
             self.tok = _load(local_files_only)
         except Exception:
             if local_files_only:
-                raise
-            self.tok = _load(True)
+                self.tok = None
+            else:
+                try:
+                    self.tok = _load(True)
+                except Exception:
+                    self.tok = None
 
 
 _DIAG_MODES: tuple[str, ...] = (
