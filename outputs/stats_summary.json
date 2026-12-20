@@ -9377,8 +9377,8 @@
     }
   },
   "version_audit": {
-    "analyzer_code_version": "0.9.11",
-    "analyzer_git_rev": "c9f1123-dirty",
+    "analyzer_code_version": "0.9.12",
+    "analyzer_git_rev": "6954911-dirty",
     "consistent_across_models": false,
     "matches_analyzer_version": false,
     "versions_seen": [

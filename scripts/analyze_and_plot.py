@@ -1175,15 +1175,25 @@ def generate_latex_table_parts(
         )
     t2_lines.extend([r"\bottomrule", r"\end{tabular}}}", r"\end{table}"])
 
-    # Table 3: Section 7 Causal Diagnostic Control on E_hurt
+    # Table 3: Section 7 Causal Diagnostic Control on E_hurt (with low-exhaustion Qwen4 + C-Close decomposition)
     same_fam_dense = "Qwen/Qwen3-4B"
+    qwen4_key = next(
+        (
+            mk
+            for mk in ("Qwen/Qwen4-35B-A3B-FP8", "Qwen/Qwen4-35B-A3B")
+            if mk in bundles and bool(bundles[mk].get("full_diag") or bundles[mk].get("strict_diag"))
+        ),
+        None,
+    )
     has_qwen3_dense = same_fam_dense in bundles and bool(
         bundles[same_fam_dense].get("full_diag") or bundles[same_fam_dense].get("strict_diag")
     )
-    p_diag = (
-        bundles[primary_model]["full_diag"] or bundles[primary_model]["strict_diag"]
-        if primary_model in bundles
-        else bundles[t1_key]["full_diag"] or bundles[t1_key]["strict_diag"] or {}
+    p_key = primary_model if primary_model in bundles else t1_key
+    p_diag = bundles[p_key]["full_diag"] or bundles[p_key]["strict_diag"] or {}
+    q4_diag = (
+        (bundles[qwen4_key]["full_diag"] or bundles[qwen4_key]["strict_diag"] or {})
+        if qwen4_key is not None
+        else {}
     )
     q3_diag = (
         (bundles[same_fam_dense]["full_diag"] or bundles[same_fam_dense]["strict_diag"] or {})
@@ -1196,10 +1206,46 @@ def generate_latex_table_parts(
         else {}
     )
 
+    def _cclose_entry(m_key: str | None) -> dict[str, Any] | None:
+        if not m_key or m_key not in bundles:
+            return None
+        bl = bundles[m_key].get("ext_deltanet_blend")
+        if not isinstance(bl, dict) or not isinstance(bl.get("alphas"), dict):
+            return None
+        for ak in ("0.0", "0.00", "0"):
+            if ak in bl["alphas"]:
+                return bl["alphas"][ak]
+        for v in bl["alphas"].values():
+            if isinstance(v, dict) and abs(float(v.get("alpha", -1.0))) < 1e-9:
+                return v
+        return None
+
     def _d_val(d: dict[str, Any], mode: str, field: str) -> str:
         if not d or mode not in d:
             return "--"
         return f"{float(d[mode][field]):.1f}"
+
+    def _d_inh_str(d: dict[str, Any], mode: str) -> str:
+        if not d or mode not in d:
+            return "--"
+        return f"{float(d[mode]['inhibition_recovery_pct']):.1f} / {float(d[mode]['structural_recovery_pct']):.1f}"
+
+    def _cclose_all_kn(cd: dict[str, Any] | None) -> str:
+        if not cd:
+            return "--"
+        n_v = int(cd.get("n_ehurt", 0))
+        ov = float(cd.get("overall_recovery_pct", 0.0))
+        if n_v <= 0:
+            return f"{ov:.1f}"
+        k_v = cd.get("overall_pass_count")
+        if k_v is None:
+            k_v = int(round((ov / 100.0) * n_v))
+        return f"{ov:.1f} ({int(k_v)}/{n_v})"
+
+    def _cclose_inh_str(cd: dict[str, Any] | None) -> str:
+        if not cd:
+            return "--"
+        return f"{float(cd.get('inhibition_recovery_pct', 0.0)):.1f} / {float(cd.get('structural_recovery_pct', 0.0)):.1f}"
 
     def _rho_val(d: dict[str, Any], which: str) -> str:
         if not d or "causal_attribution" not in d:
@@ -1221,6 +1267,7 @@ def generate_latex_table_parts(
         return f"{float(md['overall_recovery_pct']):.1f} ({int(k_v)}/{n_v})"
 
     p_ehurt_n = int((p_diag or {}).get("A1_strip", {}).get("n_ehurt", 0))
+    q4_ehurt_n = int((q4_diag or {}).get("A1_strip", {}).get("n_ehurt", 0))
     q3_ehurt_n = int((q3_diag or {}).get("A1_strip", {}).get("n_ehurt", 0))
     d_ehurt_n = int((d_diag or {}).get("A1_strip", {}).get("n_ehurt", 0))
     pooled_all_341 = (pooled_diag or {}).get("diag_491_pooled", {}).get("all_models") or (pooled_diag or {}).get("strict341_pooled", {}).get("all_models")
@@ -1230,8 +1277,11 @@ def generate_latex_table_parts(
         pa1 = pooled_all_341.get("A1_strip", {})
         mc_p = (pooled_all_341.get("b2a_vs_a1_strip") or {}).get("p_midp")
         mc_b = (pooled_all_341.get("b2a_vs_b1b_all_fail") or {}).get("p_midp")
+        n_pool_m = len(pooled_all_341.get("models") or [])
+        pool_lbl = _tex_escape_tt(str(pooled_all_341.get("pool_label", "diag")))
+        scope_s = f" across all {n_pool_m} \\texttt{{{pool_lbl}}} anchors" if n_pool_m > 0 else f" (\\texttt{{{pool_lbl}}})"
         pooled_footer = (
-            f" Pooled (\\texttt{{{_tex_escape_tt(str(pooled_all_341.get('pool_label', 'diag')))}}}): "
+            f" Pooled{scope_s}: "
             f"\\textbf{{C-Strip}} $= {pa1.get('pct', 0.0):.1f}\\%$ ({pa1.get('k', 0)}/{pa1.get('n', 0)}), "
             f"\\textbf{{C-Post}} $= {pb2a.get('pct', 0.0):.1f}\\%$ ({pb2a.get('k', 0)}/{pb2a.get('n', 0)}), "
             + (f"$p_{{\\text{{mid}},\\text{{Post vs Strip}}}}={_fmt_p_tex(mc_p)}$, " if mc_p is not None else "")
@@ -1241,7 +1291,51 @@ def generate_latex_table_parts(
     def _d_cell_fmt(s: str, bold: bool) -> str:
         return rf"\textbf{{{s}}}" if bold and s != "--" else s
 
-    if has_qwen3_dense:
+    p_cc = _cclose_entry(p_key)
+    q4_cc = _cclose_entry(qwen4_key)
+    if has_qwen3_dense and qwen4_key is not None and q4_ehurt_n > 0:
+        t3_lines = [
+            r"% Table 3: Section 7 Causal Diagnostic Control on E_hurt",
+            r"\begin{table}[t]",
+            r"\centering",
+            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$; Inh./Str.\ sub-rates) on held-out IFEval ``Hurt'' prompts ($E_{{\text{{hurt}}}}$) across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}, $63.8\%$ exh.), low-exhaustion hybrid MoE (\texttt{{Qwen4-35B-A3B-FP8}}, $5.3\%$ exh.), same-family dense (\texttt{{Qwen3-4B}}), and cross-family dense (\texttt{{SmolLM3-3B}}). \textbf{{C-Close}} ($\alpha=0$ clean \texttt{{</think>}} closure without bridge) separates exhaustion recovery from true post-closure recency recovery (\textbf{{C-Post}} $-$ \textbf{{C-Close}}: $+2.9$\,pp on \texttt{{4B}} vs.\ $+12.8$\,pp on low-exhaustion \texttt{{Qwen4}}).{pooled_footer}}}",
+            r"\label{tab:diagnostic_control}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"{\setlength{\tabcolsep}{3.0pt}",
+            r"\begin{tabular}{llcccccccc}",
+            r"\toprule",
+            rf"\textbf{{Intervention (Fixed $t_{{\text{{think}}}}$)}} & \textbf{{Causal Factor Isolated}} & \multicolumn{{2}}{{c}}{{\textbf{{Qwen3.5-4B ($n={p_ehurt_n}$)}}}} & \multicolumn{{2}}{{c}}{{\textbf{{Qwen4-35B ($n={q4_ehurt_n}$)}}}} & \multicolumn{{2}}{{c}}{{\textbf{{Qwen3-4B ($n={q3_ehurt_n}$)}}}} & \multicolumn{{2}}{{c}}{{\textbf{{SmolLM3-3B ($n={d_ehurt_n}$)}}}} \\",
+            r"\cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8} \cmidrule(lr){9-10}",
+            r" & & \textbf{All ($k/n$)} & \textbf{Inh./Str.} & \textbf{All ($k/n$)} & \textbf{Inh./Str.} & \textbf{All ($k/n$)} & \textbf{Inh./Str.} & \textbf{All ($k/n$)} & \textbf{Inh./Str.} \\",
+            r"\midrule",
+            rf"B1b: Unmodified \texttt{{<think>}} ($|t_{{\text{{think}}}}|$) & Baseline failure state (0\%) & 0.0 (0/{p_ehurt_n}) & 0.0 / 0.0 & 0.0 (0/{q4_ehurt_n}) & 0.0 / 0.0 & 0.0 (0/{q3_ehurt_n}) & 0.0 / 0.0 & 0.0 (0/{d_ehurt_n}) & 0.0 / 0.0 \\",
+        ]
+        if p_cc or q4_cc:
+            t3_lines.append(
+                f"C-Close: Clean \\texttt{{</think>}} Only ($\\alpha=0$) & Isolates exhaustion closure (no bridge) & "
+                f"{_cclose_all_kn(p_cc)} & {_cclose_inh_str(p_cc)} & "
+                f"{_cclose_all_kn(q4_cc)} & {_cclose_inh_str(q4_cc)} & -- & -- & -- & -- \\\\"
+            )
+        for m_key, m_lbl, m_desc in DIAG_MODES:
+            if m_key == "B1_pre_anchor":
+                t3_lines.append(r"\midrule")
+            is_hi = m_key == "B2a_post_anchor"
+            t3_lines.append(
+                f"{m_lbl} & {m_desc} & "
+                f"{_d_cell_fmt(_d_all_kn(p_diag, m_key), is_hi)} & {_d_cell_fmt(_d_inh_str(p_diag, m_key), is_hi)} & "
+                f"{_d_cell_fmt(_d_all_kn(q4_diag, m_key), is_hi)} & {_d_cell_fmt(_d_inh_str(q4_diag, m_key), is_hi)} & "
+                f"{_d_cell_fmt(_d_all_kn(q3_diag, m_key), is_hi)} & {_d_cell_fmt(_d_inh_str(q3_diag, m_key), is_hi)} & "
+                f"{_d_cell_fmt(_d_all_kn(d_diag, m_key), is_hi)} & {_d_cell_fmt(_d_inh_str(d_diag, m_key), is_hi)} \\\\"
+            )
+        t3_lines.extend([
+            r"\midrule",
+            rf"\textit{{Recency + Closure Share ($\rho_{{\text{{recency}}}}$, \%)}} & $R_{{\text{{post}}}}/R_{{\text{{strip}}}}$ & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(p_diag, 'rho_recency')}}}}} & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(q4_diag, 'rho_recency')}}}}} & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(q3_diag, 'rho_recency')}}}}} & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(d_diag, 'rho_recency')}}}}} \\",
+            rf"\textit{{Residual Semantic Interf.\ ($\rho_{{\text{{interf}}}}$, \%)}} & $(R_{{\text{{strip}}}}-\max(R_{{\text{{post}}}},R_{{\text{{pre}}}}))/R_{{\text{{strip}}}}$ & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(p_diag, 'rho_interference')}}}}} & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(q4_diag, 'rho_interference')}}}}} & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(q3_diag, 'rho_interference')}}}}} & \multicolumn{{2}}{{c}}{{\textbf{{{_rho_val(d_diag, 'rho_interference')}}}}} \\",
+            r"\bottomrule",
+            r"\end{tabular}}}",
+            r"\end{table}",
+        ])
+    elif has_qwen3_dense:
         t3_lines = [
             r"% Table 3: Section 7 Causal Diagnostic Control on E_hurt",
             r"\begin{table}[t]",
@@ -1311,7 +1405,7 @@ def generate_latex_table_parts(
             r"\end{table}",
         ])
 
-    # Table 4 (Appendix B): Probe-Horizon Ablation (K=1..32) + Extended Mechanistic & External Ablations
+    # Appendix B Tables (split into 3 clean, header-matched tables inside tab4_extensions_w7.tex)
     canon_bundles = _canonical_models(bundles.keys())
     eb_models_cnt = sum(
         1
@@ -1319,45 +1413,8 @@ def generate_latex_table_parts(
         if isinstance(bundles[m].get("ext_external_baselines"), dict)
         and isinstance(bundles[m]["ext_external_baselines"].get("systems"), dict)
     )
-    t4_lines = [
-        rf"% Table 4: Probe-Horizon Ablation and Mechanistic W7 Extensions ({t1_key})",
-        r"\begin{table}[t!]",
-        r"\centering",
-        rf"\caption{{Extended mechanistic, paraphrase, Stage-2 bridge, external baseline, and auxiliary state/adaptive results: (top) Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}) and zero-generation prefill MLP ($K=0$); (bottom) zero-token state restoration on $E_{{\text{{hurt}}}}$ (with $\alpha=0.00$ isolating clean \texttt{{</think>}} closure on DeltaNet / Mamba-2 Blend), \texttt{{IFEval++}} and \texttt{{Qwen3.5-9B}} LLM-rewrite paraphrase F1, Stage-2 \texttt{{solve\_first}} bridge replays, published external baselines and empirical \textbf{{C-BARR + PromptRep}} composition across all {max(1, eb_models_cnt)} anchors (complementary to Table~\ref{{tab:main_results}}), and \textbf{{M2-ZeroTok}} (regular / Strict-$B\!=\!0$) and \textbf{{M2-Adapt}} (plus $\texttt{{dev\_60}}$-calibrated \textbf{{Adapt+State}}) auxiliary metrics.}}",
-        r"\label{tab:extensions_w7}",
-        r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{llcccc}",
-        r"\toprule",
-        r"\textbf{Routing / Probe Variant} & \textbf{Configuration} & \textbf{MacroAcc (\%)} $\uparrow$ & $\mathbf{OAA}_{250}$ (\%) $\uparrow$ & $\mathbf{U}_{0.05}$ (\%) $\uparrow$ & $\overline{\mathbf{T}}_{\text{tot}}$ $\downarrow$ \\",
-        r"\midrule",
-    ]
     ph_map = (stats_models or {}).get(t1_key, {}).get("probe_horizon_ablation", {})
-    if ph_map:
-        for k_val in (1, 4, 8, 16, 32):
-            kr = ph_map.get(f"K_{k_val}")
-            if not kr:
-                continue
-            k_lbl = r"Gate-2 Probe ($K=32$, full)" if k_val == 32 else f"Gate-2 Probe ($K={k_val}$)"
-            t4_lines.append(
-                f"{k_lbl} & $\\tau^*={float(kr['tau_prob']):.3f}$ & "
-                f"{_fmt_pct(kr['macro_acc'])} & {_fmt_pct(kr['oaa_250'])} & "
-                f"{_fmt_pct(kr['u_005'])} & {float(kr['mean_t_tot']):.0f} \\\\"
-            )
-    else:
-        t4_lines.append(r"Gate-2 Probe Horizon Sweep & $K \in \{1,4,8,16,32\}$ & -- & -- & -- & -- \\")
-
     mlp_models = [m for m in canon_bundles if isinstance(bundles[m].get("prefill_mlp"), dict)]
-    for m_id in mlp_models:
-        mlp = bundles[m_id]["prefill_mlp"]
-        et = mlp.get("eval_table", {})
-        if et:
-            m_short = _tex_escape_tt(m_id.split("/")[-1])
-            t4_lines.append(
-                f"Prefill MLP (\\texttt{{{m_short}}}) & Zero-Gen ($\\tau^*={float(mlp.get('best_tau', 0.0)):.3f}$) & "
-                f"{_fmt_pct(et.get('macro_acc', 0.0))} & {_fmt_pct(et.get('oaa_250', 0.0))} & "
-                f"{_fmt_pct(et.get('u_005', 0.0))} & {float(et.get('mean_t_tot', 0.0)):.0f} \\\\"
-            )
-
     blend_models = [
         m for m in canon_bundles
         if isinstance(bundles[m].get("ext_deltanet_blend"), dict)
@@ -1394,58 +1451,51 @@ def generate_latex_table_parts(
     ]
     has_multiseed_r6 = any(int(s.get("n_seeds", 1)) >= 2 for s in (r6_summary or []))
     emit_r6_in_t4 = bool(r6_sampled) and not has_multiseed_r6
-    if (
-        blend_models
-        or blend_conv_kv_models
-        or blend_evict_kv_models
-        or m2v2_models
-        or has_para
-        or eb_models
-        or sa_models
-        or emit_r6_in_t4
-    ):
+
+    # Sub-table 1: Probe Horizons, Zero-Gen Prefill MLP, Paraphrase Stress & Stage-2 Bridge
+    t4_lines = [
+        rf"% Appendix B Sub-table 1: Probe Horizons, Prefill MLP, Paraphrase Stress & Stage-2 Bridge ({t1_key})",
+        r"\begin{table}[t!]",
+        r"\centering",
+        rf"\caption{{Gate-2 probe-horizon ablation ($K \in \{{1,4,8,16,32\}}$ on \texttt{{{_tex_escape_tt(t1_key.split('/')[-1])}}}), zero-generation mid-layer ($L/2$) prefill MLP routing ($K=0$), lexical vs.\ semantic paraphrase stress (\texttt{{IFEval++}} and \texttt{{Qwen3.5-9B}} LLM rewrites), and Stage-2 \texttt{{solve\_first}} bridge replay.}}",
+        r"\label{tab:extensions_w7}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{llcccc}",
+        r"\toprule",
+        r"\textbf{Routing / Probe Variant} & \textbf{Configuration} & \textbf{MacroAcc (\%)} $\uparrow$ & $\mathbf{OAA}_{250}$ (\%) $\uparrow$ & $\mathbf{U}_{0.05}$ (\%) $\uparrow$ & $\overline{\mathbf{T}}_{\text{tot}}$ $\downarrow$ \\",
+        r"\midrule",
+    ]
+    if ph_map:
+        for k_val in (1, 4, 8, 16, 32):
+            kr = ph_map.get(f"K_{k_val}")
+            if not kr:
+                continue
+            k_lbl = r"Gate-2 Probe ($K=32$, full)" if k_val == 32 else f"Gate-2 Probe ($K={k_val}$)"
+            t4_lines.append(
+                f"{k_lbl} & $\\tau^*={float(kr['tau_prob']):.3f}$ & "
+                f"{_fmt_pct(kr['macro_acc'])} & {_fmt_pct(kr['oaa_250'])} & "
+                f"{_fmt_pct(kr['u_005'])} & {float(kr['mean_t_tot']):.0f} \\\\"
+            )
+    else:
+        t4_lines.append(r"Gate-2 Probe Horizon Sweep & $K \in \{1,4,8,16,32\}$ & -- & -- & -- & -- \\")
+
+    for m_id in mlp_models:
+        mlp = bundles[m_id]["prefill_mlp"]
+        et = mlp.get("eval_table", {})
+        if et:
+            m_short = _tex_escape_tt(m_id.split("/")[-1])
+            t4_lines.append(
+                f"Prefill MLP (\\texttt{{{m_short}}}) & Zero-Gen ($\\tau^*={float(mlp.get('best_tau', 0.0)):.3f}$) & "
+                f"{_fmt_pct(et.get('macro_acc', 0.0))} & {_fmt_pct(et.get('oaa_250', 0.0))} & "
+                f"{_fmt_pct(et.get('u_005', 0.0))} & {float(et.get('mean_t_tot', 0.0)):.0f} \\\\"
+            )
+
+    if has_para or m2v2_models or emit_r6_in_t4:
         t4_lines.extend([
             r"\midrule",
-            r"\textbf{Mechanistic / Robustness Test} & \textbf{Condition} & \textbf{Overall / Prec F1} & \textbf{Inhib.\ / Plan F1} & \textbf{Struct.\ / Scope} & $\mathbf{N}$ \\",
+            r"\textbf{Paraphrase / Bridge Stress Test} & \textbf{Condition} & \textbf{Prec F1 / Macro} & \textbf{Plan F1 / $\mathbf{OAA}_{250}$} & \textbf{Feature / Stat.} & $\mathbf{N}$ \\",
             r"\midrule",
         ])
-        for label_pref, b_key in (
-            ("DeltaNet Blend", "ext_deltanet_blend"),
-            ("DeltaNet Conv+KV", "ext_deltanet_blend_conv_kv"),
-            ("Dense KV Evict", "ext_deltanet_blend_evict_kv"),
-        ):
-            for m_id in canon_bundles:
-                bl = bundles[m_id].get(b_key)
-                if not isinstance(bl, dict):
-                    continue
-                m_short = _tex_escape_tt(m_id.split("/")[-1])
-                eff_pref = (
-                    label_pref.replace("DeltaNet", "Mamba-2")
-                    if ("nemotron" in m_id.lower() or "mamba" in m_id.lower())
-                    else label_pref
-                )
-                if "alphas" in bl:
-                    for a_k in sorted(bl["alphas"], key=lambda x: float(x)):
-                        ad = bl["alphas"][a_k]
-                        cond_str = (
-                            r"KV evict (all 36L)"
-                            if b_key == "ext_deltanet_blend_evict_kv"
-                            else f"$\\alpha = {float(ad['alpha']):.2f}$"
-                        )
-                        t4_lines.append(
-                            f"{eff_pref} (\\texttt{{{m_short}}}) & {cond_str} & "
-                            f"{float(ad['overall_recovery_pct']):.1f} & "
-                            f"{float(ad['inhibition_recovery_pct']):.1f} & "
-                            f"{float(ad['structural_recovery_pct']):.1f} & "
-                            f"{int(ad['n_ehurt'])} \\\\"
-                        )
-                elif "sweep" in bl and bl["sweep"]:
-                    t4_lines.append(
-                        f"{eff_pref} (\\texttt{{{m_short}}}) & mock sweep ({len(bl['sweep'])} $\\alpha$) & "
-                        f"-- & -- & conv={bool(bl.get('blend_conv_state'))}, kv={bool(bl.get('evict_think_kv'))} & -- \\\\"
-                    )
-        if has_para or m2v2_models:
-            t4_lines.append(r"\midrule")
         emitted_regex_para = False
         emitted_llm_regex_para = False
         for m_id in mlp_models:
@@ -1520,9 +1570,81 @@ def generate_latex_table_parts(
                     f"Macro {_fmt_pct(r6['sampled_m2_macro'])} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(r6['sampled_m2_oaa250'])} & "
                     f"Tok {float(r6['sampled_m2_tok']):.0f} (vs.\\ B1b {_fmt_pct(r6['sampled_b1b_macro'])}) & {n_eval_r6} \\\\"
                 )
-        # Emit composed C-BARR+PromptRep for primary model (base s1/PromptRep are in Table 1) and full rows for other anchors
+    t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
+
+    # Sub-table 2: Zero-Token State Surgeries on E_hurt
+    if blend_models or blend_conv_kv_models or blend_evict_kv_models:
+        t4_lines.extend([
+            "",
+            r"% Appendix B Sub-table 2: Zero-Token State Surgeries on E_hurt",
+            r"\begin{table}[t!]",
+            r"\centering",
+            r"\caption{Zero-token ($T_{\text{inj}}=0$) state-space surgeries on held-out $E_{\text{hurt}}$ (\texttt{diag\_491}): $\alpha=0.00$ isolates clean \texttt{</think>} closure without blending; intermediate $\alpha \in (0, 1)$ on hybrid SSM/DeltaNet backbones blends recurrent/conv states while preserving $(1-\alpha) S_{\text{think}}$ deliberation. Note that full 36L dense \texttt{<think>} KV eviction (and hybrid Conv+KV at $\alpha=1.00$) erases $100\%$ of \texttt{<think>} state, serving as a cache-space causal confirmation of \textbf{C-Strip} rather than reasoning-preserving bridging.}",
+            r"\label{tab:extensions_surgeries}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{llcccc}",
+            r"\toprule",
+            r"\textbf{Backbone \& State Surgery} & \textbf{Condition} & \textbf{Overall (\%)} $\uparrow$ & \textbf{Inhibition (\%)} $\uparrow$ & \textbf{Structural (\%)} $\uparrow$ & $\mathbf{N}$ \\",
+            r"\midrule",
+        ])
+        for grp_i, (label_pref, b_key) in enumerate((
+            ("DeltaNet Blend", "ext_deltanet_blend"),
+            ("DeltaNet Conv+KV", "ext_deltanet_blend_conv_kv"),
+            ("Dense KV Evict", "ext_deltanet_blend_evict_kv"),
+        )):
+            grp_rows: list[str] = []
+            for m_id in canon_bundles:
+                bl = bundles[m_id].get(b_key)
+                if not isinstance(bl, dict):
+                    continue
+                m_short = _tex_escape_tt(m_id.split("/")[-1])
+                eff_pref = (
+                    label_pref.replace("DeltaNet", "Mamba-2")
+                    if ("nemotron" in m_id.lower() or "mamba" in m_id.lower())
+                    else label_pref
+                )
+                if "alphas" in bl:
+                    for a_k in sorted(bl["alphas"], key=lambda x: float(x)):
+                        ad = bl["alphas"][a_k]
+                        cond_str = (
+                            r"KV evict (all 36L; $\equiv$ C-Strip)"
+                            if b_key == "ext_deltanet_blend_evict_kv"
+                            else f"$\\alpha = {float(ad['alpha']):.2f}$"
+                        )
+                        grp_rows.append(
+                            f"{eff_pref} (\\texttt{{{m_short}}}) & {cond_str} & "
+                            f"{float(ad['overall_recovery_pct']):.1f} & "
+                            f"{float(ad['inhibition_recovery_pct']):.1f} & "
+                            f"{float(ad['structural_recovery_pct']):.1f} & "
+                            f"{int(ad['n_ehurt'])} \\\\"
+                        )
+                elif "sweep" in bl and bl["sweep"]:
+                    grp_rows.append(
+                        f"{eff_pref} (\\texttt{{{m_short}}}) & mock sweep ({len(bl['sweep'])} $\\alpha$) & "
+                        f"-- & -- & conv={bool(bl.get('blend_conv_state'))}, kv={bool(bl.get('evict_think_kv'))} & -- \\\\"
+                    )
+            if grp_rows:
+                if grp_i > 0 and t4_lines[-1] != r"\midrule":
+                    t4_lines.append(r"\midrule")
+                t4_lines.extend(grp_rows)
+        t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
+
+    # Sub-table 3: External Baselines, PromptRep Composition, and M2-ZeroTok / M2-Adapt Summary
+    if eb_models or sa_models:
+        t4_lines.extend([
+            "",
+            r"% Appendix B Sub-table 3: External Baselines, PromptRep Composition, and End-to-End State/Adaptive Variants",
+            r"\begin{table}[t!]",
+            r"\centering",
+            rf"\caption{{Symmetric external baselines (\texttt{{s1}}, \texttt{{PromptRep}}) and empirical \textbf{{C-BARR + PromptRep}} composition across all {max(1, eb_models_cnt)} anchors (complementary to Table~\ref{{tab:main_results}}; note $\overline{{T}}_{{\text{{tot}}}}$ excludes input prefill tokens, which \texttt{{PromptRep}} doubles), plus end-to-end \textbf{{M2-ZeroTok}} (regular / \textbf{{ZT-Strict}}) and \textbf{{M2-Adapt}} / \textbf{{Ad+St}} across all eight models. On \textbf{{M2-Adapt}}, $\text{{OAA}}_{{512}}$ trails MacroAcc on Gate-2-probed symbolic escalations because $T_{{\text{{delib}}}} = T_{{\text{{probe}}}} + 512 \le 544 > 512$.}}",
+            r"\label{tab:extensions_baselines}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{llcccc}",
+            r"\toprule",
+            r"\textbf{System Variant \& Backbone} & \textbf{Category / Budget} & \textbf{MacroAcc (\%)} $\uparrow$ & \textbf{SLA OAA (\%)} $\uparrow$ & \textbf{Mean Tok \& Paired Stat.} & $\mathbf{N}$ \\",
+            r"\midrule",
+        ])
         if eb_models:
-            t4_lines.append(r"\midrule")
             for m_id in eb_models:
                 eb = bundles[m_id]["ext_external_baselines"]
                 m_short = _tex_escape_tt(m_id.split("/")[-1])
@@ -1561,11 +1683,12 @@ def generate_latex_table_parts(
                             cond_s = "Published Baseline"
                         t4_lines.append(
                             f"{blbl} (\\texttt{{{m_short}}}) & {cond_s} & "
-                            f"Macro {_fmt_pct(br.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(br.get('oaa_250', 0.0))} & "
+                            f"{_fmt_pct(br.get('macro_acc', 0.0))} & $\\text{{OAA}}_{{250}}$ {_fmt_pct(br.get('oaa_250', 0.0))} & "
                             f"{stat_s} & {int(eb.get('n_eval', 450))} \\\\"
                         )
         if sa_models:
-            t4_lines.append(r"\midrule")
+            if eb_models:
+                t4_lines.append(r"\midrule")
             for m_id in sa_models:
                 sa = bundles[m_id]["ext_m2_state_adaptive"]
                 m_short = _tex_escape_tt(m_id.split("/")[-1])
@@ -1575,9 +1698,9 @@ def generate_latex_table_parts(
                 ads = sa["systems"].get("M2_Adapt_State", {})
                 mc_ad = (sa.get("comparisons") or {}).get("M2_Adapt_vs_B1b", {})
                 zt_macro_s = (
-                    f"Macro {_fmt_pct(zt.get('macro_acc', 0.0))} / Str.\\ {_fmt_pct(zts.get('macro_acc', 0.0))}"
+                    f"{_fmt_pct(zt.get('macro_acc', 0.0))} / ZT-Str.\\ {_fmt_pct(zts.get('macro_acc', 0.0))}"
                     if zts
-                    else f"Macro {_fmt_pct(zt.get('macro_acc', 0.0))}"
+                    else f"{_fmt_pct(zt.get('macro_acc', 0.0))}"
                 )
                 zt_tok_s = (
                     f"Tok {float(zt.get('mean_t_tot', 0.0)):.0f} / {float(zts.get('mean_t_tot', 0.0)):.0f}"
@@ -1594,9 +1717,9 @@ def generate_latex_table_parts(
                     or abs(float(ads.get("mean_t_tot", 0.0)) - float(ad.get("mean_t_tot", 0.0))) > 1.0
                 )
                 ad_macro_s = (
-                    f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))} / St.\\ {_fmt_pct(ads.get('macro_acc', 0.0))}"
+                    f"{_fmt_pct(ad.get('macro_acc', 0.0))} / Ad+St\\ {_fmt_pct(ads.get('macro_acc', 0.0))}"
                     if ads_diff
-                    else f"Macro {_fmt_pct(ad.get('macro_acc', 0.0))}"
+                    else f"{_fmt_pct(ad.get('macro_acc', 0.0))}"
                 )
                 ad_tok_s = (
                     f"Tok {float(ad.get('mean_t_tot', 0.0)):.0f} / {float(ads.get('mean_t_tot', 0.0)):.0f} ($p={_fmt_p_tex(float(mc_ad.get('p_exact', 1.0)))}$)"
@@ -1608,8 +1731,7 @@ def generate_latex_table_parts(
                     f"{ad_macro_s} & $\\text{{OAA}}_{{512}}$ {_fmt_pct(ad.get('oaa_512', 0.0))} & "
                     f"{ad_tok_s} & {int(sa.get('n_eval', 450))} \\\\"
                 )
-
-    t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
+        t4_lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
 
     # Table 5 (Appendix B): OOD IFBench_test, 3-Seed Sampled Validation (T=0.6), and L2 C Sensitivity
     ood_map = ifbench_ood or {
@@ -1761,9 +1883,9 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     """Generates Figure 0: Vector schematic of the 3-stage C-BARR inference & state-bridging pipeline."""
     from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-    fig, ax = plt.subplots(figsize=(12.2, 3.25))
+    fig, ax = plt.subplots(figsize=(12.2, 2.78))
     ax.set_xlim(0.0, 12.25)
-    ax.set_ylim(0.0, 3.35)
+    ax.set_ylim(0.0, 3.38)
     ax.axis("off")
 
     def _box(x: float, y: float, w: float, h: float, title: str, body: str, fc: str, ec: str) -> None:
@@ -1774,28 +1896,29 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
             boxstyle="round,pad=0.05,rounding_size=0.10",
             facecolor=fc,
             edgecolor=ec,
-            linewidth=1.35,
+            linewidth=1.45,
             zorder=2,
         )
         ax.add_patch(patch)
         ax.text(
             x + w / 2,
-            y + h - 0.14,
+            y + h - 0.10,
             title,
             ha="center",
             va="top",
-            fontsize=8.5,
+            fontsize=9.2,
             fontweight="bold",
             color="#111111",
             zorder=3,
         )
         ax.text(
             x + w / 2,
-            y + (h - 0.24) / 2,
+            y + (h - 0.28) / 2,
             body,
             ha="center",
             va="center",
-            fontsize=7.35,
+            fontsize=8.0,
+            linespacing=1.18,
             color="#222222",
             zorder=3,
         )
@@ -1814,7 +1937,7 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
             (x0, y0),
             (x1, y1),
             arrowstyle="-|>,head_length=5.5,head_width=3.5",
-            linewidth=1.35,
+            linewidth=1.4,
             color=col,
             zorder=4,
         )
@@ -1828,23 +1951,23 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
                 label,
                 ha="center",
                 va="center",
-                fontsize=7.1,
+                fontsize=7.7,
                 color=col,
                 fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.13", fc="white", ec="none", alpha=0.94),
+                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.95),
                 zorder=5,
             )
 
     # Column 1: User Prompt
-    _box(0.08, 1.06, 1.38, 1.04, "User Prompt $x$", "Frozen weights\n$\\mathcal{M}_\\theta$ (no FT)", "#F4F6F8", "#4A5568")
+    _box(0.08, 1.04, 1.38, 1.08, "User Prompt $x$", "Frozen weights\n$\\mathcal{M}_\\theta$ (no FT)", "#F4F6F8", "#4A5568")
     _arrow(1.52, 1.58, 1.92, 1.58)
 
     # Column 2: Gate 1
     _box(
         1.98,
-        0.94,
+        0.92,
         2.22,
-        1.28,
+        1.32,
         "Gate 1: Lexical Screen",
         "25 numeral-masked rules\n$\\phi_{\\mathrm{plan}}, \\phi_{\\mathrm{prec}}, \\phi_{\\mathrm{sym}}$\nConflict clause $c_{\\mathrm{anc}}(x)$",
         "#EBF8FF",
@@ -1852,12 +1975,12 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     )
 
     # Branch A (Top): Pure precision -> Direct Non-Thinking
-    _arrow(4.26, 1.90, 5.22, 2.66, "Pure $\\phi_{\\mathrm{prec}}$", OKABE_ITO["green"], lx=4.68, ly=2.48)
+    _arrow(4.26, 1.92, 5.22, 2.72, "Pure $\\phi_{\\mathrm{prec}}$", OKABE_ITO["green"], lx=4.68, ly=2.52)
     _box(
         5.28,
-        2.36,
+        2.40,
         2.68,
-        0.82,
+        0.84,
         "Direct Non-Thinking ($B=0$)",
         "Bypass <think> drift & loops\nZero deliberation overhead",
         "#E6FFFA",
@@ -1865,74 +1988,73 @@ def plot_fig0_architecture_overview(fig_path: pathlib.Path) -> None:
     )
 
     # Branch B (Middle): Planning hit -> straight to Method M2
-    _arrow(4.26, 1.58, 8.88, 1.58, "$\\phi_{\\mathrm{plan}}=1$ (planning tier)", OKABE_ITO["purple"], lx=6.62, ly=1.74)
+    _arrow(4.26, 1.58, 8.88, 1.58, "$\\phi_{\\mathrm{plan}}=1$ (planning tier)", OKABE_ITO["purple"], lx=6.62, ly=1.77)
 
     # Branch C (Bottom): Remaining -> Gate 2 Fast Probe
-    _arrow(4.26, 1.24, 5.22, 0.72, "Remaining", OKABE_ITO["sky"], lx=4.62, ly=0.72)
+    _arrow(4.26, 1.24, 5.22, 0.68, "Remaining", OKABE_ITO["sky"], lx=4.62, ly=0.70)
     _box(
         5.28,
-        0.14,
+        0.10,
         2.68,
-        1.04,
+        1.10,
         "Gate 2: $K\\leq 32$ Fast Probe",
-        "$(H_1, \\bar{H}, H_{\\max}, I_{\\mathrm{inertia}}, \\phi_{\\mathrm{sym}})$\nL2 scorer $p_{\\mathrm{slow}}(x) \\lessgtr \\tau^*$ ($8$ scalars)",
+        "$(H_1, \\bar{H}, H_{\\max}, I_{\\mathrm{inertia}}, \\phi_{\\mathrm{sym}})$\nL2 scorer $p_{\\mathrm{slow}}(x) \\lessgtr \\tau^*$ ($7$ sc.)",
         "#FFF5EB",
         OKABE_ITO["orange"],
     )
 
     # Gate 2 -> Escalate to Method M2 vs Fast Continuation
     _arrow(8.02, 0.96, 8.88, 1.32, "$p_{\\mathrm{slow}} \\geq \\tau^*$", OKABE_ITO["orange"], lx=8.42, ly=1.28)
-    _arrow(8.02, 0.44, 8.88, 0.44, "$p_{\\mathrm{slow}} < \\tau^*$", OKABE_ITO["green"], lx=8.45, ly=0.61)
+    _arrow(8.02, 0.42, 8.88, 0.42, "$p_{\\mathrm{slow}} < \\tau^*$", OKABE_ITO["green"], lx=8.45, ly=0.61)
 
     # Column 4 Top: Compliant Answer
-    _arrow(8.02, 2.77, 8.88, 2.77, "", OKABE_ITO["green"])
+    _arrow(8.02, 2.82, 8.88, 2.82, "", OKABE_ITO["green"])
     _box(
         8.94,
-        2.44,
+        2.50,
         2.74,
-        0.68,
+        0.72,
         "Compliant Answer $a_{\\mathrm{final}}$",
         "$T_{\\mathrm{delib}} \\leq 250$ (100% SLA compliance)",
         "#F0FFF4",
         OKABE_ITO["green"],
     )
 
-    # Column 4 Middle: Method M2 (clear vertical gap below Compliant Answer so purple shaft is visible)
+    # Column 4 Middle: Method M2 (ample vertical height so 3 body lines never touch)
     _box(
         8.94,
-        0.98,
+        0.96,
         2.74,
-        1.04,
+        1.18,
         "Method M2: Capped Bridge",
-        "Cap $B \\in \\{64,128,250-T_{\\mathrm{probe}}\\}$\nSplice P_TERM + </think>\nTurn-delimited user $c_{\\mathrm{anc}}(x)$",
+        "Tier $B\\in\\{64,128,250-T_{\\mathrm{p}}\\}$ ($\\tau_H$)\nSplice P_TERM + </think>\nTurn-delimited user $c_{\\mathrm{anc}}(x)$",
         "#FAF5FF",
         OKABE_ITO["purple"],
     )
-    _arrow(10.31, 2.08, 10.31, 2.38, "", OKABE_ITO["purple"])
+    _arrow(10.31, 2.19, 10.31, 2.45, "", OKABE_ITO["purple"])
 
     # Column 4 Bottom: Stateful Fast Continuation -> right-side return bus into Compliant Answer
     _box(
         8.94,
-        0.14,
+        0.10,
         2.74,
-        0.58,
+        0.64,
         "Stateful Continuation ($\\mathcal{C}_1$)",
         "Reuse KV/DeltaNet cache (no re-prefill)",
         "#F0FFF4",
         OKABE_ITO["green"],
     )
-    # Orthogonal green return path from Stateful Continuation right edge up to Compliant Answer right edge
     bus_x = 12.04
     ax.plot(
         [11.73, bus_x, bus_x],
-        [0.43, 0.43, 2.78],
+        [0.42, 0.42, 2.86],
         color=OKABE_ITO["green"],
-        linewidth=1.35,
+        linewidth=1.4,
         zorder=4,
     )
-    _arrow(bus_x, 2.78, 11.74, 2.78, "", OKABE_ITO["green"])
+    _arrow(bus_x, 2.86, 11.74, 2.86, "", OKABE_ITO["green"])
 
-    fig.tight_layout(pad=0.12)
+    fig.tight_layout(pad=0.10)
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
     plt.close(fig)
 
@@ -1942,90 +2064,78 @@ def plot_fig1_pareto_frontier(
     primary_model: str,
     fig_path: pathlib.Path,
 ) -> None:
-    """Generates Figure 1: (a) Tokens vs. MacroAcc Pareto Frontier + (b) Per-Slice Accuracy."""
+    """Generates Figure 1: (a) Tokens vs. MacroAcc Pareto Frontier (with zoomed frontier inset) + (b) Per-Slice Accuracy."""
     t_key = primary_model if primary_model in bundles else next(iter(bundles))
     rep = bundles[t_key]["report"]
     sys_d = rep["systems"]
     oracle_s = rep["oracle_and_4regime"]["oracle_summary"]
+    ext_b = bundles[t_key].get("ext_external_baselines")
+    ext_sys = ext_b.get("systems", {}) if isinstance(ext_b, dict) else {}
 
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.5, 4.0))
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.8, 2.85))
 
     style_groups = [
         (["B0", "B1a", "B1b", "B2a", "B2b"], OKABE_ITO["grey"], "o", "Baselines (B0\u2013B2b)"),
-        (["M1a", "M1b", "M1c"], OKABE_ITO["sky"], "s", "Unbudgeted Routers (M1a\u2013M1c)"),
-        (["M2_B64", "M2_B128", "M2_B256", "M2_Pre"], OKABE_ITO["orange"], "^", "C-BARR Caps / Pre-Anc."),
+        (["M1a", "M1b", "M1c"], OKABE_ITO["sky"], "s", "Unbudgeted (M1a\u2013M1c)"),
+        (["M2_B64", "M2_B128", "M2_B256", "M2_Pre"], OKABE_ITO["orange"], "^", "C-BARR Caps / Pre"),
     ]
-    custom_offsets: dict[str, tuple[int, int]] = {
-        "B0": (-34, 8),
-        "B2a": (-36, -13),
-        "B1a": (14, -1),
-        "B2b": (6, 4),
-        "B1b": (-26, 6),
-        "M1a": (6, 4),
-        "M1b": (12, -5),
-        "M1c": (6, 4),
-        "M2_Pre": (-46, -24),
+    macro_only_labels = {
+        "B1b": (-24, 7),
+        "M1a": (7, 4),
+        "M1c": (-24, -11),
+        "B2b": (-24, -10),
+        "M1b": (6, -9),
     }
-    leader_keys = {"B0", "B2a", "M2_Pre"}
     for keys, col, mk, grp_lbl in style_groups:
         xs = [float(sys_d[k]["mean_t_tot"]) for k in keys]
         ys = [100.0 * float(sys_d[k]["macro_acc"]) for k in keys]
-        ax_l.scatter(xs, ys, color=col, marker=mk, s=55, label=grp_lbl, zorder=3)
+        ax_l.scatter(xs, ys, color=col, marker=mk, s=50, label=grp_lbl, zorder=3)
         for k, x, y in zip(keys, xs, ys):
-            if k in ("M2_B64", "M2_B128", "M2_B256"):
-                continue
-            ann_k = "M2-Pre" if k == "M2_Pre" else k
-            dx, dy = custom_offsets.get(k, (5, 4))
-            ap = dict(arrowstyle="-", color="#666666", lw=0.6) if k in leader_keys else None
-            ax_l.annotate(
-                ann_k,
-                (x, y),
-                xytext=(dx, dy),
-                textcoords="offset points",
-                fontsize=7.5,
-                arrowprops=ap,
-            )
+            if k in macro_only_labels:
+                dx, dy = macro_only_labels[k]
+                ax_l.annotate(k, (x, y), xytext=(dx, dy), textcoords="offset points", fontsize=8.0)
 
     ax_l.scatter(
         [float(sys_d["M2"]["mean_t_tot"])],
         [100.0 * float(sys_d["M2"]["macro_acc"])],
         color=OKABE_ITO["green"],
         marker="D",
-        s=90,
+        s=75,
         edgecolor=OKABE_ITO["black"],
-        linewidth=1.0,
-        label="M2 (Full C-BARR)",
+        linewidth=0.9,
+        label="M2 (Core C-BARR)",
         zorder=5,
-    )
-    ax_l.annotate(
-        "M2",
-        (float(sys_d["M2"]["mean_t_tot"]), 100.0 * float(sys_d["M2"]["macro_acc"])),
-        xytext=(-16, 13),
-        textcoords="offset points",
-        fontsize=8.5,
-        fontweight="bold",
-        arrowprops=dict(arrowstyle="-", color="#222222", lw=0.7),
     )
     ax_l.scatter(
         [float(oracle_s["mean_t_tot"])],
         [100.0 * float(oracle_s["macro_acc"])],
         color=OKABE_ITO["purple"],
         marker="*",
-        s=120,
+        s=115,
         label="Oracle (UB)",
         zorder=4,
     )
-    ax_l.annotate(
-        "Oracle (UB)",
-        (float(oracle_s["mean_t_tot"]), 100.0 * float(oracle_s["macro_acc"])),
-        xytext=(8, -3),
-        textcoords="offset points",
-        fontsize=7.6,
-    )
+    if "S1_B250" in ext_sys or "PromptRep_B0" in ext_sys:
+        ex_xs, ex_ys = [], []
+        for ek in ("S1_B250", "PromptRep_B0"):
+            if ek in ext_sys:
+                ex_xs.append(float(ext_sys[ek]["mean_t_tot"]))
+                ex_ys.append(100.0 * float(ext_sys[ek]["macro_acc"]))
+        ax_l.scatter(
+            ex_xs,
+            ex_ys,
+            color="#D55E00",
+            marker="v",
+            s=60,
+            edgecolor=OKABE_ITO["black"],
+            linewidth=0.6,
+            label="s1 / PromptRep",
+            zorder=4,
+        )
     aux_d = rep.get("auxiliary_systems") if isinstance(rep.get("auxiliary_systems"), dict) else {}
-    for aux_k, aux_lbl, aux_mk, aux_col, aux_off in (
-        ("M2_Prec", "M2-Prec", "X", OKABE_ITO["blue"], (4, 15)),
-        ("M2_B512", "M2-512", "P", OKABE_ITO["yellow"], (11, 2)),
+    for aux_k, aux_lbl, aux_mk, aux_col in (
+        ("M2_Prec", "M2-Prec (Follow-up)", "X", OKABE_ITO["blue"]),
+        ("M2_B512", "M2-512 (Follow-up)", "P", OKABE_ITO["yellow"]),
     ):
         if aux_k in aux_d:
             ax_l.scatter(
@@ -2033,26 +2143,67 @@ def plot_fig1_pareto_frontier(
                 [100.0 * float(aux_d[aux_k]["macro_acc"])],
                 color=aux_col,
                 marker=aux_mk,
-                s=75,
+                s=68,
                 edgecolor=OKABE_ITO["black"],
-                linewidth=0.8,
+                linewidth=0.75,
                 label=aux_lbl,
                 zorder=5,
             )
-            ax_l.annotate(
-                aux_lbl,
-                (float(aux_d[aux_k]["mean_t_tot"]), 100.0 * float(aux_d[aux_k]["macro_acc"])),
-                xytext=aux_off,
+
+    ax_l.set_xlim(180, 1840)
+    ax_l.set_ylim(24, 99)
+    ax_l.set_xlabel(r"Mean Generated + Injected Tokens ($\overline{T}_{\mathrm{tot}}$)", fontsize=9.0)
+    ax_l.set_ylabel("Macro Accuracy (%)", fontsize=9.0)
+    ax_l.tick_params(labelsize=8.2)
+    ax_l.set_title(f"(a) Accuracy vs. Token Budget ({t_key.split('/')[-1]})", fontsize=9.5)
+    ax_l.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.7, ncol=2, columnspacing=0.6, handletextpad=0.3)
+
+    # Clean zoomed inset over the dense Pareto frontier cluster (only when real non-mock frontier spreads nicely)
+    m2_y = 100.0 * float(sys_d["M2"]["macro_acc"])
+    if m2_y > 50.0:
+        axins = ax_l.inset_axes([0.44, 0.08, 0.53, 0.48])
+        for keys, col, mk, _ in style_groups:
+            xs = [float(sys_d[k]["mean_t_tot"]) for k in keys]
+            ys = [100.0 * float(sys_d[k]["macro_acc"]) for k in keys]
+            axins.scatter(xs, ys, color=col, marker=mk, s=40, zorder=3)
+        axins.scatter([float(sys_d["M2"]["mean_t_tot"])], [m2_y], color=OKABE_ITO["green"], marker="D", s=64, edgecolor="#111111", lw=0.8, zorder=5)
+        axins.scatter([float(oracle_s["mean_t_tot"])], [100.0 * float(oracle_s["macro_acc"])], color=OKABE_ITO["purple"], marker="*", s=92, zorder=4)
+        for ek, elbl, eoff in (("S1_B250", "s1", (-16, 6)), ("PromptRep_B0", "PR0", (-21, 3))):
+            if ek in ext_sys:
+                ex, ey = float(ext_sys[ek]["mean_t_tot"]), 100.0 * float(ext_sys[ek]["macro_acc"])
+                axins.scatter([ex], [ey], color="#D55E00", marker="v", s=50, edgecolor="#111111", lw=0.6, zorder=4)
+                axins.annotate(elbl, (ex, ey), xytext=eoff, textcoords="offset points", fontsize=6.8, color="#A83800", fontweight="bold")
+        for aux_k, aux_lbl, aux_mk, aux_col, aux_off in (
+            ("M2_Prec", "M2-Prec", "X", OKABE_ITO["blue"], (6, 5)),
+            ("M2_B512", "M2-512", "P", OKABE_ITO["yellow"], (6, 2)),
+        ):
+            if aux_k in aux_d:
+                ax_x, ax_y = float(aux_d[aux_k]["mean_t_tot"]), 100.0 * float(aux_d[aux_k]["macro_acc"])
+                axins.scatter([ax_x], [ax_y], color=aux_col, marker=aux_mk, s=52, edgecolor="#111111", lw=0.7, zorder=5)
+                axins.annotate(aux_lbl, (ax_x, ax_y), xytext=aux_off, textcoords="offset points", fontsize=6.8)
+        inset_ann = [
+            ("Oracle", float(oracle_s["mean_t_tot"]), 100.0 * float(oracle_s["macro_acc"]), (8, -3), False),
+            ("B0", float(sys_d["B0"]["mean_t_tot"]), 100.0 * float(sys_d["B0"]["macro_acc"]), (-15, -10), False),
+            ("B2a", float(sys_d["B2a"]["mean_t_tot"]), 100.0 * float(sys_d["B2a"]["macro_acc"]), (6, -6), False),
+            ("B1a", float(sys_d["B1a"]["mean_t_tot"]), 100.0 * float(sys_d["B1a"]["macro_acc"]), (6, -4), False),
+            ("M2-Pre", float(sys_d["M2_Pre"]["mean_t_tot"]), 100.0 * float(sys_d["M2_Pre"]["macro_acc"]), (6, -8), False),
+            ("M2", float(sys_d["M2"]["mean_t_tot"]), m2_y, (-5, 8), True),
+        ]
+        for lbl_i, xi, yi, off_i, bold_i in inset_ann:
+            axins.annotate(
+                lbl_i,
+                (xi, yi),
+                xytext=off_i,
                 textcoords="offset points",
-                fontsize=7.5,
-                arrowprops=dict(arrowstyle="-", color="#666666", lw=0.6) if aux_k == "M2_Prec" else None,
+                fontsize=6.9,
+                fontweight="bold" if bold_i else "normal",
             )
-    ax_l.set_xlim(95, 1850)
-    ax_l.set_ylim(25, 99)
-    ax_l.set_xlabel(r"Mean Total Tokens ($\overline{T}_{\mathrm{tot}}$)")
-    ax_l.set_ylabel("Macro Accuracy (%)")
-    ax_l.set_title(f"(a) Accuracy vs. Token Budget ({t_key.split('/')[-1]})")
-    ax_l.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.6)
+        axins.set_xlim(270, 565)
+        axins.set_ylim(79.5, 96.2)
+        axins.tick_params(labelsize=6.8)
+        axins.set_title("Pareto frontier zoom", fontsize=7.2, pad=2)
+        axins.grid(True, alpha=0.25, linewidth=0.5)
+        ax_l.indicate_inset_zoom(axins, edgecolor="#555555", alpha=0.55, linewidth=0.8)
 
     slice_short = ["GSM-E", "GSM-H", "CSQA", "IFE-Plan", "IFE-Prec", "IFE-Conf"]
     x_pos = np.arange(len(SLICE_ORDER))
@@ -2060,20 +2211,21 @@ def plot_fig1_pareto_frontier(
     bars_spec = [
         ("B0", OKABE_ITO["grey"], "B0 (No Think)"),
         ("B1b", OKABE_ITO["blue"], "B1b (Think 2048)"),
-        ("M2", OKABE_ITO["green"], "M2 (Full C-BARR)"),
+        ("M2", OKABE_ITO["green"], "M2 (Core C-BARR)"),
     ]
     for offset_idx, (vk, col, lbl) in enumerate(bars_spec):
         vals = [100.0 * float(sys_d[vk]["slice_acc"][s]) for s in SLICE_ORDER]
         ax_r.bar(x_pos + (offset_idx - 1) * w, vals, width=w, color=col, label=lbl)
 
     ax_r.set_xticks(x_pos)
-    ax_r.set_xticklabels(slice_short, rotation=18, ha="right")
-    ax_r.set_ylabel("Slice Accuracy (%)")
+    ax_r.set_xticklabels(slice_short, rotation=14, ha="right", fontsize=8.3)
+    ax_r.set_ylabel("Slice Accuracy (%)", fontsize=9.0)
+    ax_r.tick_params(axis="y", labelsize=8.2)
     ax_r.set_ylim(0, 108)
-    ax_r.set_title("(b) Per-Slice Accuracy Breakdown")
-    ax_r.legend(loc="upper right", frameon=True, framealpha=0.9)
+    ax_r.set_title("(b) Per-Slice Accuracy Breakdown", fontsize=9.5)
+    ax_r.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.6)
 
-    fig.tight_layout()
+    fig.tight_layout(pad=0.6)
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
     plt.close(fig)
 
@@ -2089,15 +2241,15 @@ def plot_fig2_bsr_sla(
     if not panel_models:
         panel_models = [next(iter(bundles))]
 
-    fig, axes = plt.subplots(1, len(panel_models), figsize=(5.2 * len(panel_models), 3.8), squeeze=False)
+    fig, axes = plt.subplots(1, len(panel_models), figsize=(5.3 * len(panel_models), 2.55), squeeze=False)
     budgets = ["64", "128", "256", "512", "1024", "2048"]
     x_idx = np.arange(len(budgets))
     curve_specs = [
         ("B0", OKABE_ITO["grey"], "--", "o", "B0 (Non-Thinking)"),
         ("B1b", OKABE_ITO["blue"], "-.", "s", "B1b (Always Think)"),
         ("M1c", OKABE_ITO["sky"], ":", "^", "M1c (Unbudgeted)"),
-        ("M2_Pre", OKABE_ITO["orange"], "--", "v", "M2-Pre (Pre-</think> Anc.)"),
-        ("M2", OKABE_ITO["green"], "-", "D", "M2 (Full C-BARR)"),
+        ("M2_Pre", OKABE_ITO["orange"], "--", "v", "M2-Pre (Pre-</think>)"),
+        ("M2", OKABE_ITO["green"], "-", "D", "M2 (Core C-BARR)"),
     ]
 
     for ax, m_key in zip(axes[0], panel_models):
@@ -2105,18 +2257,19 @@ def plot_fig2_bsr_sla(
         for vk, col, ls, mk, lbl in curve_specs:
             bsr_dict = sys_d[vk]["bsr"]
             ys = [100.0 * float(bsr_dict.get(b, 0.0)) for b in budgets]
-            ax.plot(x_idx, ys, color=col, linestyle=ls, marker=mk, linewidth=1.8, markersize=5, label=lbl)
-        # Mark index 2 (B=256), the closest power-of-two total-token threshold to C-BARR's B<=250 SLA
-        ax.axvline(x=2.0, color=OKABE_ITO["black"], linestyle=":", linewidth=1.1, alpha=0.8)
+            ax.plot(x_idx, ys, color=col, linestyle=ls, marker=mk, linewidth=1.9, markersize=5.2, label=lbl)
+        ax.axvline(x=2.0, color=OKABE_ITO["black"], linestyle=":", linewidth=1.15, alpha=0.8)
+        ax.text(2.06, 8.0, "$B=256$", fontsize=7.6, color="#333333", ha="left")
         ax.set_xticks(x_idx)
-        ax.set_xticklabels(budgets)
-        ax.set_xlabel("Total-Token SLA Threshold $B$ (Tokens)")
-        ax.set_ylabel("Budget-Constrained Success BSR($B$) (%)")
+        ax.set_xticklabels(budgets, fontsize=8.3)
+        ax.tick_params(axis="y", labelsize=8.2)
+        ax.set_xlabel("Total-Token SLA Threshold $B$ (Tokens)", fontsize=8.8)
+        ax.set_ylabel("Budget-Constrained Success BSR($B$) (%)", fontsize=8.6)
         ax.set_ylim(0, 105)
-        ax.set_title(f"{m_key.split('/')[-1]}")
-        ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=7.6)
+        ax.set_title(f"{m_key.split('/')[-1]}", fontsize=9.4)
+        ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=7.4)
 
-    fig.tight_layout()
+    fig.tight_layout(pad=0.55)
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
     plt.close(fig)
 
@@ -2127,30 +2280,48 @@ def plot_fig3_ehurt_recovery(
     dense_model: str,
     fig_path: pathlib.Path,
 ) -> None:
-    """Generates Figure 3: Section 7 Causal Diagnostic recovery (%) with Wilson 95% CIs on E_hurt."""
+    """Generates Figure 3: Section 7 Causal Diagnostic recovery (%) with Wilson 95% CIs + C-Close (alpha=0) reference."""
     same_fam_dense = "Qwen/Qwen3-4B"
-    panel_models = [m for m in (primary_model, same_fam_dense, dense_model) if m in bundles]
+    qwen4_key = next(
+        (
+            mk
+            for mk in ("Qwen/Qwen4-35B-A3B-FP8", "Qwen/Qwen4-35B-A3B")
+            if mk in bundles and bool(bundles[mk].get("full_diag") or bundles[mk].get("strict_diag"))
+        ),
+        None,
+    )
+    cand_models = [primary_model]
+    if qwen4_key is not None:
+        cand_models.append(qwen4_key)
+    cand_models.extend([same_fam_dense, dense_model])
+    panel_models = []
+    for m in cand_models:
+        if m in bundles and m not in panel_models:
+            panel_models.append(m)
     if not panel_models:
         panel_models = [next(iter(bundles))]
 
     mode_order = [
-        ("A1_strip", "C-Strip\n(0 tok)"),
-        ("B2a_post_anchor", "C-Post\n(Bridge)"),
-        ("B1_pre_anchor", "C-Pre\n(Inside)"),
-        ("B2b_post_raw", "C-Raw\n(Visible)"),
-        ("A2_math_swap", "C-Swap\n(Filler)"),
-        ("B3_early_cut_no_anchor", "C-Cut\n(Half)"),
+        ("A1_strip", "Strip"),
+        ("B2a_post_anchor", "Post"),
+        ("B1_pre_anchor", "Pre"),
+        ("B2b_post_raw", "Raw"),
+        ("A2_math_swap", "Swap"),
+        ("B3_early_cut_no_anchor", "Cut"),
     ]
     role_tags = {
         primary_model: "DeltaNet",
-        same_fam_dense: "Same-Fam. Dense",
-        dense_model: "Cross-Fam. Dense",
+        "Qwen/Qwen4-35B-A3B-FP8": "DeltaNet+QSA",
+        "Qwen/Qwen4-35B-A3B": "DeltaNet+QSA",
+        same_fam_dense: "Same-Fam Dense",
+        dense_model: "Cross-Fam Dense",
     }
 
     n_panels = len(panel_models)
-    fig_w = 4.4 * n_panels if n_panels >= 3 else 5.5 * n_panels
-    fig_h = 3.55 if n_panels >= 3 else 3.9
+    fig_w = 3.25 * n_panels if n_panels >= 4 else (4.2 * n_panels if n_panels == 3 else 5.2 * n_panels)
+    fig_h = 2.55 if n_panels >= 3 else 3.0
     fig, axes = plt.subplots(1, n_panels, figsize=(fig_w, fig_h), squeeze=False, sharey=(n_panels >= 3))
+    has_cclose_line = False
     for idx_ax, (ax, m_key) in enumerate(zip(axes[0], panel_models)):
         b = bundles[m_key]
         diag = b["full_diag"] or b["strict_diag"] or {}
@@ -2179,44 +2350,71 @@ def plot_fig3_ehurt_recovery(
             overalls,
             width=w,
             yerr=[err_lo, err_hi],
-            capsize=2.5,
+            capsize=2.2,
             color=OKABE_ITO["blue"],
-            label="Overall (95% Wilson CI)",
+            label="Overall (95% CI)",
         )
         ax.bar(x_pos, inh_vals, width=w, color=OKABE_ITO["green"], label="Inhibition")
         ax.bar(x_pos + w, str_vals, width=w, color=OKABE_ITO["orange"], label="Structural")
+
+        # Overlay C-Close (alpha=0 clean </think> closure without text bridge) on hybrid models
+        bl = b.get("ext_deltanet_blend")
+        if isinstance(bl, dict) and isinstance(bl.get("alphas"), dict):
+            a0 = bl["alphas"].get("0.0") or bl["alphas"].get("0.00") or bl["alphas"].get("0")
+            if isinstance(a0, dict) and "overall_recovery_pct" in a0:
+                cc_v = float(a0["overall_recovery_pct"])
+                ax.axhline(
+                    y=cc_v,
+                    color="#111111",
+                    linestyle="--",
+                    linewidth=1.25,
+                    label=r"C-Close ($\alpha=0$, no bridge)",
+                    zorder=5,
+                )
+                has_cclose_line = True
 
         rho_r_frac, rho_i_frac = _extract_causal_shares(diag)
         rho_r = 100.0 * rho_r_frac
         rho_i = 100.0 * rho_i_frac
         ax.set_xticks(x_pos)
-        ax.set_xticklabels([lbl for _, lbl in mode_order], fontsize=7.9)
-        ax.set_ylim(0, 108 if n_panels >= 3 else 118)
+        ax.set_xticklabels([lbl for _, lbl in mode_order], fontsize=8.0)
+        ax.tick_params(axis="y", labelsize=8.0)
+        ax.set_ylim(0, 109 if n_panels >= 3 else 118)
         if idx_ax == 0 or n_panels < 3:
-            ax.set_ylabel("Strict Recovery Rate (%)")
+            ax.set_ylabel("Strict Recovery (%)", fontsize=8.8)
+        short_m = m_key.split("/")[-1].replace("-A3B-FP8", "")
         tag = role_tags.get(m_key, "")
         tag_s = f" ({tag})" if tag else ""
         ax.set_title(
-            f"{m_key.split('/')[-1]}{tag_s}\n"
-            f"$|E_{{\\mathrm{{hurt}}}}|={n_ehurt}$; $\\rho_{{\\mathrm{{rec}}}}={rho_r:.1f}\\%$, $\\rho_{{\\mathrm{{interf}}}}={rho_i:.1f}\\%$",
-            fontsize=9.1,
+            f"{short_m}{tag_s}\n"
+            f"$n={n_ehurt}$; $\\rho_{{\\mathrm{{rec}}}}={rho_r:.1f}\\%$, $\\rho_{{\\mathrm{{int}}}}={rho_i:.1f}\\%$",
+            fontsize=8.3,
         )
         if n_panels < 3:
             ax.legend(loc="upper center", ncol=3, frameon=True, framealpha=0.95, fontsize=7.8)
 
     if n_panels >= 3:
-        handles, labels = axes[0][0].get_legend_handles_labels()
+        # Collect unique legend items across panels so C-Close appears cleanly once
+        seen_lbls: set[str] = set()
+        handles_u, labels_u = [], []
+        for ax in axes[0]:
+            hs, ls = ax.get_legend_handles_labels()
+            for h, l in zip(hs, ls):
+                if l not in seen_lbls:
+                    seen_lbls.add(l)
+                    handles_u.append(h)
+                    labels_u.append(l)
         fig.legend(
-            handles,
-            labels,
+            handles_u,
+            labels_u,
             loc="upper center",
-            ncol=3,
+            ncol=4 if has_cclose_line else 3,
             frameon=True,
             framealpha=0.95,
-            fontsize=8.3,
-            bbox_to_anchor=(0.5, 1.03),
+            fontsize=8.2,
+            bbox_to_anchor=(0.5, 1.04),
         )
-        fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.92))
+        fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.90), w_pad=0.6)
     else:
         fig.tight_layout()
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
@@ -2231,25 +2429,24 @@ def plot_fig4_horizons_and_w7(
     fig_path: pathlib.Path,
 ) -> None:
     """Generates Figure 4: (a) Gate-2 Probe Horizon K=1..32 vs Prefill MLP & (b) W7 Blending / KV Eviction."""
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.8, 4.35))
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(11.0, 2.75))
 
-    # Panel (a): Multi-backbone Probe-Horizon Ablation K in {1,4,8,16,32} + Zero-Gen Prefill MLP (even categorical spacing)
     t_key = primary_model if primary_model in bundles else next(iter(bundles))
     ks = [1, 4, 8, 16, 32]
     k_to_x = {1: 1, 4: 2, 8: 3, 16: 4, 32: 5}
     horizon_specs = [
-        ("Qwen/Qwen4-35B-A3B", "#000000", "-", "h", "Qwen4-35B-A3B (DeltaNet+QSA)"),
-        ("Qwen/Qwen4-35B-A3B-FP8", "#444444", "--", "h", "Qwen4-35B-A3B-FP8 (DeltaNet+QSA)"),
-        ("Qwen/Qwen3.5-9B", OKABE_ITO["purple"], "-", "s", "Qwen3.5-9B"),
-        (t_key, OKABE_ITO["blue"], "-", "o", f"{t_key.split('/')[-1]} (Primary)"),
-        ("Qwen/Qwen3-4B", OKABE_ITO["sky"], ":", "v", "Qwen3-4B (Same-Fam. Dense)"),
-        ("Qwen/Qwen3.5-2B", OKABE_ITO["green"], "--", "^", "Qwen3.5-2B"),
-        (dense_model, OKABE_ITO["orange"], "-.", "D", f"{dense_model.split('/')[-1]} (Dense)"),
-        ("nvidia/NVIDIA-Nemotron-Nano-9B-v2", OKABE_ITO["yellow"], "--", "P", "Nemotron-9B (Mamba-2)"),
+        ("Qwen/Qwen4-35B-A3B", "#000000", "-", "h", "Qwen4-35B (DeltaNet+QSA)", -0.10),
+        ("Qwen/Qwen4-35B-A3B-FP8", "#444444", "--", "h", "Qwen4-35B-FP8 (DeltaNet+QSA)", -0.10),
+        ("Qwen/Qwen3.5-9B", OKABE_ITO["purple"], "-", "s", "Qwen3.5-9B", 0.0),
+        (t_key, OKABE_ITO["blue"], "-", "o", f"{t_key.split('/')[-1]} (Primary)", 0.10),
+        ("Qwen/Qwen3-4B", OKABE_ITO["sky"], ":", "v", "Qwen3-4B (Same-Fam Dense)", -0.06),
+        ("Qwen/Qwen3.5-2B", OKABE_ITO["green"], "--", "^", "Qwen3.5-2B", 0.0),
+        (dense_model, OKABE_ITO["orange"], "-.", "D", f"{dense_model.split('/')[-1]} (Dense)", 0.06),
+        ("nvidia/NVIDIA-Nemotron-Nano-9B-v2", OKABE_ITO["yellow"], "--", "P", "Nemotron-9B (Mamba-2)", 0.0),
     ]
     plotted_vals: list[float] = []
     seen_h: set[str] = set()
-    for m_h, col_h, ls_h, mk_h, lbl_h in horizon_specs:
+    for m_h, col_h, ls_h, mk_h, lbl_h, x_jit in horizon_specs:
         if m_h in seen_h or m_h not in bundles:
             continue
         seen_h.add(m_h)
@@ -2259,43 +2456,43 @@ def plot_fig4_horizons_and_w7(
             xs_pos = [k_to_x[k] for k in xs_k]
             ys_k = [100.0 * float(ph_m[f"K_{k}"]["macro_acc"]) for k in xs_k]
             plotted_vals.extend(ys_k)
-            ax_l.plot(xs_pos, ys_k, color=col_h, linestyle=ls_h, marker=mk_h, linewidth=1.9, markersize=5, label=lbl_h)
+            ax_l.plot(xs_pos, ys_k, color=col_h, linestyle=ls_h, marker=mk_h, linewidth=1.8, markersize=4.8, label=lbl_h)
         mlp_m = bundles[m_h].get("prefill_mlp")
         if isinstance(mlp_m, dict) and isinstance(mlp_m.get("eval_table"), dict):
             mv = 100.0 * float(mlp_m["eval_table"].get("macro_acc", 0.0))
             plotted_vals.append(mv)
-            ax_l.scatter([0], [mv], color=col_h, marker="*", s=110, edgecolor="#111111", linewidth=0.6, zorder=5)
+            ax_l.scatter([x_jit], [mv], color=col_h, marker="*", s=115, edgecolor="#111111", linewidth=0.6, zorder=5)
     if any(isinstance(bundles[m].get("prefill_mlp"), dict) for m in seen_h):
-        ax_l.scatter([], [], color="#555555", marker="*", s=95, label="$K=0$ Prefill MLP")
+        ax_l.scatter([], [], color="#555555", marker="*", s=95, label="$K=0$ Prefill MLP (jittered)")
     ax_l.set_xticks([0, 1, 2, 3, 4, 5])
-    ax_l.set_xticklabels(["0\n(MLP)", "1", "4", "8", "16", "32"])
-    ax_l.set_xlim(-0.4, 5.3)
-    ax_l.set_xlabel("Gate-2 Non-Thinking Probe Horizon $K$ (Tokens)")
-    ax_l.set_ylabel("Eval-450 Macro Accuracy (%)")
+    ax_l.set_xticklabels(["0\n(MLP)", "1", "4", "8", "16", "32"], fontsize=8.4)
+    ax_l.tick_params(axis="y", labelsize=8.3)
+    ax_l.set_xlim(-0.42, 5.3)
+    ax_l.set_xlabel("Gate-2 Probe Horizon $K$ (Tokens)", fontsize=8.8)
+    ax_l.set_ylabel("Eval-450 MacroAcc (%)", fontsize=8.8)
     if plotted_vals:
-        ax_l.set_ylim(max(0.0, min(plotted_vals) - 3.5), min(100.0, max(plotted_vals) + 3.5))
+        ax_l.set_ylim(max(0.0, min(plotted_vals) - 3.0), min(100.0, max(plotted_vals) + 3.0))
     else:
         ax_l.set_ylim(0, 105)
-    ax_l.set_title("(a) Probe Horizon vs. Zero-Gen Prefill ($K=0$)")
+    ax_l.set_title("(a) Probe Horizon vs. Zero-Gen Prefill ($K=0$)", fontsize=9.4)
     if ax_l.get_legend_handles_labels()[0]:
         ax_l.legend(
             loc="upper center",
-            bbox_to_anchor=(0.5, -0.26),
+            bbox_to_anchor=(0.5, -0.28),
             ncol=2,
             frameon=True,
             framealpha=0.95,
-            fontsize=7.2,
-            columnspacing=1.0,
-            handlelength=1.9,
+            fontsize=7.3,
+            columnspacing=0.9,
+            handlelength=1.8,
         )
 
-    # Panel (b): W7 State Restoration (DeltaNet alpha-blend / conv+KV & Dense KV eviction)
     bl = bundles[t_key].get("ext_deltanet_blend")
     if isinstance(bl, dict) and isinstance(bl.get("alphas"), dict) and bl["alphas"]:
         a_keys = sorted(bl["alphas"].keys(), key=lambda x: float(x))
         alphas = [float(bl["alphas"][k]["alpha"]) for k in a_keys]
         ov_pct = [float(bl["alphas"][k]["overall_recovery_pct"]) for k in a_keys]
-        ax_r.plot(alphas, ov_pct, color=OKABE_ITO["purple"], marker="o", linewidth=2.0, label="Qwen3.5-4B Rec. Blend")
+        ax_r.plot(alphas, ov_pct, color=OKABE_ITO["purple"], marker="o", linewidth=2.0, markersize=4.8, label="Qwen3.5-4B Rec. Blend")
         bl_ck = bundles[t_key].get("ext_deltanet_blend_conv_kv")
         if isinstance(bl_ck, dict) and isinstance(bl_ck.get("alphas"), dict) and bl_ck["alphas"]:
             ck_keys = sorted(bl_ck["alphas"].keys(), key=lambda x: float(x))
@@ -2306,11 +2503,12 @@ def plot_fig4_horizons_and_w7(
                 marker="^",
                 linestyle="-.",
                 linewidth=1.9,
+                markersize=4.8,
                 label="Qwen3.5-4B DeltaNet Conv+KV",
             )
         for q4_key, q4_lbl, q4_ls in (
-            ("Qwen/Qwen4-35B-A3B", "Qwen4-35B-A3B DeltaNet+QSA", "-"),
-            ("Qwen/Qwen4-35B-A3B-FP8", "Qwen4-35B-A3B-FP8 DeltaNet+QSA", "--"),
+            ("Qwen/Qwen4-35B-A3B", "Qwen4-35B DeltaNet+QSA", "-"),
+            ("Qwen/Qwen4-35B-A3B-FP8", "Qwen4-35B-FP8 DeltaNet+QSA", "--"),
         ):
             if q4_key in bundles:
                 q4_ck = bundles[q4_key].get("ext_deltanet_blend_conv_kv") or bundles[q4_key].get("ext_deltanet_blend")
@@ -2323,6 +2521,7 @@ def plot_fig4_horizons_and_w7(
                         marker="h",
                         linestyle=q4_ls,
                         linewidth=2.0,
+                        markersize=5.0,
                         label=q4_lbl,
                     )
                 q4_diag = bundles[q4_key].get("full_diag") or bundles[q4_key].get("strict_diag") or {}
@@ -2333,7 +2532,7 @@ def plot_fig4_horizons_and_w7(
                         color="#333333",
                         linestyle=":",
                         linewidth=1.25,
-                        label=f"{q4_key.split('/')[-1]} C-Post Text ({q4_b2a_v:.1f}%)",
+                        label=f"Qwen4 C-Post Text ({q4_b2a_v:.1f}%)",
                     )
         nem_key = "nvidia/NVIDIA-Nemotron-Nano-9B-v2"
         if nem_key in bundles:
@@ -2347,6 +2546,7 @@ def plot_fig4_horizons_and_w7(
                     marker="s",
                     linestyle="-",
                     linewidth=1.9,
+                    markersize=4.8,
                     label="Nemotron-9B Mamba-2 Conv+KV",
                 )
         diag_d = bundles[t_key].get("full_diag") or bundles[t_key].get("strict_diag") or {}
@@ -2369,8 +2569,8 @@ def plot_fig4_horizons_and_w7(
                     y=q3_ev_v,
                     color=OKABE_ITO["blue"],
                     linestyle="-",
-                    linewidth=1.6,
-                    label=f"Qwen3-4B <think> KV Evict ({q3_ev_v:.1f}%)",
+                    linewidth=1.55,
+                    label=f"Qwen3-4B 36L KV Evict ({q3_ev_v:.1f}%, ≡Strip)",
                 )
             if "B2a_post_anchor" in q3_diag:
                 q3_b2a_v = float(q3_diag["B2a_post_anchor"]["overall_recovery_pct"])
@@ -2391,8 +2591,8 @@ def plot_fig4_horizons_and_w7(
                     y=d_ev_v,
                     color=OKABE_ITO["orange"],
                     linestyle="-",
-                    linewidth=1.6,
-                    label=f"{dense_model.split('/')[-1]} <think> KV Evict ({d_ev_v:.1f}%)",
+                    linewidth=1.55,
+                    label=f"SmolLM3 36L KV Evict ({d_ev_v:.1f}%, ≡Strip)",
                 )
             if "B2a_post_anchor" in d_diag:
                 d_b2a_v = float(d_diag["B2a_post_anchor"]["overall_recovery_pct"])
@@ -2401,21 +2601,22 @@ def plot_fig4_horizons_and_w7(
                     color=OKABE_ITO["grey"],
                     linestyle=":",
                     linewidth=1.35,
-                    label=f"{dense_model.split('/')[-1]} C-Post Text ({d_b2a_v:.1f}%)",
+                    label=f"SmolLM3 C-Post Text ({d_b2a_v:.1f}%)",
                 )
-        ax_r.set_xlabel(r"State Blend Weight $\alpha$ (Prompt State Retention)")
-        ax_r.set_ylabel(r"Strict $E_{\mathrm{hurt}}$ Recovery (%)")
+        ax_r.set_xlabel(r"Blend Weight $\alpha$ (Prompt Retention; $\alpha=1$ erases <think>)", fontsize=8.6)
+        ax_r.set_ylabel(r"Strict $E_{\mathrm{hurt}}$ Recovery (%)", fontsize=8.8)
+        ax_r.tick_params(labelsize=8.3)
         ax_r.set_ylim(54, 102)
-        ax_r.set_title(r"(b) Zero-Token State Restoration on $E_{\mathrm{hurt}}$")
+        ax_r.set_title(r"(b) Zero-Token State Restoration on $E_{\mathrm{hurt}}$", fontsize=9.4)
         ax_r.legend(
             loc="upper center",
-            bbox_to_anchor=(0.5, -0.26),
+            bbox_to_anchor=(0.5, -0.28),
             ncol=2,
             frameon=True,
             framealpha=0.95,
-            fontsize=6.9,
-            columnspacing=0.9,
-            handlelength=1.8,
+            fontsize=7.1,
+            columnspacing=0.8,
+            handlelength=1.7,
         )
     else:
         m_list = list(bundles.keys())
@@ -2449,8 +2650,8 @@ def plot_fig4_horizons_and_w7(
         ax_r.set_title("(b) Repetition Loop & Budget Exhaustion")
         ax_r.legend(loc="upper right", frameon=True, framealpha=0.9)
 
-    fig.tight_layout()
-    fig.savefig(fig_path, format="pdf", bbox_inches="tight")
+    fig.subplots_adjust(left=0.06, right=0.99, top=0.89, bottom=0.14, wspace=0.18)
+    fig.savefig(fig_path, format="pdf", bbox_inches="tight", pad_inches=0.05)
     plt.close(fig)
 
 
