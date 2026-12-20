@@ -5,7 +5,7 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!65!black,pdfauthor={Long Chau Do (Google; The University of Texas at Austin), Chau Tuan Do (Universite Paris Dauphine-PSL)},pdftitle={Cascaded Budgeted Adaptive Reasoning Routing: Mitigating Overthinking and Constraint Drift Across Hybrid Linear-Attention and Dense Language Models}]{hyperref}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!65!black,pdfauthor={Long Chau Do (Google), Chau Tuan Do (Universite Paris Dauphine-PSL)},pdftitle={Cascaded Budgeted Adaptive Reasoning Routing: Mitigating Overthinking and Constraint Drift Across Hybrid Linear-Attention and Dense Language Models}]{hyperref}
 \usepackage{url}
 \usepackage{booktabs}
 \usepackage{array}
@@ -28,7 +28,6 @@ Mitigating Overthinking and Constraint Drift Across Hybrid Linear-Attention and 
 \author{%
   Long Chau Do \\
   Google \\
-  The University of Texas at Austin \\
   \texttt{longchaudo@google.com}
   \And
   Chau Tuan Do \\
@@ -63,7 +62,7 @@ We introduce \textbf{C-BARR} (Figure~\ref{fig:overview}), a training-free cascad
     \item \textbf{Cascaded routing, adaptive caps, and state bridging:} Unifying numeral-masked screening (\textbf{Gate~1}), a $K \le 32$-token entropy/Inertia probe (\textbf{Gate~2}), service-level-agreement (SLA)-capped turn bridging (\textbf{M2}, $T_{\text{delib}} \le 250$), regime-adaptive caps (\textbf{M2-Adapt}), and hybrid zero-token state surgery (\textbf{M2-ZeroTok}, $T_{\text{inj}}=0$).
     \item \textbf{Finite-sample risk control:} Monotone split conformal risk control on Gate-2 degradation vs.\ \textbf{B0} and uniform exact Clopper-Pearson (CP) / Hoeffding bounds for utility-selected $\tau^*$ (Proposition~\ref{prop:conformal}), satisfied on $8/8$ models against both \textbf{B1b} ($0.22\%$--$10.44\%$ vs.\ $10.06\%$--$28.37\%$ CP UCBs) and \textbf{B0} ($1.11\%$--$5.11\%$ vs.\ $10.06\%$--$21.55\%$).
     \item \textbf{Main strict-SLA comparison across eight backbones (Sections~\ref{sec:main_results}--\ref{sec:scale}):} Core \textbf{M2} gains $+47.4$--$55.9$\,pp ($4.59\times$--$5.08\times$) on \texttt{Qwen3.5}, $+4.3$\,pp ($1.82\times$) on \texttt{Qwen4-35B-A3B-FP8}~\cite{qwenteam2026qwen4}, $+19.1$\,pp ($3.79\times$) on \texttt{Nemotron-Nano-9B-v2}~\cite{nvidia2025nemotronnano2}, $+12.7$\,pp ($3.91\times$) on \texttt{Qwen3-4B}, and $62.0\%$ token savings ($2.74\times$) on \texttt{SmolLM3-3B}~\cite{benallal2025smollm3}, cutting tokens $17.7\%$--$52.4\%$ vs.\ \texttt{s1} and \textbf{PromptRep\_B250} ($5/5$) and transferring zero-shot to \texttt{IFBench} ($5/5$).
-    \item \textbf{Causal mechanics and grouped follow-ups (Section~\ref{sec:mechanistic}):} Counterfactuals ($n=1{,}103$ on $\texttt{diag\_\allowbreak 341\_\allowbreak strict}$; $n=688$ across five $\texttt{diag\_491}$ anchors) separate closure (\textbf{C-Close}) from state decay (\texttt{Qwen4}: $57.7\% \to 88.5\%$) and dense KV competition. Follow-ups (\textbf{M2-ZeroTok}, \textbf{M2-Adapt+State}, \textbf{M2-512}) beat \textbf{B1b} on $8/8$ and \textbf{B0} on $7/8$ models, lift \texttt{MATH-500} on $6/6$ (\textbf{M2-Adapt-Math}, up to $86.0\%$), compose with \texttt{PromptRep} ($3/5$ \textbf{Adapt}; \texttt{Qwen4} $86.7\%$ \textbf{M2}), and hold under 3-seed $T=0.6$ sampling.
+    \item \textbf{Causal mechanics and grouped follow-ups (Section~\ref{sec:mechanistic}):} Counterfactuals ($n=1{,}103$ on \texttt{diag\_\allowbreak 341\_\allowbreak strict}; $n=688$ across five \texttt{diag\_491} anchors) separate closure (\textbf{C-Close}) from state decay (\texttt{Qwen4}: $57.7\% \to 88.5\%$) and dense KV competition. Follow-ups (\textbf{M2-ZeroTok}, \textbf{M2-Adapt+State}, \textbf{M2-512}) beat \textbf{B1b} on $8/8$ and \textbf{B0} on $7/8$ models, lift \texttt{MATH-500} on $6/6$ (\textbf{M2-Adapt-Math}, up to $86.0\%$), compose with \texttt{PromptRep} ($3/5$ \textbf{Adapt}; \texttt{Qwen4} $86.7\%$ \textbf{M2}), and hold under 3-seed $T=0.6$ sampling.
 \end{enumerate}
 
 \section{Related work and architectural preliminaries}
