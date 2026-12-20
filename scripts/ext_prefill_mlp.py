@@ -444,7 +444,7 @@ def _extract_hf_prefill_features(
                     break
                 except (TypeError, ValueError):
                     continue
-            if is_q4:
+            if is_q4 or "nemotron" in str(model_id).lower():
                 try:
                     inp = tok(formatted, return_tensors="pt", add_special_tokens=False).to(in_device)
                 except TypeError:

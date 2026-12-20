@@ -42,7 +42,7 @@ from scripts.run_matrix import (
 from scripts.sync_results import model_slug
 from scripts.versioning import get_version_provenance
 from src.engine import run_gate1_lexical
-from src.graders import has_4gram_repetition_loop, has_cot_spillover
+from src.graders import has_4gram_repetition_loop, has_cot_spillover, strip_special_end_tokens
 from src.vllm_engine import default_vllm_concurrency, parse_vllm_urls
 from src.logfmt import (
     colorize_log_line,
@@ -327,7 +327,7 @@ def grade_ifbench_response(
     registry: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """Evaluates prompt-level strict/loose & instruction-level compliance on IFBench_test."""
-    final_answer = str(run_rec.get("a_final", ""))
+    final_answer = strip_special_end_tokens(str(run_rec.get("a_final", ""))).strip()
     inst_ids = list(item["instruction_id_list"])
     kwargs_list = list(item["kwargs"])
 

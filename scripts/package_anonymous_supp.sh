@@ -9,7 +9,11 @@ set -euo pipefail
 #   bash scripts/package_anonymous_supp.sh [output_zip_path]
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_ZIP="${1:-${ROOT_DIR}/dist/cbarr_anonymous_supp.zip}"
+RAW_OUT="${1:-${ROOT_DIR}/dist/cbarr_anonymous_supp.zip}"
+case "$RAW_OUT" in
+  /*) OUT_ZIP="$RAW_OUT" ;;
+  *)  OUT_ZIP="$(pwd)/${RAW_OUT}" ;;
+esac
 mkdir -p "$(dirname "$OUT_ZIP")"
 
 STAGE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/cbarr_anon_supp.XXXXXX")"

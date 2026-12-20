@@ -1040,7 +1040,10 @@ class CBARRDualModeEngine:
         return payload
 
     def _tokenize_formatted_prompt(self, prompt_str: str, in_dev: torch.device) -> Any:
-        if getattr(self, "is_qwen4", False):
+        # Both Qwen4 and Nemotron-Nano-9B-v2 (add_bos_token=False in tokenizer_config.json,
+        # yet tokenizer.json TemplateProcessing injects <s> if add_special_tokens=True) require
+        # add_special_tokens=False so formatted chat templates match ext_deltanet_blend.py exactly.
+        if getattr(self, "is_qwen4", False) or getattr(self, "is_nemotron", False):
             try:
                 return self.tok(prompt_str, return_tensors="pt", add_special_tokens=False).to(in_dev)
             except TypeError:

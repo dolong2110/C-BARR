@@ -428,6 +428,8 @@ class TestCBARRPreflight(unittest.TestCase):
         self.assertAlmostEqual(audit["variants"]["M2"]["u005_gap_to_oracle"], -0.11, places=6)
 
     def test_strip_nemotron_special_end_tokens(self) -> None:
+        import torch
+        from src.engine import CBARRDualModeEngine
         from src.graders import grade_item, strip_special_end_tokens
 
         self.assertEqual(strip_special_end_tokens('"hello world!" <SPECIAL_12>').strip(), '"hello world!"')
@@ -436,6 +438,27 @@ class TestCBARRPreflight(unittest.TestCase):
             grade_item({"dataset": "gsm8k", "gold": 18}, "She publishes 18 vlogs per month.\n<SPECIAL_12>")["z"],
             1,
         )
+
+        # Verify _tokenize_formatted_prompt passes add_special_tokens=False on Nemotron & Qwen4
+        # (matching tokenizer_config.json add_bos_token=False and ext_deltanet_blend.py).
+        calls: list[dict[str, object]] = []
+
+        class _FakeBatch(dict):
+            def to(self, _dev: object) -> "_FakeBatch":
+                return self
+
+        def _fake_tok(text: str, **kw: object) -> _FakeBatch:
+            calls.append(dict(kw))
+            return _FakeBatch({"input_ids": torch.tensor([[10, 11]])})
+
+        for flag_name, expected in (("is_nemotron", False), ("is_qwen4", False), ("is_smollm3", None)):
+            calls.clear()
+            eng = CBARRDualModeEngine.__new__(CBARRDualModeEngine)
+            eng.tok = _fake_tok
+            eng.is_nemotron = flag_name == "is_nemotron"
+            eng.is_qwen4 = flag_name == "is_qwen4"
+            eng._tokenize_formatted_prompt("<SPECIAL_10>System\n", torch.device("cpu"))
+            self.assertEqual(calls[-1].get("add_special_tokens"), expected, flag_name)
 
 
 if __name__ == "__main__":

@@ -452,6 +452,7 @@ if should_run "A"; then
       --no-w7
       --no-r6
       --no-ifbench
+      --no-analyze
       --no-push
     )
     [ "$WORKERS_PER_GPU" = "max" ] && A_GPU_ARGS+=(--gpu-boost)
