@@ -3,7 +3,7 @@
 % Table 1: Main C-BARR Comparison (Qwen/Qwen3.5-4B)
 \begin{table}[t]
 \centering
-\caption{Main comparison on the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Top four blocks compare core $T_{\text{delib}} \le 250$ systems (direct \textbf{B0}, thinking \textbf{B1b}, routers, core \textbf{M2}, and \texttt{s1}/\texttt{PromptRep}); the bottom block separates follow-up variants (\textbf{M2-Prec}, \textbf{M2-512}; grouped in Section~\ref{sec:mechanistic}). Best deployable value per column (excl.\ \textit{Oracle}) in \textbf{bold}. $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b}; $^\ddagger p_{\text{Holm},4} < 0.05$ (confirmatory).}
+\caption{Main comparison on the frozen $N=450$ suite (\texttt{Qwen/Qwen3.5-4B}). Top four blocks compare core $T_{\text{delib}} \le 250$ systems (direct \textbf{B0}, thinking \textbf{B1b}, routers, core \textbf{M2}, and \texttt{s1}/\texttt{PromptRep}); the bottom block separates follow-up variants (\textbf{M2-Prec}, \textbf{M2-512}; grouped in Section~\ref{sec:mechanistic}). Best deployable value per column (excl.\ \textit{Oracle}) in \textbf{bold}. $^\dagger p_{\text{Holm},12} < 0.05$ vs.\ \textbf{B1b} (12-row core family); $^\ddagger p_{\text{Holm},4} < 0.05$ (confirmatory).}
 \label{tab:main_results}
 \resizebox{\textwidth}{!}{%
 {\setlength{\tabcolsep}{3.5pt}
@@ -67,7 +67,7 @@ M2-512: C-BARR Aux.\ Cap ($B=512$) & 94.7 & 92.0 & 82.0 & \textbf{86.7} & 81.7 &
 % Table 3: Section 7 Causal Diagnostic Control on E_hurt
 \begin{table}[t]
 \centering
-\caption{Strict prompt-level recovery (\% and exact $k/n$; Inh./Str.\ sub-rates) on held-out IFEval ``Hurt'' prompts ($E_{\text{hurt}}$) across hybrid DeltaNet (\texttt{Qwen3.5-4B}, $63.8\%$ exh.), low-exhaustion hybrid MoE (\texttt{Qwen4-35B-A3B-FP8}, $5.3\%$ exh.), same-family dense (\texttt{Qwen3-4B}), and cross-family dense (\texttt{SmolLM3-3B}). \textbf{C-Close} ($\alpha=0$ clean \texttt{</think>} closure without bridge) separates exhaustion recovery from true post-closure recency recovery (\textbf{C-Post} $-$ \textbf{C-Close}: $+2.9$\,pp on \texttt{4B} vs.\ $+12.8$\,pp on low-exhaustion \texttt{Qwen4}). Pooled across all 5 \texttt{diag\_491} anchors: \textbf{C-Strip} $= 100.0\%$ (688/688), \textbf{C-Post} $= 85.9\%$ (591/688), $p_{\text{mid},\text{Post vs Strip}}=6.31 \times 10^{-30}$, $p_{\text{mid},\text{Post vs B1b}}=1.23 \times 10^{-178}$.}
+\caption{Strict prompt-level recovery (\% and exact $k/n$; Inhibition/Structural sub-rates) on held-out IFEval ``Hurt'' prompts ($E_{\text{hurt}}$) across hybrid DeltaNet (\texttt{Qwen3.5-4B}, $63.8\%$ exh.), low-exhaustion hybrid MoE (\texttt{Qwen4-35B-A3B-FP8}, $5.3\%$ exh.), same-family dense (\texttt{Qwen3-4B}), and cross-family dense (\texttt{SmolLM3-3B}). \textbf{C-Close} ($\alpha=0$ clean \texttt{</think>} closure without bridge; ``--'' on dense models where SSM blending is inapplicable) separates exhaustion recovery from true post-closure recency recovery (\textbf{C-Post} $-$ \textbf{C-Close}: $+2.9$\,pp on \texttt{Q3.5-4B} vs.\ $+12.8$\,pp on \texttt{Qwen4}). Focal \textbf{C-Post} row is shown in bold (not column maxima). Pooled across all 5 \texttt{diag\_491} anchors: \textbf{C-Strip} $= 100.0\%$ (688/688), \textbf{C-Post} $= 85.9\%$ (591/688), $p_{\text{mid},\text{Post vs Strip}}=6.31 \times 10^{-30}$, $p_{\text{mid},\text{Post vs B1b}}=1.23 \times 10^{-178}$. (Uniform post-strip \texttt{diag\_341\_strict} pool across all 8 models: $86.8\%$, $957/1{,}103$.)}
 \label{tab:diagnostic_control}
 \resizebox{\textwidth}{!}{%
 {\setlength{\tabcolsep}{3.0pt}
@@ -137,7 +137,7 @@ Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.
 % Appendix B Sub-table 2: Zero-Token State Surgeries on E_hurt
 \begin{table}[t!]
 \centering
-\caption{Zero-token ($T_{\text{inj}}=0$) state-space surgeries on held-out $E_{\text{hurt}}$ (\texttt{diag\_491}): $\alpha=0.00$ isolates clean \texttt{</think>} closure without blending; intermediate $\alpha \in (0, 1)$ on hybrid SSM/DeltaNet backbones blends recurrent/conv states while preserving $(1-\alpha) S_{\text{think}}$ deliberation. Note that full 36L dense \texttt{<think>} KV eviction (and hybrid Conv+KV at $\alpha=1.00$) erases $100\%$ of \texttt{<think>} state, serving as a cache-space causal confirmation of \textbf{C-Strip} rather than reasoning-preserving bridging.}
+\caption{Zero-token ($T_{\text{inj}}=0$) state-space surgeries on held-out $E_{\text{hurt}}$ (\texttt{diag\_491}): in the recurrent-only Blend block, $\alpha=0.00$ isolates clean \texttt{</think>} closure without blending; in the \texttt{Conv+KV} block, attention \texttt{<think>} KV eviction is active for all $\alpha \in [0, 1]$ (isolating pure 10L QSA KV eviction at $\alpha=0.00$ on \texttt{Qwen4}: $57.7\% \to 66.7\%$, $+9.0$\,pp). Intermediate $\alpha \in (0, 1)$ retains $(1-\alpha) S_{\text{think}}$ deliberation, whereas full 36L dense \texttt{<think>} KV eviction (and hybrid \texttt{Conv+KV} at $\alpha=1.00$) erases $100\%$ of \texttt{<think>} state, serving as a cache-space analogue of \textbf{C-Strip} (remaining gap vs.\ $100\%$ reflects the retained \texttt{/think} system-prompt and closing-tag prefix).}
 \label{tab:extensions_surgeries}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
@@ -176,8 +176,8 @@ Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.50$ & 89.8 &
 Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.75$ & 92.0 & 88.9 & 98.5 & 137 \\
 Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 1.00$ & 95.6 & 91.1 & 98.5 & 137 \\
 \midrule
-Dense KV Evict (\texttt{Qwen3-4B}) & KV evict (all 36L; $\equiv$ C-Strip) & 93.0 & 92.9 & 100.0 & 57 \\
-Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L; $\equiv$ C-Strip) & 86.2 & 94.9 & 86.0 & 80 \\
+Dense KV Evict (\texttt{Qwen3-4B}) & KV evict (all 36L; cache-space C-Strip) & 93.0 & 92.9 & 100.0 & 57 \\
+Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L; cache-space C-Strip) & 86.2 & 94.9 & 86.0 & 80 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -185,7 +185,7 @@ Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L; $\equiv$ C-Strip) & 86
 % Appendix B Sub-table 3: External Baselines, PromptRep Composition, and End-to-End State/Adaptive Variants
 \begin{table}[t!]
 \centering
-\caption{Symmetric external baselines (\texttt{s1}, \texttt{PromptRep}) and empirical \textbf{C-BARR + PromptRep} composition across all 5 anchors (complementary to Table~\ref{tab:main_results}; note $\overline{T}_{\text{tot}}$ excludes input prefill tokens, which \texttt{PromptRep} doubles), plus end-to-end \textbf{M2-ZeroTok} (regular / \textbf{ZT-Strict}) and \textbf{M2-Adapt} / \textbf{Ad+St} across all eight models. On \textbf{M2-Adapt}, $\text{OAA}_{512}$ trails MacroAcc on Gate-2-probed symbolic escalations because $T_{\text{delib}} = T_{\text{probe}} + 512 \le 544 > 512$.}
+\caption{Symmetric external baselines (\texttt{s1}, \texttt{PromptRep}) and empirical \textbf{C-BARR + PromptRep} composition across all 5 anchors (complementary to Table~\ref{tab:main_results}; note $\overline{T}_{\text{tot}}$ excludes input prefill tokens, which \texttt{PromptRep} doubles; $\Delta\mathbf{M2} = \mathbf{M2} - \text{row}$, $\Delta\text{PR}_0 = \text{row} - \mathbf{PromptRep\_B0}$), plus end-to-end \textbf{M2-ZeroTok} (precision-bridged \textbf{ZT} / strict-$B=0$-precision \textbf{ZT-Strict}) and \textbf{M2-Adapt} / \textbf{Ad+St} across all eight models. On \textbf{M2-Adapt}, $\text{OAA}_{512}$ trails MacroAcc on Gate-2-probed symbolic escalations because $T_{\text{delib}} = T_{\text{probe}} + 512 \le 544 > 512$.}
 \label{tab:extensions_baselines}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}

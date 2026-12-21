@@ -43,7 +43,7 @@ Stage-2 Bridge (\texttt{SmolLM3-3B}) & Classic $\to$ \texttt{solve\_first} & 68.
 % Appendix B Sub-table 2: Zero-Token State Surgeries on E_hurt
 \begin{table}[t!]
 \centering
-\caption{Zero-token ($T_{\text{inj}}=0$) state-space surgeries on held-out $E_{\text{hurt}}$ (\texttt{diag\_491}): $\alpha=0.00$ isolates clean \texttt{</think>} closure without blending; intermediate $\alpha \in (0, 1)$ on hybrid SSM/DeltaNet backbones blends recurrent/conv states while preserving $(1-\alpha) S_{\text{think}}$ deliberation. Note that full 36L dense \texttt{<think>} KV eviction (and hybrid Conv+KV at $\alpha=1.00$) erases $100\%$ of \texttt{<think>} state, serving as a cache-space causal confirmation of \textbf{C-Strip} rather than reasoning-preserving bridging.}
+\caption{Zero-token ($T_{\text{inj}}=0$) state-space surgeries on held-out $E_{\text{hurt}}$ (\texttt{diag\_491}): in the recurrent-only Blend block, $\alpha=0.00$ isolates clean \texttt{</think>} closure without blending; in the \texttt{Conv+KV} block, attention \texttt{<think>} KV eviction is active for all $\alpha \in [0, 1]$ (isolating pure 10L QSA KV eviction at $\alpha=0.00$ on \texttt{Qwen4}: $57.7\% \to 66.7\%$, $+9.0$\,pp). Intermediate $\alpha \in (0, 1)$ retains $(1-\alpha) S_{\text{think}}$ deliberation, whereas full 36L dense \texttt{<think>} KV eviction (and hybrid \texttt{Conv+KV} at $\alpha=1.00$) erases $100\%$ of \texttt{<think>} state, serving as a cache-space analogue of \textbf{C-Strip} (remaining gap vs.\ $100\%$ reflects the retained \texttt{/think} system-prompt and closing-tag prefix).}
 \label{tab:extensions_surgeries}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
@@ -82,8 +82,8 @@ Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.50$ & 89.8 &
 Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 0.75$ & 92.0 & 88.9 & 98.5 & 137 \\
 Mamba-2 Conv+KV (\texttt{NVIDIA-Nemotron-Nano-9B-v2}) & $\alpha = 1.00$ & 95.6 & 91.1 & 98.5 & 137 \\
 \midrule
-Dense KV Evict (\texttt{Qwen3-4B}) & KV evict (all 36L; $\equiv$ C-Strip) & 93.0 & 92.9 & 100.0 & 57 \\
-Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L; $\equiv$ C-Strip) & 86.2 & 94.9 & 86.0 & 80 \\
+Dense KV Evict (\texttt{Qwen3-4B}) & KV evict (all 36L; cache-space C-Strip) & 93.0 & 92.9 & 100.0 & 57 \\
+Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L; cache-space C-Strip) & 86.2 & 94.9 & 86.0 & 80 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -91,7 +91,7 @@ Dense KV Evict (\texttt{SmolLM3-3B}) & KV evict (all 36L; $\equiv$ C-Strip) & 86
 % Appendix B Sub-table 3: External Baselines, PromptRep Composition, and End-to-End State/Adaptive Variants
 \begin{table}[t!]
 \centering
-\caption{Symmetric external baselines (\texttt{s1}, \texttt{PromptRep}) and empirical \textbf{C-BARR + PromptRep} composition across all 5 anchors (complementary to Table~\ref{tab:main_results}; note $\overline{T}_{\text{tot}}$ excludes input prefill tokens, which \texttt{PromptRep} doubles), plus end-to-end \textbf{M2-ZeroTok} (regular / \textbf{ZT-Strict}) and \textbf{M2-Adapt} / \textbf{Ad+St} across all eight models. On \textbf{M2-Adapt}, $\text{OAA}_{512}$ trails MacroAcc on Gate-2-probed symbolic escalations because $T_{\text{delib}} = T_{\text{probe}} + 512 \le 544 > 512$.}
+\caption{Symmetric external baselines (\texttt{s1}, \texttt{PromptRep}) and empirical \textbf{C-BARR + PromptRep} composition across all 5 anchors (complementary to Table~\ref{tab:main_results}; note $\overline{T}_{\text{tot}}$ excludes input prefill tokens, which \texttt{PromptRep} doubles; $\Delta\mathbf{M2} = \mathbf{M2} - \text{row}$, $\Delta\text{PR}_0 = \text{row} - \mathbf{PromptRep\_B0}$), plus end-to-end \textbf{M2-ZeroTok} (precision-bridged \textbf{ZT} / strict-$B=0$-precision \textbf{ZT-Strict}) and \textbf{M2-Adapt} / \textbf{Ad+St} across all eight models. On \textbf{M2-Adapt}, $\text{OAA}_{512}$ trails MacroAcc on Gate-2-probed symbolic escalations because $T_{\text{delib}} = T_{\text{probe}} + 512 \le 544 > 512$.}
 \label{tab:extensions_baselines}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}

@@ -1034,7 +1034,7 @@ def generate_latex_table_parts(
         rf"% Table 1: Main C-BARR Comparison ({t1_key})",
         r"\begin{table}[t]",
         r"\centering",
-        rf"\caption{{Main comparison on the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Top four blocks compare core $T_{{\text{{delib}}}} \le 250$ systems (direct \textbf{{B0}}, thinking \textbf{{B1b}}, routers, core \textbf{{M2}}, and \texttt{{s1}}/\texttt{{PromptRep}}); the bottom block separates follow-up variants (\textbf{{M2-Prec}}, \textbf{{M2-512}}; grouped in Section~\ref{{sec:mechanistic}}). Best deployable value per column (excl.\ \textit{{Oracle}}) in \textbf{{bold}}. $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}}; $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (confirmatory).}}",
+        rf"\caption{{Main comparison on the frozen $N=450$ suite (\texttt{{{_tex_escape_tt(t1_key)}}}). Top four blocks compare core $T_{{\text{{delib}}}} \le 250$ systems (direct \textbf{{B0}}, thinking \textbf{{B1b}}, routers, core \textbf{{M2}}, and \texttt{{s1}}/\texttt{{PromptRep}}); the bottom block separates follow-up variants (\textbf{{M2-Prec}}, \textbf{{M2-512}}; grouped in Section~\ref{{sec:mechanistic}}). Best deployable value per column (excl.\ \textit{{Oracle}}) in \textbf{{bold}}. $^\dagger p_{{\text{{Holm}},12}} < 0.05$ vs.\ \textbf{{B1b}} (12-row core family); $^\ddagger p_{{\text{{Holm}},4}} < 0.05$ (confirmatory).}}",
         r"\label{tab:main_results}",
         r"\resizebox{\textwidth}{!}{%",
         r"{\setlength{\tabcolsep}{3.5pt}",
@@ -1298,7 +1298,7 @@ def generate_latex_table_parts(
             r"% Table 3: Section 7 Causal Diagnostic Control on E_hurt",
             r"\begin{table}[t]",
             r"\centering",
-            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$; Inh./Str.\ sub-rates) on held-out IFEval ``Hurt'' prompts ($E_{{\text{{hurt}}}}$) across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}, $63.8\%$ exh.), low-exhaustion hybrid MoE (\texttt{{Qwen4-35B-A3B-FP8}}, $5.3\%$ exh.), same-family dense (\texttt{{Qwen3-4B}}), and cross-family dense (\texttt{{SmolLM3-3B}}). \textbf{{C-Close}} ($\alpha=0$ clean \texttt{{</think>}} closure without bridge) separates exhaustion recovery from true post-closure recency recovery (\textbf{{C-Post}} $-$ \textbf{{C-Close}}: $+2.9$\,pp on \texttt{{4B}} vs.\ $+12.8$\,pp on low-exhaustion \texttt{{Qwen4}}).{pooled_footer}}}",
+            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$; Inhibition/Structural sub-rates) on held-out IFEval ``Hurt'' prompts ($E_{{\text{{hurt}}}}$) across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}, $63.8\%$ exh.), low-exhaustion hybrid MoE (\texttt{{Qwen4-35B-A3B-FP8}}, $5.3\%$ exh.), same-family dense (\texttt{{Qwen3-4B}}), and cross-family dense (\texttt{{SmolLM3-3B}}). \textbf{{C-Close}} ($\alpha=0$ clean \texttt{{</think>}} closure without bridge; ``--'' on dense models) isolates exhaustion closure vs.\ recency (\textbf{{C-Post}} $-$ \textbf{{C-Close}}: $+2.9$\,pp on \texttt{{Q3.5-4B}}, $+12.8$\,pp on \texttt{{Qwen4}}); focal \textbf{{C-Post}} row in bold (not column maxima).{pooled_footer}}}",
             r"\label{tab:diagnostic_control}",
             r"\resizebox{\textwidth}{!}{%",
             r"{\setlength{\tabcolsep}{3.0pt}",
@@ -1579,7 +1579,7 @@ def generate_latex_table_parts(
             r"% Appendix B Sub-table 2: Zero-Token State Surgeries on E_hurt",
             r"\begin{table}[t!]",
             r"\centering",
-            r"\caption{Zero-token ($T_{\text{inj}}=0$) state-space surgeries on held-out $E_{\text{hurt}}$ (\texttt{diag\_491}): $\alpha=0.00$ isolates clean \texttt{</think>} closure without blending; intermediate $\alpha \in (0, 1)$ on hybrid SSM/DeltaNet backbones blends recurrent/conv states while preserving $(1-\alpha) S_{\text{think}}$ deliberation. Note that full 36L dense \texttt{<think>} KV eviction (and hybrid Conv+KV at $\alpha=1.00$) erases $100\%$ of \texttt{<think>} state, serving as a cache-space causal confirmation of \textbf{C-Strip} rather than reasoning-preserving bridging.}",
+            r"\caption{Zero-token ($T_{\text{inj}}=0$) state-space surgeries on held-out $E_{\text{hurt}}$ (\texttt{diag\_491}): in the recurrent-only Blend block, $\alpha=0.00$ isolates clean \texttt{</think>} closure without blending; in the \texttt{Conv+KV} block, attention \texttt{<think>} KV eviction is active for all $\alpha \in [0, 1]$ (isolating pure 10L QSA KV eviction at $\alpha=0.00$ on \texttt{Qwen4}: $57.7\% \to 66.7\%$, $+9.0$\,pp). Intermediate $\alpha \in (0, 1)$ retains $(1-\alpha) S_{\text{think}}$ deliberation, whereas full 36L dense \texttt{<think>} KV eviction (and hybrid \texttt{Conv+KV} at $\alpha=1.00$) erases $100\%$ of \texttt{<think>} state, serving as a cache-space analogue of \textbf{C-Strip} (remaining gap vs.\ $100\%$ reflects the retained \texttt{/think} system-prompt and closing-tag prefix).}",
             r"\label{tab:extensions_surgeries}",
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{llcccc}",
@@ -1607,7 +1607,7 @@ def generate_latex_table_parts(
                     for a_k in sorted(bl["alphas"], key=lambda x: float(x)):
                         ad = bl["alphas"][a_k]
                         cond_str = (
-                            r"KV evict (all 36L; $\equiv$ C-Strip)"
+                            r"KV evict (all 36L; cache-space C-Strip)"
                             if b_key == "ext_deltanet_blend_evict_kv"
                             else f"$\\alpha = {float(ad['alpha']):.2f}$"
                         )
@@ -1636,7 +1636,7 @@ def generate_latex_table_parts(
             r"% Appendix B Sub-table 3: External Baselines, PromptRep Composition, and End-to-End State/Adaptive Variants",
             r"\begin{table}[t!]",
             r"\centering",
-            rf"\caption{{Symmetric external baselines (\texttt{{s1}}, \texttt{{PromptRep}}) and empirical \textbf{{C-BARR + PromptRep}} composition across all {max(1, eb_models_cnt)} anchors (complementary to Table~\ref{{tab:main_results}}; note $\overline{{T}}_{{\text{{tot}}}}$ excludes input prefill tokens, which \texttt{{PromptRep}} doubles), plus end-to-end \textbf{{M2-ZeroTok}} (regular / \textbf{{ZT-Strict}}) and \textbf{{M2-Adapt}} / \textbf{{Ad+St}} across all eight models. On \textbf{{M2-Adapt}}, $\text{{OAA}}_{{512}}$ trails MacroAcc on Gate-2-probed symbolic escalations because $T_{{\text{{delib}}}} = T_{{\text{{probe}}}} + 512 \le 544 > 512$.}}",
+            rf"\caption{{Symmetric external baselines (\texttt{{s1}}, \texttt{{PromptRep}}) and empirical \textbf{{C-BARR + PromptRep}} composition across all {max(1, eb_models_cnt)} anchors (complementary to Table~\ref{{tab:main_results}}; note $\overline{{T}}_{{\text{{tot}}}}$ excludes input prefill tokens, which \texttt{{PromptRep}} doubles; $\Delta\mathbf{{M2}} = \mathbf{{M2}} - \text{{row}}$, $\Delta\text{{PR}}_0 = \text{{row}} - \mathbf{{PromptRep\_B0}}$), plus end-to-end \textbf{{M2-ZeroTok}} (precision-bridged \textbf{{ZT}} / strict-$B=0$-precision \textbf{{ZT-Strict}}) and \textbf{{M2-Adapt}} / \textbf{{Ad+St}} across all eight models. On \textbf{{M2-Adapt}}, $\text{{OAA}}_{{512}}$ trails MacroAcc on Gate-2-probed symbolic escalations because $T_{{\text{{delib}}}} = T_{{\text{{probe}}}} + 512 \le 544 > 512$.}}",
             r"\label{tab:extensions_baselines}",
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{llcccc}",
@@ -2080,8 +2080,8 @@ def plot_fig1_pareto_frontier(
         (["M2_B64", "M2_B128", "M2_B256", "M2_Pre"], OKABE_ITO["orange"], "^", "C-BARR Caps / Pre"),
     ]
     macro_only_labels = {
-        "B1b": (-24, 7),
-        "M1a": (7, 4),
+        "B1b": (-14, -12),
+        "M1a": (-28, -9),
         "M1c": (-24, -11),
         "B2b": (-24, -10),
         "M1b": (6, -9),
@@ -2151,24 +2151,24 @@ def plot_fig1_pareto_frontier(
             )
 
     ax_l.set_xlim(180, 1840)
-    ax_l.set_ylim(24, 99)
+    ax_l.set_ylim(21, 100)
     ax_l.set_xlabel(r"Mean Generated + Injected Tokens ($\overline{T}_{\mathrm{tot}}$)", fontsize=9.0)
     ax_l.set_ylabel("Macro Accuracy (%)", fontsize=9.0)
     ax_l.tick_params(labelsize=8.2)
     ax_l.set_title(f"(a) Accuracy vs. Token Budget ({t_key.split('/')[-1]})", fontsize=9.5)
-    ax_l.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.7, ncol=2, columnspacing=0.6, handletextpad=0.3)
+    ax_l.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.6, ncol=2, columnspacing=0.6, handletextpad=0.3)
 
-    # Clean zoomed inset over the dense Pareto frontier cluster (only when real non-mock frontier spreads nicely)
+    # Clean zoomed inset over the dense Pareto frontier cluster (placed cleanly in open mid-right space, clear of M1a and B1b)
     m2_y = 100.0 * float(sys_d["M2"]["macro_acc"])
     if m2_y > 50.0:
-        axins = ax_l.inset_axes([0.44, 0.08, 0.53, 0.48])
+        axins = ax_l.inset_axes([0.53, 0.21, 0.45, 0.37])
         for keys, col, mk, _ in style_groups:
             xs = [float(sys_d[k]["mean_t_tot"]) for k in keys]
             ys = [100.0 * float(sys_d[k]["macro_acc"]) for k in keys]
             axins.scatter(xs, ys, color=col, marker=mk, s=40, zorder=3)
         axins.scatter([float(sys_d["M2"]["mean_t_tot"])], [m2_y], color=OKABE_ITO["green"], marker="D", s=64, edgecolor="#111111", lw=0.8, zorder=5)
         axins.scatter([float(oracle_s["mean_t_tot"])], [100.0 * float(oracle_s["macro_acc"])], color=OKABE_ITO["purple"], marker="*", s=92, zorder=4)
-        for ek, elbl, eoff in (("S1_B250", "s1", (-16, 6)), ("PromptRep_B0", "PR0", (-21, 3))):
+        for ek, elbl, eoff in (("S1_B250", "s1", (-16, 6)), ("PromptRep_B0", "PR0", (-6, 7))):
             if ek in ext_sys:
                 ex, ey = float(ext_sys[ek]["mean_t_tot"]), 100.0 * float(ext_sys[ek]["macro_acc"])
                 axins.scatter([ex], [ey], color="#D55E00", marker="v", s=50, edgecolor="#111111", lw=0.6, zorder=4)
@@ -2221,9 +2221,9 @@ def plot_fig1_pareto_frontier(
     ax_r.set_xticklabels(slice_short, rotation=14, ha="right", fontsize=8.3)
     ax_r.set_ylabel("Slice Accuracy (%)", fontsize=9.0)
     ax_r.tick_params(axis="y", labelsize=8.2)
-    ax_r.set_ylim(0, 108)
+    ax_r.set_ylim(0, 118)
     ax_r.set_title("(b) Per-Slice Accuracy Breakdown", fontsize=9.5)
-    ax_r.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=7.6)
+    ax_r.legend(loc="upper center", ncol=3, frameon=True, framealpha=0.94, fontsize=7.2, columnspacing=0.75, handletextpad=0.35)
 
     fig.tight_layout(pad=0.6)
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
@@ -2241,7 +2241,7 @@ def plot_fig2_bsr_sla(
     if not panel_models:
         panel_models = [next(iter(bundles))]
 
-    fig, axes = plt.subplots(1, len(panel_models), figsize=(5.3 * len(panel_models), 2.55), squeeze=False)
+    fig, axes = plt.subplots(1, len(panel_models), figsize=(5.3 * len(panel_models), 2.70), squeeze=False)
     budgets = ["64", "128", "256", "512", "1024", "2048"]
     x_idx = np.arange(len(budgets))
     curve_specs = [
@@ -2259,15 +2259,15 @@ def plot_fig2_bsr_sla(
             ys = [100.0 * float(bsr_dict.get(b, 0.0)) for b in budgets]
             ax.plot(x_idx, ys, color=col, linestyle=ls, marker=mk, linewidth=1.9, markersize=5.2, label=lbl)
         ax.axvline(x=2.0, color=OKABE_ITO["black"], linestyle=":", linewidth=1.15, alpha=0.8)
-        ax.text(2.06, 8.0, "$B=256$", fontsize=7.6, color="#333333", ha="left")
+        ax.text(2.07, 94.0, "$B=256$", fontsize=7.6, color="#333333", ha="left", va="top")
         ax.set_xticks(x_idx)
         ax.set_xticklabels(budgets, fontsize=8.3)
         ax.tick_params(axis="y", labelsize=8.2)
         ax.set_xlabel("Total-Token SLA Threshold $B$ (Tokens)", fontsize=8.8)
-        ax.set_ylabel("Budget-Constrained Success BSR($B$) (%)", fontsize=8.6)
-        ax.set_ylim(0, 105)
+        ax.set_ylabel("Budget Survival Rate BSR($B$) (%)", fontsize=8.2)
+        ax.set_ylim(0, 106)
         ax.set_title(f"{m_key.split('/')[-1]}", fontsize=9.4)
-        ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=7.4)
+        ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=7.3)
 
     fig.tight_layout(pad=0.55)
     fig.savefig(fig_path, format="pdf", bbox_inches="tight")
@@ -2570,7 +2570,7 @@ def plot_fig4_horizons_and_w7(
                     color=OKABE_ITO["blue"],
                     linestyle="-",
                     linewidth=1.55,
-                    label=f"Qwen3-4B 36L KV Evict ({q3_ev_v:.1f}%, ≡Strip)",
+                    label=f"Qwen3-4B 36L KV Evict ({q3_ev_v:.1f}%, cache-Strip)",
                 )
             if "B2a_post_anchor" in q3_diag:
                 q3_b2a_v = float(q3_diag["B2a_post_anchor"]["overall_recovery_pct"])
@@ -2592,7 +2592,7 @@ def plot_fig4_horizons_and_w7(
                     color=OKABE_ITO["orange"],
                     linestyle="-",
                     linewidth=1.55,
-                    label=f"SmolLM3 36L KV Evict ({d_ev_v:.1f}%, ≡Strip)",
+                    label=f"SmolLM3 36L KV Evict ({d_ev_v:.1f}%, cache-Strip)",
                 )
             if "B2a_post_anchor" in d_diag:
                 d_b2a_v = float(d_diag["B2a_post_anchor"]["overall_recovery_pct"])

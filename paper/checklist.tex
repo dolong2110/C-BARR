@@ -67,7 +67,7 @@
 \item {\bf Open access to data and code}
     \item[] Question: Does the paper provide open access to the data and code, with sufficient instructions to faithfully reproduce the main experimental results, as described in supplemental material?
     \item[] Answer: \answerYes{}
-    \item[] Justification: Anonymized source code, frozen SHA-256 dataset splits, GPU reproduction scripts covering all eight backbones (including \texttt{Qwen4-35B-A3B-FP8}, \texttt{Nemotron-Nano-9B-v2}, and \texttt{Qwen3-4B}), state surgeries, \textbf{M2-ZeroTok}/\textbf{M2-Adapt}, \texttt{MATH-500}, \texttt{IFBench}, external baselines/\texttt{PromptRep}, LLM-paraphrase stress, and 3-seed \texttt{R6}, unit tests, and compressed item-level generation caches enabling fast CPU regeneration of all statistical audits, auto-generated tables, and figures are provided in the anonymized supplementary archive (Appendix~\ref{app:repro}).
+    \item[] Justification: Anonymized source code, frozen SHA-256 dataset splits, GPU reproduction scripts covering all eight backbones (including \texttt{Qwen4-35B-A3B-FP8}, \texttt{Nemotron-Nano-9B-v2}, and \texttt{Qwen3-4B}), state surgeries, \textbf{M2-ZeroTok}/\textbf{M2-Adapt}, \texttt{MATH-500}, \texttt{IFBench}, external baselines/\texttt{PromptRep}, LLM-paraphrase stress, and 3-seed stochastic $T=0.6$ sweeps, unit tests, and compressed item-level generation caches enabling fast CPU regeneration of all statistical audits, auto-generated tables, and figures are provided in the anonymized supplementary archive (Appendix~\ref{app:repro}).
     \item[] Guidelines:
     \begin{itemize}
         \item The answer \answerNA{} means that paper does not include experiments requiring code.
