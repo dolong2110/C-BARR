@@ -1,6 +1,7 @@
 # C-BARR: Cascaded Budgeted Adaptive Reasoning Routing
 
 - Doc: [C-BARR](https://docs.google.com/document/d/1AGvSbhy1wJ5dkb957VBXWJH0DKigL5tvZquLPeps7KI).
+- Paper Hub & Review Comments: [paper.md](paper.md) | [Review Comments Google Doc (v0.9.20)](https://docs.google.com/document/d/1Mb3zMS5CKy3MZQKy5bOX3euoa0o4-22REcuww-ULgQE/edit).
 
 ## Overview
 
