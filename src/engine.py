@@ -735,6 +735,7 @@ class CBARRDualModeEngine:
         freeze_smollm3_date: str = "01 November 2026",
         temperature: float = 0.0,
         top_p: float = 1.0,
+        top_k: int = 0,
         presence_penalty: float = 0.0,
         sampling_seed: int = 42,
         local_files_only: bool = False,
@@ -747,6 +748,8 @@ class CBARRDualModeEngine:
             raise ValueError(f"temperature must be >= 0.0, got {temperature}")
         if not (0.0 < top_p <= 1.0):
             raise ValueError(f"top_p must lie in (0.0, 1.0], got {top_p}")
+        if int(top_k) < 0:
+            raise ValueError(f"top_k must be >= 0, got {top_k}")
         if stage2_bridge not in ("classic", "solve_first"):
             raise ValueError(
                 f"Unsupported stage2_bridge: {stage2_bridge!r}; choose 'classic' or 'solve_first'"
@@ -770,6 +773,7 @@ class CBARRDualModeEngine:
         self.reasoning_effort = norm_effort
         self.temperature = float(temperature)
         self.top_p = float(top_p)
+        self.top_k = int(top_k)
         self.presence_penalty = float(presence_penalty)
         self.sampling_seed = int(sampling_seed)
 
@@ -966,6 +970,7 @@ class CBARRDualModeEngine:
             gen_kwargs["past_key_values"] = past_key_values
         temperature = float(getattr(self, "temperature", 0.0))
         top_p = float(getattr(self, "top_p", 1.0))
+        top_k = int(getattr(self, "top_k", 0))
         presence_penalty = float(getattr(self, "presence_penalty", 0.0))
         sampling_seed = int(getattr(self, "sampling_seed", 42))
         if temperature > 0.0:
@@ -975,6 +980,8 @@ class CBARRDualModeEngine:
             gen_kwargs["do_sample"] = True
             gen_kwargs["temperature"] = temperature
             gen_kwargs["top_p"] = top_p
+            if top_k > 0:
+                gen_kwargs["top_k"] = top_k
             if presence_penalty != 0.0:
                 gen_kwargs["logits_processor"] = LogitsProcessorList(
                     [PresencePenaltyLogitsProcessor(prompt_len_for_penalty, presence_penalty)]

@@ -360,7 +360,9 @@ def calibrate_regime_adaptive_policy(
                 )
             best_plan_tier = max(plan_scores, key=lambda t: (t[0], t[1]))[2]
 
-    # Zero-leakage dev_60 calibration of zero-token state surgery vs text turn-bridging
+    # Zero-leakage dev_60 calibration of zero-token state surgery vs text turn-bridging.
+    # Note: dev_60 holds 0 ifeval_conflict items (test-only composite slice), so only
+    # use_state_plan and use_state_prec are calibrated on dev_60; use_state_conf stays False.
     use_state_plan = False
     use_state_conf = False
     use_state_prec = False
@@ -369,12 +371,6 @@ def calibrate_regime_adaptive_policy(
             r for r in dev_rows
             if run_gate1_lexical(r["item"]["prompt"]).phi_plan == 1
             and run_gate1_lexical(r["item"]["prompt"]).phi_prec == 0
-            and isinstance((dev_ext_by_uid.get(str(r["item"]["uid"])) or {}).get("state_zero_tok"), dict)
-        ]
-        conf_dev = [
-            r for r in dev_rows
-            if run_gate1_lexical(r["item"]["prompt"]).phi_plan == 1
-            and run_gate1_lexical(r["item"]["prompt"]).phi_prec == 1
             and isinstance((dev_ext_by_uid.get(str(r["item"]["uid"])) or {}).get("state_zero_tok"), dict)
         ]
         prec_dev = [
@@ -395,28 +391,6 @@ def calibrate_regime_adaptive_policy(
                 ])
             )
             use_state_plan = st_acc > base_acc
-        if conf_dev:
-            st_acc_c = float(
-                np.mean([
-                    int(
-                        (
-                            dev_ext_by_uid[str(r["item"]["uid"])].get("state_zero_tok_conv_kv")
-                            if is_hybrid and isinstance(dev_ext_by_uid[str(r["item"]["uid"])].get("state_zero_tok_conv_kv"), dict)
-                            else dev_ext_by_uid[str(r["item"]["uid"])]["state_zero_tok"]
-                        )["z"]
-                    )
-                    for r in conf_dev
-                ])
-            )
-            base_acc_c = float(
-                np.mean([
-                    int(
-                        (r["m2_b128"] if is_concise else (dev_ext_by_uid[str(r["item"]["uid"])].get("m2_b512") or r["m2_b128"]))["z"]
-                    )
-                    for r in conf_dev
-                ])
-            )
-            use_state_conf = st_acc_c > base_acc_c
         if prec_dev:
             st_acc_p = float(np.mean([int(dev_ext_by_uid[str(r["item"]["uid"])]["state_zero_tok"]["z"]) for r in prec_dev]))
             base_acc_p = float(np.mean([int((r["m2_b128"] if use_prec_bridge else r["b0"])["z"]) for r in prec_dev]))

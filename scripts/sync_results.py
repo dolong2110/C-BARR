@@ -50,6 +50,11 @@ COMPACT_CACHE_NAMES: tuple[str, ...] = (
     "ext_math500_cache.jsonl",
     "ext_external_baselines_cache.jsonl",
     "ext_promptrep_comp_cache.jsonl",
+    "ext_review_forced_close_cache.jsonl",
+    "ext_review_counterfactual_cache.jsonl",
+    "ext_review_surgery_retention_cache.jsonl",
+    "ext_review_strict341_alpha_cache.jsonl",
+    "ext_review_official_sampling_cache.jsonl",
 )
 
 MODEL_SUMMARY_FILES: tuple[str, ...] = (
@@ -69,11 +74,17 @@ MODEL_SUMMARY_FILES: tuple[str, ...] = (
     "ext_m2_state_adaptive.json",
     "ext_math500_eval.json",
     "ext_external_baselines.json",
+    "ext_review_forced_close.json",
+    "ext_review_counterfactual.json",
+    "ext_review_surgery_retention.json",
+    "ext_review_strict341_alpha.json",
+    "ext_review_official_sampling.json",
     "run_manifest.json",
 )
 
 PHASE7_FILES: tuple[str, ...] = (
     "stats_summary.json",
+    "cpu_review_audit.json",
     "paper_tables.tex",
     "PAPER_WRITING_DIGEST.md",
     "PAPER_QUALITATIVE_EXAMPLES.md",

@@ -1127,7 +1127,7 @@ def generate_latex_table_parts(
         "% Table 2: Cross-Scale 4-Regime Flip Audit, Loop Pathology, and C-BARR Recovery",
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{Cross-scale 4-regime disagreement audit (\textbf{B0} vs.\ \textbf{B1b} on $N=450$), 4-gram loop rate, budget exhaustion rate ($B=2048$), unconstrained slice macro-accuracy (\textbf{B0}, \textbf{B1b}, \textbf{M2}), and \textbf{M2} token savings vs.\ \textbf{B1b} (all rates and accuracies in \%).}",
+        r"\caption{Cross-scale 4-regime disagreement audit (\textbf{B0} vs.\ \textbf{B1b} on $N=450$), 4-gram loop rate, budget exhaustion rate ($B=2048$), unconstrained slice macro-accuracy (\textbf{B0}, \textbf{B1b}, \textbf{M2}; highest per row in \textbf{bold}), and \textbf{M2} token savings vs.\ \textbf{B1b} (all rates and accuracies in \%).}",
         r"\label{tab:scale_and_pathology}",
         r"\resizebox{\textwidth}{!}{%",
         r"{\setlength{\tabcolsep}{4pt}",
@@ -1164,14 +1164,18 @@ def generate_latex_table_parts(
         b1b_s = rep["systems"]["B1b"]
         m2_s = rep["systems"]["M2"]
         sav = 100.0 * (1.0 - float(m2_s["mean_t_tot"]) / max(1e-6, float(b1b_s["mean_t_tot"])))
-        m2_macro_str = _fmt_pct(m2_s["macro_acc"])
-        if float(m2_s["macro_acc"]) >= float(b1b_s["macro_acc"]):
-            m2_macro_str = rf"\textbf{{{m2_macro_str}}}"
+        b0_v = float(b0_s["macro_acc"])
+        b1b_v = float(b1b_s["macro_acc"])
+        m2_v = float(m2_s["macro_acc"])
+        row_best = max(b0_v, b1b_v, m2_v)
+        b0_macro_str = rf"\textbf{{{_fmt_pct(b0_v)}}}" if abs(b0_v - row_best) < 1e-9 else _fmt_pct(b0_v)
+        b1b_macro_str = rf"\textbf{{{_fmt_pct(b1b_v)}}}" if abs(b1b_v - row_best) < 1e-9 else _fmt_pct(b1b_v)
+        m2_macro_str = rf"\textbf{{{_fmt_pct(m2_v)}}}" if abs(m2_v - row_best) < 1e-9 else _fmt_pct(m2_v)
         t2_lines.append(
             f"{tex_name} & {mixer} & {_fmt_pct(o4['helped_rate'])} & {_fmt_pct(o4['hurt_rate'])} & "
             f"{_fmt_pct(b1b_s['loop_rate'])} & {_fmt_pct(b1b_s['exhaust_rate'])} & "
-            f"{_fmt_pct(m2_s['loop_rate'])} & {_fmt_pct(b0_s['macro_acc'])} & "
-            f"{_fmt_pct(b1b_s['macro_acc'])} & {m2_macro_str} & {sav:.1f} \\\\"
+            f"{_fmt_pct(m2_s['loop_rate'])} & {b0_macro_str} & "
+            f"{b1b_macro_str} & {m2_macro_str} & {sav:.1f} \\\\"
         )
     t2_lines.extend([r"\bottomrule", r"\end{tabular}}}", r"\end{table}"])
 
@@ -1283,9 +1287,8 @@ def generate_latex_table_parts(
         pooled_footer = (
             f" Pooled{scope_s}: "
             f"\\textbf{{C-Strip}} $= {pa1.get('pct', 0.0):.1f}\\%$ ({pa1.get('k', 0)}/{pa1.get('n', 0)}), "
-            f"\\textbf{{C-Post}} $= {pb2a.get('pct', 0.0):.1f}\\%$ ({pb2a.get('k', 0)}/{pb2a.get('n', 0)}), "
-            + (f"$p_{{\\text{{mid}},\\text{{Post vs Strip}}}}={_fmt_p_tex(mc_p)}$, " if mc_p is not None else "")
-            + (f"$p_{{\\text{{mid}},\\text{{Post vs B1b}}}}={_fmt_p_tex(mc_b)}$." if mc_b is not None else "")
+            f"\\textbf{{C-Post}} $= {pb2a.get('pct', 0.0):.1f}\\%$ ({pb2a.get('k', 0)}/{pb2a.get('n', 0)})"
+            + (f" ($p_{{\\text{{mid}},\\text{{Post vs Strip}}}}={_fmt_p_tex(mc_p)}$)." if mc_p is not None else ".")
         )
 
     def _d_cell_fmt(s: str, bold: bool) -> str:
@@ -1298,7 +1301,7 @@ def generate_latex_table_parts(
             r"% Table 3: Section 7 Causal Diagnostic Control on E_hurt",
             r"\begin{table}[t]",
             r"\centering",
-            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$; Inhibition/Structural sub-rates) on held-out IFEval ``Hurt'' prompts ($E_{{\text{{hurt}}}}$) across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}, $63.8\%$ exh.), low-exhaustion hybrid MoE (\texttt{{Qwen4-35B-A3B-FP8}}, $5.3\%$ exh.), same-family dense (\texttt{{Qwen3-4B}}), and cross-family dense (\texttt{{SmolLM3-3B}}). \textbf{{C-Close}} ($\alpha=0$ clean \texttt{{</think>}} closure without bridge; ``--'' on dense models) isolates exhaustion closure vs.\ recency (\textbf{{C-Post}} $-$ \textbf{{C-Close}}: $+2.9$\,pp on \texttt{{Q3.5-4B}}, $+12.8$\,pp on \texttt{{Qwen4}}); focal \textbf{{C-Post}} row in bold (not column maxima).{pooled_footer}}}",
+            rf"\caption{{Strict prompt-level recovery (\% and exact $k/n$; Inhibition/Structural sub-rates) on held-out IFEval ``Hurt'' prompts ($E_{{\text{{hurt}}}}$) across hybrid DeltaNet (\texttt{{Qwen3.5-4B}}, $63.8\%$ exh.), low-exhaustion hybrid MoE (\texttt{{Qwen4-35B-A3B-FP8}}, $5.3\%$ exh.), same-family dense (\texttt{{Qwen3-4B}}), and cross-family dense (\texttt{{SmolLM3-3B}}). \textbf{{C-Close}} ($\alpha=0$ clean \texttt{{</think>}} closure without bridge; ``--'' on dense models) separates exhaustion closure from post-closure recency (\textbf{{C-Post}} vs.\ \textbf{{C-Close}}: $+3.0$\,pp [$14\!:\!4$, $p_{{\text{{exact}}}}=0.031$] on \texttt{{Q3.5-4B}}, $+12.8$\,pp [$16\!:\!6$, $p_{{\text{{exact}}}}=0.052$] on \texttt{{Qwen4}}); focal \textbf{{C-Post}} row in bold (not column maxima).{pooled_footer}}}",
             r"\label{tab:diagnostic_control}",
             r"\resizebox{\textwidth}{!}{%",
             r"{\setlength{\tabcolsep}{3.0pt}",
@@ -1607,7 +1610,7 @@ def generate_latex_table_parts(
                     for a_k in sorted(bl["alphas"], key=lambda x: float(x)):
                         ad = bl["alphas"][a_k]
                         cond_str = (
-                            r"KV evict (all 36L; cache-space C-Strip)"
+                            r"KV evict (all 36L; cache-space analogue)"
                             if b_key == "ext_deltanet_blend_evict_kv"
                             else f"$\\alpha = {float(ad['alpha']):.2f}$"
                         )
@@ -1765,16 +1768,18 @@ def generate_latex_table_parts(
             ood = ood_map[m_id]
             m_short = _tex_escape_tt(str(m_id).split("/")[-1])
             syss = ood.get("systems", {})
+            mc_b0 = ood.get("mcnemar", {}).get("M2_vs_B0", {})
             mc_b1b = ood.get("mcnemar", {}).get("M2_vs_B1b", {})
             for v_k in ("B0", "B1b", "M2"):
                 vs = syss.get(v_k)
                 if not isinstance(vs, dict) or not vs.get("n"):
                     continue
-                stat_col = (
-                    f"$p_{{\\text{{exact}}}}={_fmt_p_tex(float(mc_b1b.get('p_exact', 1.0)))}$ (vs.\\ B1b)"
-                    if v_k == "M2" and mc_b1b
-                    else f"$N={int(vs.get('n', 0))}$"
-                )
+                if v_k == "M2" and (mc_b0 or mc_b1b):
+                    p0_s = f"B0: ${_fmt_p_tex(float(mc_b0.get('p_exact', 1.0)))}$" if mc_b0 else ""
+                    p1_s = f"B1b: ${_fmt_p_tex(float(mc_b1b.get('p_exact', 1.0)))}$" if mc_b1b else ""
+                    stat_col = f"$p_{{\\text{{exact}}}}$ ({', '.join(x for x in (p0_s, p1_s) if x)})"
+                else:
+                    stat_col = f"$N={int(vs.get('n', 0))}$"
                 # Compute exact unrounded U_0.05 (%) from pass count & mean tokens to avoid double-rounding drift
                 n_ifb = int(vs.get("n", 0))
                 if n_ifb > 0 and "prompt_pass" in vs and "mean_t_tot" in vs:
@@ -2134,8 +2139,8 @@ def plot_fig1_pareto_frontier(
         )
     aux_d = rep.get("auxiliary_systems") if isinstance(rep.get("auxiliary_systems"), dict) else {}
     for aux_k, aux_lbl, aux_mk, aux_col in (
-        ("M2_Prec", "M2-Prec (Follow-up)", "X", OKABE_ITO["blue"]),
-        ("M2_B512", "M2-512 (Follow-up)", "P", OKABE_ITO["yellow"]),
+        ("M2_Prec", "M2-Prec (ext.)", "X", OKABE_ITO["blue"]),
+        ("M2_B512", "M2-512 (ext.)", "P", OKABE_ITO["yellow"]),
     ):
         if aux_k in aux_d:
             ax_l.scatter(
@@ -2150,44 +2155,71 @@ def plot_fig1_pareto_frontier(
                 zorder=5,
             )
 
+    # Add B0-to-B1b linear mixture baseline line in panel (a)
+    ax_l.plot(
+        [float(sys_d["B0"]["mean_t_tot"]), float(sys_d["B1b"]["mean_t_tot"])],
+        [100.0 * float(sys_d["B0"]["macro_acc"]), 100.0 * float(sys_d["B1b"]["macro_acc"])],
+        color=OKABE_ITO["grey"],
+        linestyle="--",
+        linewidth=1.0,
+        alpha=0.65,
+        label="B0–B1b mix",
+        zorder=2,
+    )
     ax_l.set_xlim(180, 1840)
-    ax_l.set_ylim(21, 100)
+    ax_l.set_ylim(21, 102)
     ax_l.set_xlabel(r"Mean Generated + Injected Tokens ($\overline{T}_{\mathrm{tot}}$)", fontsize=9.0)
     ax_l.set_ylabel("Macro Accuracy (%)", fontsize=9.0)
     ax_l.tick_params(labelsize=8.2)
     ax_l.set_title(f"(a) Accuracy vs. Token Budget ({t_key.split('/')[-1]})", fontsize=9.5)
-    ax_l.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=6.6, ncol=2, columnspacing=0.6, handletextpad=0.3)
+    ax_l.legend(
+        loc="upper right",
+        frameon=True,
+        framealpha=0.92,
+        fontsize=5.8,
+        ncol=2,
+        columnspacing=0.55,
+        handletextpad=0.28,
+        labelspacing=0.18,
+        borderpad=0.25,
+    )
 
-    # Clean zoomed inset over the dense Pareto frontier cluster (placed cleanly in open mid-right space, clear of M1a and B1b)
+    # Clean zoomed inset over the dense Pareto frontier cluster (placed cleanly in open mid-right space, clear of legend and B1b)
     m2_y = 100.0 * float(sys_d["M2"]["macro_acc"])
     if m2_y > 50.0:
-        axins = ax_l.inset_axes([0.53, 0.21, 0.45, 0.37])
+        axins = ax_l.inset_axes([0.51, 0.17, 0.47, 0.34])
+        b0_x_ins = float(sys_d["B0"]["mean_t_tot"])
+        b0_y_ins = 100.0 * float(sys_d["B0"]["macro_acc"])
+        iso_xs = np.linspace(270.0, 575.0, 40)
+        iso_ys = b0_y_ins + 0.02 * (iso_xs - b0_x_ins)  # U_0.05 iso-utility slope (+5 pp / 250 tok)
+        axins.plot(iso_xs, iso_ys, color="#777777", linestyle=":", linewidth=0.95, alpha=0.8, zorder=2)
+        axins.text(485.0, b0_y_ins + 0.02 * (485.0 - b0_x_ins) + 1.35, r"$U_{0.05}=\mathrm{B0}$", fontsize=5.8, color="#555555")
         for keys, col, mk, _ in style_groups:
             xs = [float(sys_d[k]["mean_t_tot"]) for k in keys]
             ys = [100.0 * float(sys_d[k]["macro_acc"]) for k in keys]
-            axins.scatter(xs, ys, color=col, marker=mk, s=40, zorder=3)
-        axins.scatter([float(sys_d["M2"]["mean_t_tot"])], [m2_y], color=OKABE_ITO["green"], marker="D", s=64, edgecolor="#111111", lw=0.8, zorder=5)
-        axins.scatter([float(oracle_s["mean_t_tot"])], [100.0 * float(oracle_s["macro_acc"])], color=OKABE_ITO["purple"], marker="*", s=92, zorder=4)
-        for ek, elbl, eoff in (("S1_B250", "s1", (-16, 6)), ("PromptRep_B0", "PR0", (-6, 7))):
+            axins.scatter(xs, ys, color=col, marker=mk, s=38, zorder=3)
+        axins.scatter([float(sys_d["M2"]["mean_t_tot"])], [m2_y], color=OKABE_ITO["green"], marker="D", s=60, edgecolor="#111111", lw=0.8, zorder=5)
+        axins.scatter([float(oracle_s["mean_t_tot"])], [100.0 * float(oracle_s["macro_acc"])], color=OKABE_ITO["purple"], marker="*", s=88, zorder=4)
+        for ek, elbl, eoff in (("S1_B250", "s1", (-8, -11)), ("PromptRep_B0", "PR0", (-6, 7))):
             if ek in ext_sys:
                 ex, ey = float(ext_sys[ek]["mean_t_tot"]), 100.0 * float(ext_sys[ek]["macro_acc"])
-                axins.scatter([ex], [ey], color="#D55E00", marker="v", s=50, edgecolor="#111111", lw=0.6, zorder=4)
-                axins.annotate(elbl, (ex, ey), xytext=eoff, textcoords="offset points", fontsize=6.8, color="#A83800", fontweight="bold")
+                axins.scatter([ex], [ey], color="#D55E00", marker="v", s=46, edgecolor="#111111", lw=0.6, zorder=4)
+                axins.annotate(elbl, (ex, ey), xytext=eoff, textcoords="offset points", fontsize=6.6, color="#A83800", fontweight="bold")
         for aux_k, aux_lbl, aux_mk, aux_col, aux_off in (
-            ("M2_Prec", "M2-Prec", "X", OKABE_ITO["blue"], (6, 5)),
-            ("M2_B512", "M2-512", "P", OKABE_ITO["yellow"], (6, 2)),
+            ("M2_Prec", "M2-Prec", "X", OKABE_ITO["blue"], (5, 5)),
+            ("M2_B512", "M2-512", "P", OKABE_ITO["yellow"], (-14, -11)),
         ):
             if aux_k in aux_d:
                 ax_x, ax_y = float(aux_d[aux_k]["mean_t_tot"]), 100.0 * float(aux_d[aux_k]["macro_acc"])
-                axins.scatter([ax_x], [ax_y], color=aux_col, marker=aux_mk, s=52, edgecolor="#111111", lw=0.7, zorder=5)
-                axins.annotate(aux_lbl, (ax_x, ax_y), xytext=aux_off, textcoords="offset points", fontsize=6.8)
+                axins.scatter([ax_x], [ax_y], color=aux_col, marker=aux_mk, s=48, edgecolor="#111111", lw=0.7, zorder=5)
+                axins.annotate(aux_lbl, (ax_x, ax_y), xytext=aux_off, textcoords="offset points", fontsize=6.5)
         inset_ann = [
             ("Oracle", float(oracle_s["mean_t_tot"]), 100.0 * float(oracle_s["macro_acc"]), (8, -3), False),
             ("B0", float(sys_d["B0"]["mean_t_tot"]), 100.0 * float(sys_d["B0"]["macro_acc"]), (-15, -10), False),
-            ("B2a", float(sys_d["B2a"]["mean_t_tot"]), 100.0 * float(sys_d["B2a"]["macro_acc"]), (6, -6), False),
-            ("B1a", float(sys_d["B1a"]["mean_t_tot"]), 100.0 * float(sys_d["B1a"]["macro_acc"]), (6, -4), False),
-            ("M2-Pre", float(sys_d["M2_Pre"]["mean_t_tot"]), 100.0 * float(sys_d["M2_Pre"]["macro_acc"]), (6, -8), False),
-            ("M2", float(sys_d["M2"]["mean_t_tot"]), m2_y, (-5, 8), True),
+            ("B2a", float(sys_d["B2a"]["mean_t_tot"]), 100.0 * float(sys_d["B2a"]["macro_acc"]), (5, -6), False),
+            ("B1a", float(sys_d["B1a"]["mean_t_tot"]), 100.0 * float(sys_d["B1a"]["macro_acc"]), (5, -4), False),
+            ("M2-Pre", float(sys_d["M2_Pre"]["mean_t_tot"]), 100.0 * float(sys_d["M2_Pre"]["macro_acc"]), (5, -8), False),
+            ("M2", float(sys_d["M2"]["mean_t_tot"]), m2_y, (-11, 8), True),
         ]
         for lbl_i, xi, yi, off_i, bold_i in inset_ann:
             axins.annotate(
@@ -2195,13 +2227,13 @@ def plot_fig1_pareto_frontier(
                 (xi, yi),
                 xytext=off_i,
                 textcoords="offset points",
-                fontsize=6.9,
+                fontsize=6.7,
                 fontweight="bold" if bold_i else "normal",
             )
-        axins.set_xlim(270, 565)
-        axins.set_ylim(79.5, 96.2)
-        axins.tick_params(labelsize=6.8)
-        axins.set_title("Pareto frontier zoom", fontsize=7.2, pad=2)
+        axins.set_xlim(270, 575)
+        axins.set_ylim(79.0, 96.5)
+        axins.tick_params(labelsize=6.6)
+        axins.set_title("Pareto frontier zoom", fontsize=6.8, pad=2)
         axins.grid(True, alpha=0.25, linewidth=0.5)
         ax_l.indicate_inset_zoom(axins, edgecolor="#555555", alpha=0.55, linewidth=0.8)
 
@@ -2570,7 +2602,7 @@ def plot_fig4_horizons_and_w7(
                     color=OKABE_ITO["blue"],
                     linestyle="-",
                     linewidth=1.55,
-                    label=f"Qwen3-4B 36L KV Evict ({q3_ev_v:.1f}%, cache-Strip)",
+                    label=f"Qwen3-4B 36L KV Evict ({q3_ev_v:.1f}%, cache analogue)",
                 )
             if "B2a_post_anchor" in q3_diag:
                 q3_b2a_v = float(q3_diag["B2a_post_anchor"]["overall_recovery_pct"])
@@ -2592,7 +2624,7 @@ def plot_fig4_horizons_and_w7(
                     color=OKABE_ITO["orange"],
                     linestyle="-",
                     linewidth=1.55,
-                    label=f"SmolLM3 36L KV Evict ({d_ev_v:.1f}%, cache-Strip)",
+                    label=f"SmolLM3 36L KV Evict ({d_ev_v:.1f}%, cache analogue)",
                 )
             if "B2a_post_anchor" in d_diag:
                 d_b2a_v = float(d_diag["B2a_post_anchor"]["overall_recovery_pct"])

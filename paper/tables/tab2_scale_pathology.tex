@@ -2,7 +2,7 @@
 % Table 2: Cross-Scale 4-Regime Flip Audit, Loop Pathology, and C-BARR Recovery
 \begin{table}[t]
 \centering
-\caption{Cross-scale 4-regime disagreement audit (\textbf{B0} vs.\ \textbf{B1b} on $N=450$), 4-gram loop rate, budget exhaustion rate ($B=2048$), unconstrained slice macro-accuracy (\textbf{B0}, \textbf{B1b}, \textbf{M2}), and \textbf{M2} token savings vs.\ \textbf{B1b} (all rates and accuracies in \%).}
+\caption{Cross-scale 4-regime disagreement audit (\textbf{B0} vs.\ \textbf{B1b} on $N=450$), 4-gram loop rate, budget exhaustion rate ($B=2048$), unconstrained slice macro-accuracy (\textbf{B0}, \textbf{B1b}, \textbf{M2}; highest per row in \textbf{bold}), and \textbf{M2} token savings vs.\ \textbf{B1b} (all rates and accuracies in \%).}
 \label{tab:scale_and_pathology}
 \resizebox{\textwidth}{!}{%
 {\setlength{\tabcolsep}{4pt}
@@ -13,12 +13,12 @@
 \texttt{Qwen3.5-0.8B} & 18 DeltaNet + 6 Attn & 0.4 & 52.7 & 96.4 & 96.0 & 16.7 & 52.8 & 2.7 & \textbf{53.6} & 78.2 \\
 \texttt{Qwen3.5-2B} & 18 DeltaNet + 6 Attn & 1.1 & 52.7 & 82.4 & 80.2 & 7.6 & 67.7 & 13.7 & \textbf{69.6} & 79.7 \\
 \texttt{Qwen3.5-4B} & 24 DeltaNet + 8 Attn & 0.2 & 50.2 & 58.4 & 63.8 & 2.7 & 84.8 & 30.2 & \textbf{85.2} & 79.2 \\
-\texttt{Qwen3.5-9B} & 24 DeltaNet + 8 Attn & 0.7 & 43.6 & 51.3 & 53.1 & 2.4 & 87.9 & 38.8 & \textbf{86.2} & 77.2 \\
+\texttt{Qwen3.5-9B} & 24 DeltaNet + 8 Attn & 0.7 & 43.6 & 51.3 & 53.1 & 2.4 & \textbf{87.9} & 38.8 & 86.2 & 77.2 \\
 \texttt{Qwen4-35B-A3B-FP8} & 30 DeltaNet + 10 QSA (MoE-FP8) & 8.0 & 7.6 & 6.9 & 5.3 & 1.1 & 83.3 & 80.8 & \textbf{85.1} & 42.9 \\
-\texttt{Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn & 4.4 & 17.1 & 21.1 & 16.7 & 3.3 & 85.9 & 64.6 & \textbf{83.7} & 72.1 \\
+\texttt{Nemotron-Nano-9B-v2} & Hybrid Mamba-2 + Attn & 4.4 & 17.1 & 21.1 & 16.7 & 3.3 & \textbf{85.9} & 64.6 & 83.7 & 72.1 \\
 \midrule
-\texttt{Qwen3-4B} & 36 Full GQA (Same-Family) & 3.6 & 18.0 & 51.1 & 16.2 & 4.7 & 82.3 & 69.6 & \textbf{82.3} & 73.0 \\
-\texttt{SmolLM3-3B} & 36 Full GQA (3:1 NoPE) & 13.6 & 9.6 & 32.0 & 11.3 & 9.6 & 67.2 & 69.4 & 68.5 & 62.0 \\
+\texttt{Qwen3-4B} & 36 Full GQA (Same-Family) & 3.6 & 18.0 & 51.1 & 16.2 & 4.7 & \textbf{82.3} & 69.6 & \textbf{82.3} & 73.0 \\
+\texttt{SmolLM3-3B} & 36 Full GQA (3:1 NoPE) & 13.6 & 9.6 & 32.0 & 11.3 & 9.6 & 67.2 & \textbf{69.4} & 68.5 & 62.0 \\
 \bottomrule
 \end{tabular}}}
 \end{table}

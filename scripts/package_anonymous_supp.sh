@@ -40,7 +40,7 @@ done
 # 3. Compressed item-level caches & JSON summaries for fast CPU verification
 if [ -d "${ROOT_DIR}/outputs" ]; then
   mkdir -p "${STAGE_DIR}/outputs"
-  for f in stats_summary.json paper_tables.tex PAPER_WRITING_DIGEST.md; do
+  for f in stats_summary.json cpu_review_audit.json paper_tables.tex PAPER_WRITING_DIGEST.md; do
     if [ -f "${ROOT_DIR}/outputs/${f}" ]; then
       cp "${ROOT_DIR}/outputs/${f}" "${STAGE_DIR}/outputs/${f}"
     fi

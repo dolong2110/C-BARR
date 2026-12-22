@@ -110,8 +110,10 @@ def extract_math_candidate(text: str) -> str:
 
 def _normalize_latex_expr(expr: str) -> str:
     s = str(expr or "").strip()
-    s = s.replace("$", "").strip()
-    s = re.sub(r"\\(?:left|right|!|,|;|quad|qquad|displaystyle)\b", "", s)
+    s = s.replace("\\$", "").replace("$", "").strip()
+    s = s.replace("{,}", ",")
+    s = re.sub(r"\\(?:left|right|quad|qquad|displaystyle)\b", "", s)
+    s = re.sub(r"\\[,!; ]", "", s)
     s = re.sub(r"\\(?:text|mathrm|textbf|mbox|operatorname)\s*\{([^{}]*)\}", r"\1", s)
     s = s.replace("\\dfrac", "\\frac").replace("\\tfrac", "\\frac")
     s = re.sub(r"\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}", r"(\1)/(\2)", s)
@@ -161,6 +163,9 @@ def grade_math500_answer(pred_text: str, gold_answer: str) -> bool:
         return False
     n_pred = _normalize_latex_expr(cand)
     n_gold = _normalize_latex_expr(gold_answer)
+    # Strip boxed variable assignments like "\boxed{x = 4}" when gold is a bare value "4"
+    if "=" not in n_gold:
+        n_pred = re.sub(r"^[a-zA-Z]=", "", n_pred)
     if not n_pred or not n_gold:
         return False
     if n_pred == n_gold or n_pred.lower() == n_gold.lower():
@@ -425,8 +430,36 @@ def summarize_math500_rows(
     calib_source: str,
 ) -> dict[str, Any]:
     items = [r["item"] for r in rows]
-    sys_runs: dict[str, list[dict[str, Any]]] = {"B0": [], "B1b": [], "M2_250": [], "M2_Adapt": []}
+    # Re-evaluate cached answers uniformly without mutating caller rows
+    # (fixes LaTeX thin-space/currency/variable-assignment grading such as \boxed{x=4}, \,, \$, {,}).
+    norm_rows: list[dict[str, Any]] = []
+    raw_vs_norm_flips: dict[str, int] = {k: 0 for k in ("b0", "b1b", "fast_done", "m2_b250", "m2_b512", "m2_b1024")}
     for r in rows:
+        nr = dict(r)
+        gold = str(r["item"].get("gold", r["item"].get("answer", "")))
+        for rk in ("b0", "b1b", "fast_done", "m2_b250", "m2_b512", "m2_b1024"):
+            rec = r.get(rk)
+            if isinstance(rec, dict) and "a_final" in rec:
+                rec_copy = dict(rec)
+                raw_ok = int(bool(rec.get("z", 0)))
+                ok = int(bool(raw_ok) or grade_math500_answer(str(rec.get("a_final", "")), gold))
+                if ok and not raw_ok:
+                    raw_vs_norm_flips[rk] += 1
+                rec_copy["z"] = ok
+                rec_copy["correct"] = bool(ok)
+                nr[rk] = rec_copy
+        norm_rows.append(nr)
+
+    sys_runs: dict[str, list[dict[str, Any]]] = {
+        "B0": [],
+        "B1b": [],
+        "M2_250": [],
+        "s1_512": [],
+        "s1_1024": [],
+        "M2_Adapt": [],
+    }
+    tier_counts: dict[str, int] = {"B0_fast": 0, "B512": 0, "B1024": 0}
+    for r in norm_rows:
         g1 = run_gate1_lexical(r["item"]["prompt"])
         probe = r["probe"]
         p_esc = score_gate2_probability(g1, probe, params)
@@ -436,23 +469,28 @@ def summarize_math500_rows(
         esc_250 = (p_esc >= params.tau_prob) or (i_in == 1)
         m2_250 = _merge_probe_slow(probe, r["m2_b250"]) if esc_250 else r["fast_done"]
 
-        # M2_Adapt: fast-exits immediately if the 32-token non-thinking probe already finished with EOS
-        # and zero Thinking Inertia; otherwise escalates tiered thinking (B=512 -> B=1024) by prefix signals.
+        # M2_Adapt_Math (simplified exact equivalent with dead branches removed):
+        # (1) Fast-exit iff 32-tok probe hit EOS with I_inertia=0 and H_max < 0.85;
+        # (2) Escalate to B=1024 iff I_inertia=1 or H_max >= 0.60 or (not EOS and |x| >= 220);
+        # (3) Otherwise escalate to B=512 (remaining non-EOS short low-entropy probes).
         hit_eos = bool(probe.get("hit_eos", False))
         m2_512_rec = r.get("m2_b512") or r["m2_b250"]
         prompt_len = len(str(r["item"].get("prompt", "")))
         if hit_eos and i_in == 0 and h_max < 0.85:
             m2_ad = r["fast_done"]
+            tier_counts["B0_fast"] += 1
         elif i_in == 1 or h_max >= 0.60 or (not hit_eos and prompt_len >= 220):
             m2_ad = _merge_probe_slow(probe, r["m2_b1024"])
-        elif not hit_eos or h_max >= 0.35 or p_esc >= params.tau_prob:
-            m2_ad = _merge_probe_slow(probe, m2_512_rec)
+            tier_counts["B1024"] += 1
         else:
-            m2_ad = r["fast_done"]
+            m2_ad = _merge_probe_slow(probe, m2_512_rec)
+            tier_counts["B512"] += 1
 
         sys_runs["B0"].append(r["b0"])
         sys_runs["B1b"].append(r["b1b"])
         sys_runs["M2_250"].append(m2_250)
+        sys_runs["s1_512"].append(m2_512_rec)
+        sys_runs["s1_1024"].append(r["m2_b1024"])
         sys_runs["M2_Adapt"].append(m2_ad)
 
     systems_out: dict[str, Any] = {}
@@ -481,8 +519,10 @@ def summarize_math500_rows(
 
     z_map = {k: [int(x["z"]) for x in v] for k, v in sys_runs.items()}
     mcnemar_out: dict[str, Any] = {}
-    for cand in ("M2_250", "M2_Adapt"):
-        for base in ("B0", "B1b"):
+    for cand in ("M2_250", "s1_1024", "M2_Adapt"):
+        for base in ("B0", "B1b", "s1_1024"):
+            if cand == base:
+                continue
             mc = exact_and_midp_mcnemar(z_map[base], z_map[cand])
             d_mean, ci_lo, ci_hi = paired_bootstrap_diff_ci(
                 np.asarray(z_map[base], dtype=np.float64),
@@ -498,13 +538,26 @@ def summarize_math500_rows(
                 * (1.0 - float(systems_out[cand]["mean_t_tot"]) / max(1.0, float(systems_out[base]["mean_t_tot"]))),
             }
 
+    natural_close_pct = {
+        rk: 100.0 * float(
+            np.mean([
+                int(not bool((r.get(rk) or {}).get("think_exhausted", False)) and not bool((r.get(rk) or {}).get("forced_close", False)))
+                for r in norm_rows
+                if isinstance(r.get(rk), dict)
+            ] or [0])
+        )
+        for rk in ("b1b", "m2_b250", "m2_b512", "m2_b1024")
+    }
     prov = get_version_provenance(ROOT)
     return {
         "model": model_id,
         "code_version": prov["code_version"],
         "git_rev": prov["git_rev"],
         "calibration_source": calib_source,
-        "n_problems": len(rows),
+        "n_problems": len(norm_rows),
+        "adapt_tier_counts": tier_counts,
+        "raw_vs_norm_flips": raw_vs_norm_flips,
+        "natural_close_rate_pct": natural_close_pct,
         "systems": systems_out,
         "mcnemar": mcnemar_out,
     }
@@ -643,10 +696,33 @@ def main() -> None:
     parser.add_argument("--vllm-urls", type=str, default=None)
     parser.add_argument("--concurrency", type=int, default=0)
     parser.add_argument("--keep-shards", action="store_true")
+    parser.add_argument("--resummarize-only", action="store_true", help="CPU-only re-grading and summary from existing cache.")
     args = parser.parse_args()
 
     model_dir = pathlib.Path(args.out_dir) / model_slug(args.model)
     model_dir.mkdir(parents=True, exist_ok=True)
+    if args.resummarize_only:
+        main_cache = model_dir / "ext_math500_cache.jsonl"
+        if not main_cache.is_file():
+            raise FileNotFoundError(f"Missing MATH-500 cache: {main_cache}")
+        ordered = _load_jsonl(main_cache)
+        params, calib_src = resolve_calibration_params(
+            args.model, pathlib.Path(args.out_dir), None, mock=False, allow_default_params=True
+        )
+        summary = summarize_math500_rows(ordered, args.model, params, calib_src)
+        out_json = model_dir / "ext_math500_eval.json"
+        out_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        s_b0 = summary["systems"]["B0"]
+        s_s1 = summary["systems"]["s1_1024"]
+        s_ad = summary["systems"]["M2_Adapt"]
+        print(
+            f"{hl('[ext_math500]', 'cyan')} {status_badge('done', 'RESUMMARIZED')} "
+            f"{args.model} (N={len(ordered)}): B0={s_b0['acc_pct']:.1f}% | s1(1024)={s_s1['acc_pct']:.1f}% | "
+            f"M2_Adapt={s_ad['acc_pct']:.1f}% | tiers={summary['adapt_tier_counts']} -> {out_json}",
+            flush=True,
+        )
+        return
+
     ds_p = pathlib.Path(args.dataset_path) if args.dataset_path else None
     items = load_stratified_math500(
         per_level=int(args.per_level), seed=int(args.seed), mock=bool(args.mock), dataset_path=ds_p
