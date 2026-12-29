@@ -211,6 +211,28 @@ class TestReviewControls(unittest.TestCase):
         self.assertIn("forced_close_b1b", dry.stdout)
         self.assertIn("counterfactual_controls", dry.stdout)
 
+    def test_live_gpu_api_signatures_bind_cleanly(self) -> None:
+        import inspect
+        from scripts.gpu_pool import select_worker_gpu_slots
+        from src.engine import CBARRDualModeEngine, run_gate1_lexical
+        from src.routers import select_tiered_budget
+
+        inspect.signature(select_worker_gpu_slots).bind(
+            "HuggingFaceTB/SmolLM3-3B",
+            candidate_ids=None,
+            workers_per_gpu="auto",
+            max_gpus=8,
+            stage="ext_controls",
+        )
+        g1 = run_gate1_lexical("Solve 2+2.")
+        inspect.signature(CBARRDualModeEngine.run_gate2_fast_probe).bind(
+            None, "Solve 2+2.", g1=g1, probe_tokens=32
+        )
+        inspect.signature(CBARRDualModeEngine.complete_fast_probe).bind(
+            None, {}, max_ans_tokens=1024
+        )
+        inspect.signature(select_tiered_budget).bind("Solve 2+2.", g1, {}, 0.5)
+
 
 if __name__ == "__main__":
     unittest.main()

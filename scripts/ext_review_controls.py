@@ -1270,9 +1270,9 @@ def _run_official_sampling_item(
     s1_250 = _grade_pack(s1_250_raw)
 
     # 4. Core M2 & M2-Adapt using frozen Gate-1 + calibrated Gate-2
-    probe = engine.run_gate2_fast_probe(prompt, k_tokens=16)
+    probe = engine.run_gate2_fast_probe(prompt, g1=g1, probe_tokens=32)
     p_slow = float(score_gate2_probability(g1, probe, params))
-    b_m2 = int(select_tiered_budget(probe, params))
+    b_m2 = int(select_tiered_budget(prompt, g1, probe, float(params.tau_h_high)))
     anchor_str = g1.anchor_clause if (g1.phi_plan or g1.phi_prec) else ""
 
     if g1.phi_plan:
@@ -1301,14 +1301,14 @@ def _run_official_sampling_item(
         slow_raw["calls"] = 2
         m2 = _grade_pack(slow_raw)
     else:
-        fast_raw = engine.complete_fast_probe(prompt, probe, max_total_tokens=1024)
+        fast_raw = engine.complete_fast_probe(probe, max_ans_tokens=1024)
         m2 = _grade_pack(fast_raw)
 
     # M2-Adapt: tiered B in {128, 256, 512} on escalated / high-entropy items
     if g1.phi_prec and not g1.phi_plan:
         m2_adapt = dict(b0)
     elif g1.phi_plan or (p_slow >= float(params.tau_prob)):
-        b_adapt = 512 if (not g1.phi_plan and float(probe.get("h_mean", 0.0)) >= float(params.tau_h_high)) else (256 if not g1.phi_plan else b_m2)
+        b_adapt = 512 if (not g1.phi_plan and float(probe.get("H_max", 0.0)) >= float(params.tau_h_high)) else (256 if not g1.phi_plan else b_m2)
         ad_raw = engine.run_capped_think_and_anchor(
             prompt,
             budget_b=b_adapt,
@@ -1519,13 +1519,13 @@ def _execute_single_control(
             if args.gpu_ids.strip()
             else None
         )
-        max_workers = 0 if str(args.shards).strip() == "auto" else int(args.shards)
+        max_gpus = 8 if str(args.shards).strip() == "auto" else max(1, int(args.shards))
         slots = select_worker_gpu_slots(
             args.model,
-            stage="ext_controls",
             candidate_ids=cand_ids,
-            max_workers=max_workers if max_workers > 0 else 8,
             workers_per_gpu="auto",
+            max_gpus=max_gpus,
+            stage="ext_controls",
         )
         if len(slots) > 1 and len(pending) > 1:
             n_sh = min(len(slots), len(pending))
