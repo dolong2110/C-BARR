@@ -233,6 +233,141 @@ class TestReviewControls(unittest.TestCase):
         )
         inspect.signature(select_tiered_budget).bind("Solve 2+2.", g1, {}, 0.5)
 
+    def test_live_non_mock_paths_all_5_controls(self) -> None:
+        """Exercises mock=False branches of all 5 _run_*_item functions with real items and a stub engine."""
+        from unittest import mock as umock
+        import scripts.ext_review_controls as rc
+        import scripts.ext_deltanet_blend as dnb
+
+        src_dir = REPO_ROOT / "outputs" / model_slug("Qwen/Qwen3.5-4B")
+        eval_row = json.loads((src_dir / "eval_450_cache.jsonl").open().readline())
+        diag_row = json.loads((src_dir / "diag_ehurt_cache.jsonl").open().readline())
+        math_row = json.loads((src_dir / "ext_math500_cache.jsonl").open().readline())
+
+        class _FakeTok:
+            def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+                return [1, 2, 3, 4]
+
+        class _FakeEngine:
+            def __init__(self) -> None:
+                self.tok = _FakeTok()
+                self.model = object()
+                self.sampling_seed = 42
+
+            def build_prompt_prefix(self, user_prompt: str, enable_thinking: bool) -> str:
+                return f"<p>{user_prompt}</p>"
+
+            def _render_turn2_user_bridge(self, user_instruction: str) -> str:
+                return f"\n<user>{user_instruction}</user>\n"
+
+            def _decode_raw(self, prompt_str: str, max_new_tokens: int, log_entropies: bool = False) -> dict:
+                return {"raw_text": "The answer is \\boxed{42}.", "total_gen_tokens": 12, "latency_ms": 5.0}
+
+            def run_diagnostic_control(self, prompt: str, cached_t_think: str, filler: list[int], mode: str) -> str:
+                return "Clean diagnostic response."
+
+            def run_direct_non_thinking(self, prompt: str, max_new_tokens: int = 1024) -> dict:
+                return {"a_final": "42", "T_total": 10, "T_final": 10, "latency_ms": 4.0}
+
+            def run_capped_think_and_anchor(self, prompt: str, **kwargs) -> dict:
+                out_cache = kwargs.get("out_s1_cache")
+                if isinstance(out_cache, dict):
+                    out_cache["raw_text"] = "thinking..."
+                exhausted = not kwargs.get("allow_budget_force", True)
+                return {
+                    "t_think": "thinking...",
+                    "a_final": "" if exhausted else "42",
+                    "T_think": 32,
+                    "T_inj": 4,
+                    "T_final": 0 if exhausted else 10,
+                    "T_total": 32 if exhausted else 46,
+                    "calls": 1,
+                    "truncated": True,
+                    "think_exhausted": exhausted,
+                    "latency_ms": 8.0,
+                }
+
+            def run_gate2_fast_probe(self, prompt: str, g1=None, probe_tokens: int = 32) -> dict:
+                return {
+                    "H_first": 0.5,
+                    "H_1": 0.5,
+                    "H_mean": 0.6,
+                    "H_max": 0.9,
+                    "I_inertia": 0,
+                    "T_probe": 16,
+                    "fast_answer": "42",
+                    "hit_eos": False,
+                    "latency_ms": 3.0,
+                }
+
+            def complete_fast_probe(self, probe_out: dict, max_ans_tokens: int = 1024) -> dict:
+                return {"a_final": "42", "T_total": 24, "T_final": 24, "calls": 1, "latency_ms": 5.0}
+
+        eng = _FakeEngine()
+        fake_blend = lambda *a, **kw: {"a_final": "\\boxed{42}", "gen_tokens": 12, "total_latency_ms": 9.0}
+        fake_zt = lambda *a, **kw: {"a_final": "Clean zerotok answer.", "latency_ms": 11.0}
+        params = CalibratedRouterParams(
+            coef=[0.1, 0.1, 0.1, 0.1, 0.1],
+            intercept=0.0,
+            tau_prob=0.5,
+            tau_h_high=0.8,
+            m2_escalation_rate_dev=0.2,
+        )
+
+        with umock.patch.object(dnb, "generate_with_blended_deltanet", side_effect=fake_blend), \
+             umock.patch.object(dnb, "generate_end_to_end_zerotok", side_effect=fake_zt):
+            # 1. forced_close_b1b (eval_450 & math500)
+            for sp, it in (("eval_450", eval_row["item"]), ("math500", math_row["item"])):
+                r1 = rc._run_forced_close_item(
+                    {"key": f"{sp}::0", "split": sp, "item": it, "t_think": "t", "b1b_T_think": 100, "b1b_latency_ms": 1.0},
+                    eng,
+                    mock=False,
+                )
+                self.assertIn(r1["z"], (0, 1))
+
+            # 2. counterfactual_controls (all sub-experiments)
+            for sub in ("dense_c_close", "placebo_bridge", "collateral_c_post", "collateral_conv_kv_075", "qwen4_kv_no_conv_075"):
+                r2 = rc._run_counterfactual_item(
+                    {"key": f"{sub}::0", "sub_exp": sub, "item": diag_row["item"], "t_think": "t", "think_exhausted": False},
+                    eng,
+                    {0},
+                    model_id="Qwen/Qwen4-35B-A3B-FP8",
+                    mock=False,
+                )
+                self.assertIn(r2["z"], (0, 1))
+
+            # 3. surgery_retention (gsm8k_hard & math500_l45)
+            for src_n, it in (("gsm8k_hard", eval_row["item"]), ("math500_l45", math_row["item"])):
+                r3 = rc._run_surgery_retention_item(
+                    {"key": f"m::{src_n}", "mode": "conv_kv", "alpha": 0.75, "uid": "u", "source": src_n, "item": it, "t_think": "t", "thinking_helped": True},
+                    eng,
+                    {0},
+                    model_id="Qwen/Qwen3.5-4B",
+                    mock=False,
+                )
+                self.assertIn(r3["z"], (0, 1))
+
+            # 4. strict341_alpha (both splits)
+            for sp in ("strict341_ehurt", "dev60_ifeval"):
+                r4 = rc._run_strict341_alpha_item(
+                    {"key": f"{sp}::0", "split": sp, "alpha": 0.75, "item": diag_row["item"], "t_think": "t"},
+                    eng,
+                    {0},
+                    model_id="Qwen/Qwen3.5-4B",
+                    mock=False,
+                )
+                self.assertIn(r4["z"], (0, 1))
+
+            # 5. official_sampling
+            r5 = rc._run_official_sampling_item(
+                {"key": "seed=42::0", "seed": 42, "item": eval_row["item"]},
+                eng,
+                params,
+                mock=False,
+            )
+            for sk in ("b0", "b1b", "b1b_fc", "s1_250", "m2", "m2_adapt"):
+                self.assertIn(r5[sk]["z"], (0, 1))
+
 
 if __name__ == "__main__":
     unittest.main()

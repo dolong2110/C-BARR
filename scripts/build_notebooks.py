@@ -1460,7 +1460,10 @@ def build_notebook(spec: NotebookSpec) -> dict:
 
 def main() -> None:
     NOTEBOOKS_DIR.mkdir(parents=True, exist_ok=True)
-    keep_names = {spec.filename for spec in SPECS} | {"C_BARR_Review_Controls_Colab.ipynb"}
+    keep_names = {spec.filename for spec in SPECS} | {
+        "C_BARR_Review_Controls_Colab.ipynb",
+        "C_BARR_Review_Controls_Qwen4_Colab.ipynb",
+    }
     for old_nb in sorted(NOTEBOOKS_DIR.glob("*.ipynb")):
         if old_nb.name not in keep_names:
             old_nb.unlink()

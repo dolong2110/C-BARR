@@ -643,14 +643,15 @@ def _run_counterfactual_item(
         raise ValueError(f"Unknown counterfactual sub_exp: {sub}")
 
     g = grade_ifeval_item(item, a_final)
+    z_val = int(g["prompt_strict"])
     return {
         "key": task["key"],
         "sub_exp": sub,
         "uid": uid,
         "think_exhausted": bool(task["think_exhausted"]),
         "a_final": a_final,
-        "z": int(g["z"]),
-        "prompt_strict": bool(g["prompt_strict"]),
+        "z": z_val,
+        "prompt_strict": bool(z_val),
         "gen_tokens": gen_tok,
         "latency_ms": lat_ms,
     }
@@ -1061,7 +1062,7 @@ def _run_strict341_alpha_item(
         "alpha": alpha,
         "uid": uid,
         "a_final": a_final,
-        "z": int(g["z"]),
+        "z": int(g["prompt_strict"]),
         "latency_ms": lat_ms,
     }
 
