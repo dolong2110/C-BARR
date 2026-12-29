@@ -211,7 +211,6 @@ def _build_live_engine(
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = _parse_dtype(dtype_arg)
-    dmap = "auto" if (torch.cuda.is_available() and torch.cuda.device_count() > 1) else None
     return CBARRDualModeEngine(
         model_id=model_id,
         device=device,
@@ -222,7 +221,7 @@ def _build_live_engine(
         presence_penalty=presence_penalty,
         sampling_seed=sampling_seed,
         local_files_only=offline,
-        device_map=dmap,
+        device_map=None,
     )
 
 
