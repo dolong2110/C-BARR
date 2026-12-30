@@ -1077,6 +1077,215 @@ class CBARRDualModeEngine:
         )
 
     @torch.inference_mode()
+    def batch_decode_raw(
+        self,
+        prompt_strs: list[str],
+        max_new_tokens: int,
+        *,
+        batch_size: int = 16,
+        log_entropies: bool = False,
+        seed_offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Length-bucketed, left-padded batched HF generation with exact EOS trimming and OOM halving.
+
+        Returns the exact same payload schema as ``_decode_raw`` in the input order of ``prompt_strs``.
+        Falls back seamlessly to sequential ``_decode_raw`` if ``batch_size <= 1``, custom subclass
+        overrides ``_decode_raw``, or a model-specific batched forward raises an incompatibility error.
+        """
+        n_total = len(prompt_strs)
+        if n_total == 0:
+            return []
+        if (
+            n_total == 1
+            or int(batch_size) <= 1
+            or type(self)._decode_raw is not CBARRDualModeEngine._decode_raw
+        ):
+            return [
+                self._decode_raw(p, max_new_tokens=max_new_tokens, log_entropies=log_entropies)
+                for p in prompt_strs
+            ]
+
+        in_dev = resolve_model_input_device(getattr(self, "model", None), fallback=self.device)
+        if in_dev.type != "cuda":
+            ensure_qwen35_device_safe_kernels()
+
+        use_no_special = bool(getattr(self, "is_qwen4", False) or getattr(self, "is_nemotron", False))
+        encoded_ids: list[list[int]] = []
+        for p in prompt_strs:
+            if use_no_special:
+                try:
+                    ids = list(self.tok.encode(p, add_special_tokens=False))
+                except TypeError:
+                    ids = list(self.tok.encode(p))
+            else:
+                ids = list(self.tok.encode(p))
+            encoded_ids.append(ids)
+
+        pad_id = (
+            int(self.tok.pad_token_id)
+            if getattr(self.tok, "pad_token_id", None) is not None
+            else next(iter(self.eos_ids), 0)
+        )
+        # Sort by descending prompt length so each chunk has tightly matched lengths (minimal left pad)
+        order = sorted(range(n_total), key=lambda i: len(encoded_ids[i]), reverse=True)
+        results: list[dict[str, Any] | None] = [None] * n_total
+        cur_bs = max(1, int(batch_size))
+        pos_idx = 0
+        chunk_num = 0
+        batched_disabled = False
+
+        while pos_idx < n_total:
+            if batched_disabled or cur_bs <= 1:
+                orig_i = order[pos_idx]
+                results[orig_i] = self._decode_raw(
+                    prompt_strs[orig_i],
+                    max_new_tokens=max_new_tokens,
+                    log_entropies=log_entropies,
+                )
+                pos_idx += 1
+                continue
+
+            sub_indices = order[pos_idx : pos_idx + cur_bs]
+            b_len = len(sub_indices)
+            if b_len == 1:
+                orig_i = sub_indices[0]
+                results[orig_i] = self._decode_raw(
+                    prompt_strs[orig_i],
+                    max_new_tokens=max_new_tokens,
+                    log_entropies=log_entropies,
+                )
+                pos_idx += 1
+                continue
+
+            max_len = max(len(encoded_ids[i]) for i in sub_indices)
+            inp_rows: list[list[int]] = []
+            mask_rows: list[list[int]] = []
+            for i in sub_indices:
+                seq = encoded_ids[i]
+                pad_n = max_len - len(seq)
+                inp_rows.append(([pad_id] * pad_n) + seq)
+                mask_rows.append(([0] * pad_n) + ([1] * len(seq)))
+
+            inp_ids = torch.tensor(inp_rows, dtype=torch.long, device=in_dev)
+            attn_mask = torch.tensor(mask_rows, dtype=torch.long, device=in_dev)
+
+            gen_kwargs: dict[str, Any] = {
+                "max_new_tokens": int(max_new_tokens),
+                "eos_token_id": sorted(self.eos_ids) if self.eos_ids else None,
+                "pad_token_id": pad_id,
+                "return_dict_in_generate": True,
+                "use_cache": True,
+            }
+            if log_entropies:
+                gen_kwargs["output_logits"] = True
+                gen_kwargs["output_scores"] = False
+            else:
+                gen_kwargs["output_scores"] = False
+
+            temperature = float(getattr(self, "temperature", 0.0))
+            top_p = float(getattr(self, "top_p", 1.0))
+            top_k = int(getattr(self, "top_k", 0))
+            presence_penalty = float(getattr(self, "presence_penalty", 0.0))
+            sampling_seed = int(getattr(self, "sampling_seed", 42))
+            if temperature > 0.0:
+                seed_tag = f"{sampling_seed}:{seed_offset}:{chunk_num}:{sub_indices[0]}"
+                digest = hashlib.sha256(seed_tag.encode("utf-8")).digest()
+                torch.manual_seed(int.from_bytes(digest[:8], "little") & ((1 << 63) - 1))
+                gen_kwargs["do_sample"] = True
+                gen_kwargs["temperature"] = temperature
+                gen_kwargs["top_p"] = top_p
+                if top_k > 0:
+                    gen_kwargs["top_k"] = top_k
+                if presence_penalty != 0.0:
+                    gen_kwargs["logits_processor"] = LogitsProcessorList(
+                        [PresencePenaltyLogitsProcessor(max_len, presence_penalty)]
+                    )
+            else:
+                gen_kwargs["do_sample"] = False
+
+            try:
+                t0 = time.perf_counter()
+                try:
+                    out = self.model.generate(
+                        input_ids=inp_ids,
+                        attention_mask=attn_mask,
+                        **gen_kwargs,
+                    )
+                except (TypeError, ValueError) as exc:
+                    if (isinstance(exc, TypeError) or "output_logits" in str(exc)) and gen_kwargs.pop(
+                        "output_logits", False
+                    ):
+                        gen_kwargs["output_scores"] = True
+                        out = self.model.generate(
+                            input_ids=inp_ids,
+                            attention_mask=attn_mask,
+                            **gen_kwargs,
+                        )
+                    else:
+                        raise
+                batch_lat_ms = (time.perf_counter() - t0) * 1000.0
+                raw_step_tensors = getattr(out, "logits", None) or getattr(out, "scores", None)
+                per_item_lat = batch_lat_ms / float(b_len)
+
+                for lane, orig_i in enumerate(sub_indices):
+                    raw_seq = out.sequences[lane, max_len:].tolist()
+                    # Trim strictly at the first EOS so right-side batch padding never leaks into token counts
+                    gen_ids: list[int] = []
+                    hit_eos = False
+                    for tid in raw_seq:
+                        tid_i = int(tid)
+                        gen_ids.append(tid_i)
+                        if tid_i in self.eos_ids:
+                            hit_eos = True
+                            break
+                    content_len = len(gen_ids)
+                    while content_len > 0 and gen_ids[content_len - 1] in self.eos_ids:
+                        content_len -= 1
+
+                    step_entropies: list[float] = []
+                    if log_entropies and raw_step_tensors:
+                        for j in range(min(content_len, len(raw_step_tensors))):
+                            log_p = torch.log_softmax(raw_step_tensors[j][lane].float(), dim=-1)
+                            p = torch.exp(log_p)
+                            terms = torch.where(p > 0.0, -p * log_p, torch.zeros_like(p))
+                            h_val = float(torch.sum(terms).item())
+                            step_entropies.append(h_val if math.isfinite(h_val) else 0.0)
+
+                    results[orig_i] = {
+                        "raw_text": self.tok.decode(gen_ids, skip_special_tokens=False),
+                        "gen_ids": gen_ids,
+                        "total_gen_tokens": len(gen_ids),
+                        "content_tokens": content_len,
+                        "hit_eos": hit_eos,
+                        "step_entropies": step_entropies,
+                        "latency_ms": per_item_lat,
+                    }
+                del out, inp_ids, attn_mask
+                pos_idx += b_len
+                chunk_num += 1
+            except (torch.OutOfMemoryError, MemoryError):
+                del inp_ids, attn_mask
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                cur_bs = max(1, cur_bs // 2)
+                print(
+                    f"[engine.batch_decode_raw] OOM -> halving batch_size to {cur_bs} and retrying.",
+                    flush=True,
+                )
+            except Exception as exc:
+                del inp_ids, attn_mask
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                batched_disabled = True
+                print(
+                    f"[engine.batch_decode_raw] Batched generate error ({type(exc).__name__}: {exc}); "
+                    f"falling back to sequential _decode_raw.",
+                    flush=True,
+                )
+
+        return [r for r in results if r is not None]
+
+    @torch.inference_mode()
     def _decode_raw_stateful(
         self, prompt_str: str, max_new_tokens: int, log_entropies: bool = False
     ) -> dict[str, Any]:

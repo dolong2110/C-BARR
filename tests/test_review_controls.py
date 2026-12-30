@@ -368,6 +368,215 @@ class TestReviewControls(unittest.TestCase):
             for sk in ("b0", "b1b", "b1b_fc", "s1_250", "m2", "m2_adapt"):
                 self.assertIn(r5[sk]["z"], (0, 1))
 
+    def test_batched_fast_paths_all_5_controls(self) -> None:
+        """Exercises every batched/shared-prefill fast-path runner added in v0.9.27."""
+        import unittest.mock as umock
+        import scripts.ext_deltanet_blend as dnb
+        import scripts.ext_review_controls as rc
+
+        src_dir = REPO_ROOT / "outputs" / model_slug("Qwen/Qwen3.5-4B")
+        eval_rows = [json.loads(l) for l in (src_dir / "eval_450_cache.jsonl").read_text().splitlines()[:4] if l.strip()]
+        math_row = json.loads((src_dir / "ext_math500_cache.jsonl").read_text().splitlines()[0])
+        diag_row = json.loads((src_dir / "diag_ehurt_cache.jsonl").read_text().splitlines()[0])
+
+        class _FakeTok:
+            pad_token_id = 0
+
+            def encode(self, s: str, add_special_tokens: bool = False) -> list[int]:
+                return [1 + (i % 7) for i in range(max(1, len(s.split())))]
+
+            def decode(self, ids: list[int], skip_special_tokens: bool = False) -> str:
+                return "thinking step </think>\nThe answer is \\boxed{42}." if len(ids) > 4 else "short answer"
+
+        class _FakeBatchEngine:
+            def __init__(self) -> None:
+                self.tok = _FakeTok()
+                self.model = object()
+                self.sampling_seed = 42
+                self.eos_ids = {2}
+                self.batch_calls = 0
+
+            def build_prompt_prefix(self, user_prompt: str, enable_thinking: bool) -> str:
+                return f"<p th={int(enable_thinking)}>{user_prompt}</p>"
+
+            def _render_turn2_user_bridge(self, user_instruction: str) -> str:
+                return f"\n<user>{user_instruction}</user>\n"
+
+            def _build_reanchor_for_engine(self, truncated: bool, anchor_clause: str, locus: str):
+                return f"\n</think>\n[Reminder: {anchor_clause}]\n", ""
+
+            def _prefix_inertia_flag(self, res: dict, clean_fast: str, concise_probe: bool, horizon_k: int) -> int:
+                return 0
+
+            def _slice_precomputed_s1(self, b1b_s1: dict, budget_b: int) -> dict:
+                ids = list(b1b_s1["gen_ids"][:budget_b])
+                return {
+                    "raw_text": self.tok.decode(ids),
+                    "gen_ids": ids,
+                    "total_gen_tokens": len(ids),
+                    "content_tokens": len(ids),
+                    "hit_eos": bool(b1b_s1["hit_eos"] and len(b1b_s1["gen_ids"]) <= budget_b),
+                    "step_entropies": [],
+                    "latency_ms": 2.0,
+                }
+
+            def batch_decode_raw(
+                self,
+                prompt_strs: list[str],
+                max_new_tokens: int,
+                *,
+                batch_size: int = 16,
+                log_entropies: bool = False,
+                seed_offset: int = 0,
+            ) -> list[dict]:
+                self.batch_calls += 1
+                out = []
+                for idx, _p in enumerate(prompt_strs):
+                    if max_new_tokens == 2048 and idx % 2 == 0:
+                        # Exhausted unclosed <think> trace
+                        out.append(
+                            {
+                                "raw_text": "still reasoning without closing tag",
+                                "gen_ids": [5] * 300,
+                                "total_gen_tokens": 300,
+                                "content_tokens": 300,
+                                "hit_eos": False,
+                                "step_entropies": [],
+                                "latency_ms": 6.0,
+                            }
+                        )
+                    elif max_new_tokens == 2048:
+                        out.append(
+                            {
+                                "raw_text": "short think</think>\nThe answer is \\boxed{42}.",
+                                "gen_ids": [5] * 12 + [2],
+                                "total_gen_tokens": 13,
+                                "content_tokens": 12,
+                                "hit_eos": True,
+                                "step_entropies": [],
+                                "latency_ms": 4.0,
+                            }
+                        )
+                    else:
+                        out.append(
+                            {
+                                "raw_text": "The answer is \\boxed{42}.",
+                                "gen_ids": [3, 4, 5, 2],
+                                "total_gen_tokens": 4,
+                                "content_tokens": 3,
+                                "hit_eos": not log_entropies,
+                                "step_entropies": [0.4, 0.8, 1.1] if log_entropies else [],
+                                "latency_ms": 3.0,
+                            }
+                        )
+                return out
+
+        eng = _FakeBatchEngine()
+        multi_calls: list[int] = []
+
+        def _fake_multi(model, tok, eos_ids, prompt_str, t_think, configs, **kw):
+            multi_calls.append(len(configs))
+            return [
+                {"a_final": "\\boxed{42}", "gen_tokens": 8, "total_latency_ms": 2.5}
+                for _ in configs
+            ]
+
+        fake_zt = lambda *a, **kw: {"a_final": "Clean zerotok answer.", "latency_ms": 4.0}
+        params = CalibratedRouterParams(
+            coef=[0.1, 0.1, 0.1, 0.1, 0.1],
+            intercept=0.0,
+            tau_prob=0.5,
+            tau_h_high=0.8,
+            m2_escalation_rate_dev=0.2,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             umock.patch.object(dnb, "generate_with_blended_deltanet_multi_alpha", side_effect=_fake_multi), \
+             umock.patch.object(dnb, "generate_end_to_end_zerotok", side_effect=fake_zt):
+            tmp_p = pathlib.Path(tmp)
+
+            # 1. Batched forced_close_b1b
+            fc_out = tmp_p / "fc.jsonl"
+            rc._run_forced_close_batch(
+                [
+                    {"key": "eval_450::0", "split": "eval_450", "item": eval_rows[0]["item"], "t_think": "t", "b1b_T_think": 100, "b1b_latency_ms": 1.0},
+                    {"key": "math500::0", "split": "math500", "item": math_row["item"], "t_think": "t", "b1b_T_think": 120, "b1b_latency_ms": 1.0},
+                ],
+                eng,
+                batch_size=8,
+                out_jsonl=fc_out,
+                t0=0.0,
+            )
+            self.assertEqual(len(fc_out.read_text().splitlines()), 2)
+
+            # 2. Batched counterfactual_controls (text + state surgery)
+            cf_out = tmp_p / "cf.jsonl"
+            rc._run_counterfactual_batch(
+                [
+                    {"key": f"{sub}::0", "sub_exp": sub, "item": diag_row["item"], "t_think": "t", "think_exhausted": False}
+                    for sub in ("dense_c_close", "placebo_bridge", "collateral_c_post", "collateral_conv_kv_075", "qwen4_kv_no_conv_075")
+                ],
+                eng,
+                {2},
+                model_id="Qwen/Qwen4-35B-A3B-FP8",
+                batch_size=8,
+                out_jsonl=cf_out,
+                t0=0.0,
+            )
+            self.assertEqual(len(cf_out.read_text().splitlines()), 5)
+
+            # 3. Shared-prefill grouped surgery_retention (10 configs for 1 uid -> 1 multi_alpha call!)
+            sr_out = tmp_p / "sr.jsonl"
+            sr_tasks = [
+                {
+                    "key": f"{mode}::a={a:.2f}::u0",
+                    "mode": mode,
+                    "alpha": a,
+                    "uid": "u0",
+                    "source": "gsm8k_hard",
+                    "item": eval_rows[0]["item"],
+                    "t_think": "t",
+                    "thinking_helped": True,
+                }
+                for mode in ("blend_only", "conv_kv")
+                for a in (0.0, 0.25, 0.5, 0.75, 1.0)
+            ]
+            rc._run_surgery_retention_grouped(
+                sr_tasks, eng, {2}, model_id="Qwen/Qwen3.5-4B", alpha_batch_size=5, out_jsonl=sr_out, t0=0.0
+            )
+            self.assertEqual(len(sr_out.read_text().splitlines()), 10)
+            self.assertIn(10, multi_calls)
+
+            # 4. Shared-prefill grouped strict341_alpha (5 alphas -> 1 multi_alpha call + dev60)
+            s341_out = tmp_p / "s341.jsonl"
+            s341_tasks = [
+                {"key": f"strict341_ehurt::a={a:.2f}::u0", "split": "strict341_ehurt", "alpha": a, "item": diag_row["item"], "t_think": "t"}
+                for a in (0.0, 0.25, 0.5, 0.75, 1.0)
+            ] + [
+                {"key": "dev60_ifeval::a=0.50::u0", "split": "dev60_ifeval", "alpha": 0.5, "item": diag_row["item"], "t_think": ""}
+            ]
+            rc._run_strict341_alpha_grouped(
+                s341_tasks, eng, {2}, model_id="Qwen/Qwen3.5-4B", alpha_batch_size=5, out_jsonl=s341_out, t0=0.0
+            )
+            self.assertEqual(len(s341_out.read_text().splitlines()), 6)
+            self.assertIn(5, multi_calls)
+
+            # 5. Bulk-batched official_sampling across 4 eval items
+            os_out = tmp_p / "os.jsonl"
+            os_tasks = [
+                {"key": f"seed=42::{r['item']['uid']}", "seed": 42, "item": r["item"]}
+                for r in eval_rows
+            ]
+            rc._run_official_sampling_batched(
+                os_tasks, eng, params, batch_size=4, out_jsonl=os_out, t0=0.0
+            )
+            os_rows = [json.loads(l) for l in os_out.read_text().splitlines() if l.strip()]
+            self.assertEqual(len(os_rows), 4)
+            for row in os_rows:
+                for sk in ("b0", "b1b", "b1b_fc", "s1_250", "m2", "m2_adapt"):
+                    self.assertIn(row[sk]["z"], (0, 1))
+            self.assertGreaterEqual(eng.batch_calls, 5)
+
 
 if __name__ == "__main__":
     unittest.main()

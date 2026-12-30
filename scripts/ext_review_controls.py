@@ -32,6 +32,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -47,7 +48,7 @@ from scripts.ext_ifbench_ood import resolve_calibration_params
 from scripts.ext_math500_eval import grade_math500_answer
 from scripts.sync_results import model_slug
 from scripts.versioning import get_version_provenance
-from src.engine import P_TERM, is_qwen4_model, run_gate1_lexical
+from src.engine import INERTIA_MARKERS, P_TERM, is_qwen4_model, run_gate1_lexical
 from src.graders import (
     grade_gsm8k,
     grade_ifeval_item,
@@ -1584,6 +1585,10 @@ def _execute_single_control(
                     str(args.max_math),
                     "--limit",
                     str(args.limit),
+                    "--batch-size",
+                    str(args.batch_size),
+                    "--alpha-batch-size",
+                    str(args.alpha_batch_size),
                 ]
                 if args.offline:
                     cmd.append("--offline")
@@ -1660,34 +1665,977 @@ def _execute_single_control(
         )
 
     t0 = time.perf_counter()
-    for idx, task in enumerate(my_tasks, 1):
+    batch_size = _resolve_batch_size(str(getattr(args, "batch_size", "auto")), args.model)
+    alpha_batch_size = _resolve_alpha_batch_size(
+        str(getattr(args, "alpha_batch_size", "auto")), args.model
+    )
+    if not args.mock and my_tasks:
+        print(
+            f"[review_controls:{control}] Fast execution config: batch_size={batch_size} "
+            f"alpha_batch_size={alpha_batch_size} tasks={len(my_tasks)}",
+            flush=True,
+        )
+
+    if args.mock:
+        for idx, task in enumerate(my_tasks, 1):
+            if control == "forced_close_b1b":
+                row = _run_forced_close_item(task, engine, mock=True)
+            elif control == "counterfactual_controls":
+                row = _run_counterfactual_item(task, engine, eos_ids, model_id=args.model, mock=True)
+            elif control == "surgery_retention":
+                row = _run_surgery_retention_item(
+                    task, engine, eos_ids, model_id=args.model, mock=True
+                )
+            elif control == "strict341_alpha":
+                row = _run_strict341_alpha_item(
+                    task, engine, eos_ids, model_id=args.model, mock=True
+                )
+            elif control == "official_sampling":
+                row = _run_official_sampling_item(task, engine, params, mock=True)
+            else:
+                raise ValueError(f"Unknown control: {control}")
+            _append_jsonl_atomic(out_jsonl, row)
+            if idx % 20 == 0 or idx == len(my_tasks):
+                dt_s = time.perf_counter() - t0
+                print(
+                    f"  [{control}] {idx}/{len(my_tasks)} done ({dt_s:.1f}s, {dt_s / idx:.2f}s/it)",
+                    flush=True,
+                )
+    elif my_tasks:
+        assert engine is not None
         if control == "forced_close_b1b":
-            row = _run_forced_close_item(task, engine, mock=args.mock)
+            _run_forced_close_batch(
+                my_tasks, engine, batch_size=batch_size, out_jsonl=out_jsonl, t0=t0
+            )
         elif control == "counterfactual_controls":
-            row = _run_counterfactual_item(task, engine, eos_ids, model_id=args.model, mock=args.mock)
+            _run_counterfactual_batch(
+                my_tasks,
+                engine,
+                eos_ids,
+                model_id=args.model,
+                batch_size=batch_size,
+                out_jsonl=out_jsonl,
+                t0=t0,
+            )
         elif control == "surgery_retention":
-            row = _run_surgery_retention_item(
-                task, engine, eos_ids, model_id=args.model, mock=args.mock
+            _run_surgery_retention_grouped(
+                my_tasks,
+                engine,
+                eos_ids,
+                model_id=args.model,
+                alpha_batch_size=alpha_batch_size,
+                out_jsonl=out_jsonl,
+                t0=t0,
             )
         elif control == "strict341_alpha":
-            row = _run_strict341_alpha_item(
-                task, engine, eos_ids, model_id=args.model, mock=args.mock
+            _run_strict341_alpha_grouped(
+                my_tasks,
+                engine,
+                eos_ids,
+                model_id=args.model,
+                alpha_batch_size=alpha_batch_size,
+                out_jsonl=out_jsonl,
+                t0=t0,
             )
         elif control == "official_sampling":
-            row = _run_official_sampling_item(task, engine, params, mock=args.mock)
+            _run_official_sampling_batched(
+                my_tasks,
+                engine,
+                params,
+                batch_size=batch_size,
+                out_jsonl=out_jsonl,
+                t0=t0,
+            )
         else:
             raise ValueError(f"Unknown control: {control}")
-        _append_jsonl_atomic(out_jsonl, row)
-        if idx % 20 == 0 or idx == len(my_tasks):
-            dt_s = time.perf_counter() - t0
-            print(
-                f"  [{control}] {idx}/{len(my_tasks)} done ({dt_s:.1f}s, {dt_s / idx:.2f}s/it)",
-                flush=True,
-            )
 
     if args.shard_id >= 0:
         return {"shard_id": args.shard_id, "written": len(my_tasks)}
     return _dispatch_summarize(control, args.model, model_dir, profile, cache_path, summary_path)
+
+
+def _resolve_batch_size(batch_arg: str, model_id: str) -> int:
+    raw = str(batch_arg or "auto").strip().lower()
+    if raw.isdigit():
+        return max(1, int(raw))
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            return 1
+        vram_gib = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+    except Exception:
+        return 1
+    low = model_id.lower()
+    if "qwen4" in low or "35b" in low or "32b" in low:
+        return 8 if vram_gib >= 70.0 else (4 if vram_gib >= 36.0 else 1)
+    if "9b" in low or "nemotron" in low or "8b" in low:
+        return 16 if vram_gib >= 36.0 else (8 if vram_gib >= 20.0 else 2)
+    return 32 if vram_gib >= 36.0 else (16 if vram_gib >= 20.0 else 8)
+
+
+def _resolve_alpha_batch_size(alpha_arg: str, model_id: str) -> int:
+    raw = str(alpha_arg or "auto").strip().lower()
+    if raw.isdigit():
+        return max(1, int(raw))
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            return 5
+        vram_gib = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+    except Exception:
+        return 5
+    low = model_id.lower()
+    if "qwen4" in low or "35b" in low:
+        return 5 if vram_gib >= 70.0 else 3
+    return 5
+
+
+def _run_forced_close_batch(
+    tasks: list[dict[str, Any]],
+    engine: Any,
+    *,
+    batch_size: int,
+    out_jsonl: pathlib.Path,
+    t0: float,
+) -> None:
+    close_block = f"{P_TERM}\n</think>\n"
+    t_inj = len(engine.tok.encode(close_block, add_special_tokens=False))
+    chunk_n = max(batch_size, 32)
+    done = 0
+    for start in range(0, len(tasks), chunk_n):
+        chunk = tasks[start : start + chunk_n]
+        prompts = [
+            f"{engine.build_prompt_prefix(str(t['item']['prompt']), enable_thinking=True)}{t['t_think']}{close_block}"
+            for t in chunk
+        ]
+        outs = engine.batch_decode_raw(
+            prompts, max_new_tokens=1024, batch_size=batch_size, log_entropies=False
+        )
+        for task, out in zip(chunk, outs):
+            item = task["item"]
+            split = task["split"]
+            uid = str(item["uid"])
+            a_final = strip_special_end_tokens(out["raw_text"]).lstrip("\n").strip()
+            t_final = int(out["total_gen_tokens"])
+            t_think = int(task["b1b_T_think"])
+            if split == "math500":
+                gold = str(item.get("gold", item.get("answer", "")))
+                z = 1 if grade_math500_answer(a_final, gold) else 0
+            else:
+                g = grade_item(item, a_final)
+                z = int(g["z"])
+            row = {
+                "key": task["key"],
+                "split": split,
+                "uid": uid,
+                "slice": item.get("slice", f"L{item.get('level', 0)}"),
+                "a_final": a_final,
+                "z": z,
+                "T_think": t_think,
+                "T_inj": t_inj,
+                "T_final": t_final,
+                "T_total": t_think + t_inj + t_final,
+                "has_4gram_loop": bool(has_4gram_repetition_loop(a_final)),
+                "has_cot_spillover": bool(has_cot_spillover(a_final)),
+                "latency_ms": float(task["b1b_latency_ms"]) + float(out["latency_ms"]),
+            }
+            _append_jsonl_atomic(out_jsonl, row)
+            done += 1
+        dt_s = time.perf_counter() - t0
+        print(
+            f"  [forced_close_b1b] {done}/{len(tasks)} done ({dt_s:.1f}s, {dt_s / max(1, done):.2f}s/it)",
+            flush=True,
+        )
+
+
+def _run_counterfactual_batch(
+    tasks: list[dict[str, Any]],
+    engine: Any,
+    eos_ids: set[int],
+    *,
+    model_id: str,
+    batch_size: int,
+    out_jsonl: pathlib.Path,
+    t0: float,
+) -> None:
+    text_subs = {
+        "dense_c_close",
+        "collateral_c_close",
+        "placebo_bridge",
+        "collateral_placebo",
+        "collateral_c_post",
+    }
+    text_tasks = [t for t in tasks if str(t["sub_exp"]) in text_subs]
+    state_tasks = [t for t in tasks if str(t["sub_exp"]) not in text_subs]
+    done = 0
+    total = len(tasks)
+
+    # 1. Batched text-only counterfactual controls (10-20x faster than B=1)
+    chunk_n = max(batch_size, 32)
+    for start in range(0, len(text_tasks), chunk_n):
+        chunk = text_tasks[start : start + chunk_n]
+        clamped_list: list[str] = []
+        for task in chunk:
+            prompt = str(task["item"]["prompt"])
+            t_think = str(task["t_think"])
+            sub = str(task["sub_exp"])
+            pref = engine.build_prompt_prefix(prompt, enable_thinking=True)
+            if sub in ("dense_c_close", "collateral_c_close"):
+                clamped_list.append(f"{pref}{t_think}\n</think>\n")
+            elif sub in ("placebo_bridge", "collateral_placebo"):
+                bridge = engine._render_turn2_user_bridge(PLACEBO_BRIDGE_INSTRUCTION)
+                if bridge:
+                    clamped_list.append(f"{pref}{t_think}\n</think>{bridge}")
+                else:
+                    clamped_list.append(f"{pref}{t_think}\n</think>\n[{PLACEBO_BRIDGE_INSTRUCTION}]\n")
+            elif sub == "collateral_c_post":
+                g1 = run_gate1_lexical(prompt)
+                close_block, _ = engine._build_reanchor_for_engine(
+                    False, g1.anchor_clause, "post_stripped"
+                )
+                clamped_list.append(f"{pref}{t_think}{close_block}")
+            else:
+                raise ValueError(f"Unexpected text counterfactual sub_exp: {sub}")
+
+        outs = engine.batch_decode_raw(
+            clamped_list, max_new_tokens=1024, batch_size=batch_size, log_entropies=False
+        )
+        for task, out in zip(chunk, outs):
+            item = task["item"]
+            a_final = strip_special_end_tokens(out["raw_text"]).lstrip("\n").strip()
+            g = grade_ifeval_item(item, a_final)
+            z_val = int(g["prompt_strict"])
+            row = {
+                "key": task["key"],
+                "sub_exp": str(task["sub_exp"]),
+                "uid": str(item["uid"]),
+                "think_exhausted": bool(task["think_exhausted"]),
+                "a_final": a_final,
+                "z": z_val,
+                "prompt_strict": bool(z_val),
+                "gen_tokens": int(out["total_gen_tokens"]),
+                "latency_ms": float(out["latency_ms"]),
+            }
+            _append_jsonl_atomic(out_jsonl, row)
+            done += 1
+        dt_s = time.perf_counter() - t0
+        print(
+            f"  [counterfactual_controls] {done}/{total} done ({dt_s:.1f}s, {dt_s / max(1, done):.2f}s/it)",
+            flush=True,
+        )
+
+    # 2. Hybrid state-surgery controls (grouped by uid so shared prefill applies when multiple exist)
+    if state_tasks:
+        from scripts.ext_deltanet_blend import generate_with_blended_deltanet_multi_alpha
+
+        by_uid: dict[str, list[dict[str, Any]]] = {}
+        for t in state_tasks:
+            by_uid.setdefault(str(t["item"]["uid"]), []).append(t)
+        for uid, grp in by_uid.items():
+            item = grp[0]["item"]
+            cfgs = [
+                {
+                    "alpha": 0.75,
+                    "blend_conv": str(t["sub_exp"]) == "collateral_conv_kv_075",
+                    "evict_think_kv": True,
+                }
+                for t in grp
+            ]
+            res_list = generate_with_blended_deltanet_multi_alpha(
+                engine.model,
+                engine.tok,
+                eos_ids,
+                str(item["prompt"]),
+                str(grp[0]["t_think"]),
+                cfgs,
+                max_ans_tokens=1024,
+                model_id=model_id,
+                max_alpha_batch=len(cfgs),
+            )
+            for task, res in zip(grp, res_list):
+                a_final = strip_special_end_tokens(str(res["a_final"])).lstrip("\n").strip()
+                g = grade_ifeval_item(item, a_final)
+                z_val = int(g["prompt_strict"])
+                row = {
+                    "key": task["key"],
+                    "sub_exp": str(task["sub_exp"]),
+                    "uid": uid,
+                    "think_exhausted": bool(task["think_exhausted"]),
+                    "a_final": a_final,
+                    "z": z_val,
+                    "prompt_strict": bool(z_val),
+                    "gen_tokens": int(res["gen_tokens"]),
+                    "latency_ms": float(res["total_latency_ms"]),
+                }
+                _append_jsonl_atomic(out_jsonl, row)
+                done += 1
+            if done % 20 == 0 or done == total:
+                dt_s = time.perf_counter() - t0
+                print(
+                    f"  [counterfactual_controls] {done}/{total} done ({dt_s:.1f}s, {dt_s / max(1, done):.2f}s/it)",
+                    flush=True,
+                )
+
+
+def _run_surgery_retention_grouped(
+    tasks: list[dict[str, Any]],
+    engine: Any,
+    eos_ids: set[int],
+    *,
+    model_id: str,
+    alpha_batch_size: int,
+    out_jsonl: pathlib.Path,
+    t0: float,
+) -> None:
+    """Groups Stage 3 hard-math tasks by uid so each item prefills ONCE and decodes 5 alphas in lockstep."""
+    from scripts.ext_deltanet_blend import generate_with_blended_deltanet_multi_alpha
+
+    by_uid: dict[str, list[dict[str, Any]]] = {}
+    for t in tasks:
+        by_uid.setdefault(str(t["uid"]), []).append(t)
+
+    done = 0
+    total = len(tasks)
+    for uid, grp in by_uid.items():
+        item = grp[0]["item"]
+        source = str(grp[0]["source"])
+        cfgs = [
+            {
+                "alpha": float(t["alpha"]),
+                "blend_conv": str(t["mode"]) == "conv_kv",
+                "evict_think_kv": str(t["mode"]) == "conv_kv",
+            }
+            for t in grp
+        ]
+        res_list = generate_with_blended_deltanet_multi_alpha(
+            engine.model,
+            engine.tok,
+            eos_ids,
+            str(item["prompt"]),
+            str(grp[0]["t_think"]),
+            cfgs,
+            max_ans_tokens=1024,
+            model_id=model_id,
+            max_alpha_batch=alpha_batch_size,
+        )
+        for task, res in zip(grp, res_list):
+            a_final = strip_special_end_tokens(str(res["a_final"])).lstrip("\n").strip()
+            if source == "math500_l45":
+                gold = str(item.get("gold", item.get("answer", "")))
+                z = 1 if grade_math500_answer(a_final, gold) else 0
+            else:
+                z = int(grade_gsm8k(a_final, float(item["gold"])))
+            row = {
+                "key": task["key"],
+                "mode": str(task["mode"]),
+                "alpha": float(task["alpha"]),
+                "uid": uid,
+                "source": source,
+                "thinking_helped": bool(task["thinking_helped"]),
+                "a_final": a_final,
+                "z": z,
+                "gen_tokens": int(res["gen_tokens"]),
+                "latency_ms": float(res["total_latency_ms"]),
+            }
+            _append_jsonl_atomic(out_jsonl, row)
+            done += 1
+        dt_s = time.perf_counter() - t0
+        print(
+            f"  [surgery_retention] {done}/{total} done ({dt_s:.1f}s, {dt_s / max(1, done):.2f}s/it)",
+            flush=True,
+        )
+
+
+def _run_strict341_alpha_grouped(
+    tasks: list[dict[str, Any]],
+    engine: Any,
+    eos_ids: set[int],
+    *,
+    model_id: str,
+    alpha_batch_size: int,
+    out_jsonl: pathlib.Path,
+    t0: float,
+) -> None:
+    """Runs strict341_ehurt via shared-prefill B=5 alpha batching and dev60_ifeval online zero-tok."""
+    from scripts.ext_deltanet_blend import generate_with_blended_deltanet_multi_alpha
+
+    ehurt_tasks = [t for t in tasks if str(t["split"]) == "strict341_ehurt"]
+    dev_tasks = [t for t in tasks if str(t["split"]) != "strict341_ehurt"]
+    done = 0
+    total = len(tasks)
+
+    by_uid: dict[str, list[dict[str, Any]]] = {}
+    for t in ehurt_tasks:
+        by_uid.setdefault(str(t["item"]["uid"]), []).append(t)
+
+    for uid, grp in by_uid.items():
+        item = grp[0]["item"]
+        cfgs = [
+            {"alpha": float(t["alpha"]), "blend_conv": True, "evict_think_kv": True}
+            for t in grp
+        ]
+        res_list = generate_with_blended_deltanet_multi_alpha(
+            engine.model,
+            engine.tok,
+            eos_ids,
+            str(item["prompt"]),
+            str(grp[0]["t_think"]),
+            cfgs,
+            max_ans_tokens=1024,
+            model_id=model_id,
+            max_alpha_batch=alpha_batch_size,
+        )
+        for task, res in zip(grp, res_list):
+            a_final = strip_special_end_tokens(str(res["a_final"])).lstrip("\n").strip()
+            g = grade_ifeval_item(item, a_final)
+            row = {
+                "key": task["key"],
+                "split": "strict341_ehurt",
+                "alpha": float(task["alpha"]),
+                "uid": uid,
+                "a_final": a_final,
+                "z": int(g["prompt_strict"]),
+                "latency_ms": float(res["total_latency_ms"]),
+            }
+            _append_jsonl_atomic(out_jsonl, row)
+            done += 1
+        if done % 20 == 0 or done == len(ehurt_tasks):
+            dt_s = time.perf_counter() - t0
+            print(
+                f"  [strict341_alpha] {done}/{total} done ({dt_s:.1f}s, {dt_s / max(1, done):.2f}s/it)",
+                flush=True,
+            )
+
+    for task in dev_tasks:
+        row = _run_strict341_alpha_item(
+            task, engine, eos_ids, model_id=model_id, mock=False
+        )
+        _append_jsonl_atomic(out_jsonl, row)
+        done += 1
+        if done % 20 == 0 or done == total:
+            dt_s = time.perf_counter() - t0
+            print(
+                f"  [strict341_alpha] {done}/{total} done ({dt_s:.1f}s, {dt_s / max(1, done):.2f}s/it)",
+                flush=True,
+            )
+
+
+def _plan_capped_think_from_s1(
+    engine: Any,
+    pref: str,
+    s1: dict[str, Any],
+    *,
+    anchor_clause: str,
+    max_ans_tokens: int,
+    allow_budget_force: bool,
+    anchor_locus: str = "post_stripped",
+) -> tuple[dict[str, Any] | None, tuple[str, int] | None, Any]:
+    """Mirrors CBARRDualModeEngine.run_capped_think_and_anchor without issuing a decode call.
+
+    Returns ``(done_result, cont_request, finalize_fn)`` where either ``done_result`` is already
+    complete or ``cont_request = (cont_prefix, max_new_tokens)`` should be batch-decoded and passed
+    to ``finalize_fn(s2_out)``.
+    """
+    raw1 = s1["raw_text"]
+    clean_raw1 = re.sub(r"^\s*<think>\s*", "", raw1)
+
+    if "</think>" in clean_raw1:
+        t_think, t_after = clean_raw1.split("</think>", 1)
+        t_think_toks = len(engine.tok.encode(t_think, add_special_tokens=False))
+        if not anchor_clause and s1["hit_eos"]:
+            t_final_clean = strip_special_end_tokens(t_after).lstrip("\n").strip()
+            t_final_toks = max(0, s1["total_gen_tokens"] - t_think_toks)
+            return (
+                {
+                    "t_think": t_think,
+                    "a_final": t_final_clean,
+                    "T_probe": 0,
+                    "T_think": t_think_toks,
+                    "T_wasted": 0,
+                    "T_inj": 0,
+                    "T_final": t_final_toks,
+                    "T_total": s1["total_gen_tokens"],
+                    "calls": 1,
+                    "truncated": False,
+                    "think_exhausted": False,
+                    "latency_ms": s1["latency_ms"],
+                },
+                None,
+                None,
+            )
+        if not anchor_clause and not s1["hit_eos"]:
+            after_clean_toks = max(0, s1["total_gen_tokens"] - t_think_toks)
+            rem_ans = max(1, max_ans_tokens - after_clean_toks)
+            cont2_pref = pref + clean_raw1
+
+            def _fin_b2(s2: dict[str, Any]) -> dict[str, Any]:
+                a_final = strip_special_end_tokens(t_after + s2["raw_text"]).lstrip("\n").strip()
+                return {
+                    "t_think": t_think,
+                    "a_final": a_final,
+                    "T_probe": 0,
+                    "T_think": t_think_toks,
+                    "T_wasted": 0,
+                    "T_inj": 0,
+                    "T_final": after_clean_toks + s2["total_gen_tokens"],
+                    "T_total": s1["total_gen_tokens"] + s2["total_gen_tokens"],
+                    "calls": 1,
+                    "truncated": False,
+                    "think_exhausted": False,
+                    "latency_ms": s1["latency_ms"] + s2["latency_ms"],
+                }
+
+            return None, (cont2_pref, int(rem_ans)), _fin_b2
+
+        t_wasted = max(0, s1["total_gen_tokens"] - t_think_toks)
+        close_block, vis_prefix = engine._build_reanchor_for_engine(
+            False, anchor_clause, anchor_locus
+        )
+        cont_prefix = pref + t_think + close_block
+        t_inj_toks = len(engine.tok.encode(close_block, add_special_tokens=False))
+        truncated = False
+    else:
+        if not allow_budget_force:
+            return (
+                {
+                    "t_think": strip_special_end_tokens(clean_raw1),
+                    "a_final": "",
+                    "T_probe": 0,
+                    "T_think": s1["total_gen_tokens"],
+                    "T_wasted": 0,
+                    "T_inj": 0,
+                    "T_final": 0,
+                    "T_total": s1["total_gen_tokens"],
+                    "calls": 1,
+                    "truncated": True,
+                    "think_exhausted": True,
+                    "latency_ms": s1["latency_ms"],
+                },
+                None,
+                None,
+            )
+        t_think = strip_special_end_tokens(clean_raw1)
+        t_think_toks = s1["total_gen_tokens"]
+        t_wasted = 0
+        close_block, vis_prefix = engine._build_reanchor_for_engine(
+            True, anchor_clause, anchor_locus
+        )
+        cont_prefix = pref + t_think + close_block
+        t_inj_toks = len(engine.tok.encode(close_block, add_special_tokens=False))
+        truncated = True
+
+    def _fin_reanchor(s2: dict[str, Any]) -> dict[str, Any]:
+        s2_clean = strip_special_end_tokens(s2["raw_text"]).lstrip("\n").strip()
+        a_final = f"{vis_prefix}{s2_clean}".strip() if vis_prefix else s2_clean
+        return {
+            "t_think": t_think,
+            "a_final": a_final,
+            "T_probe": 0,
+            "T_think": t_think_toks,
+            "T_wasted": t_wasted,
+            "T_inj": t_inj_toks,
+            "T_final": s2["total_gen_tokens"],
+            "T_total": t_think_toks + t_wasted + t_inj_toks + s2["total_gen_tokens"],
+            "calls": 1,
+            "truncated": truncated,
+            "think_exhausted": False,
+            "latency_ms": s1["latency_ms"] + s2["latency_ms"],
+        }
+
+    return None, (cont_prefix, int(max_ans_tokens)), _fin_reanchor
+
+
+def _build_probe_dict_from_raw(
+    engine: Any, prompt: str, g1: Any, base_pref: str, res: dict[str, Any]
+) -> dict[str, Any]:
+    """Converts a raw 32-token batched decode dict into the exact Gate-2 probe schema."""
+    is_mc = "(A)" in prompt and "(B)" in prompt
+    is_pure_math = bool(g1.phi_sym and not g1.phi_prec and not g1.phi_plan)
+    ents = list(res.get("step_entropies") or [])
+    clean_fast = strip_special_end_tokens(res["raw_text"]).strip()
+    low = clean_fast.lower()
+    concise_probe = is_mc or is_pure_math
+    inertia = int(
+        (concise_probe and res["content_tokens"] > 16)
+        or any(w in low for w in INERTIA_MARKERS)
+    )
+
+    def _h_stats(k: int) -> tuple[float, float]:
+        sub = ents[:k]
+        if not sub:
+            return 0.0, 0.0
+        return float(np.mean(sub)), float(np.max(sub))
+
+    h4_mean, h4_max = _h_stats(4)
+    h8_mean, h8_max = _h_stats(8)
+    h16_mean, h16_max = _h_stats(16)
+    h_first = float(ents[0]) if ents else 0.0
+    return {
+        "base_pref": base_pref,
+        "ans_prefix": "",
+        "probe_raw_text": res["raw_text"],
+        "fast_answer": clean_fast,
+        "hit_eos": bool(res["hit_eos"]),
+        "T_probe": int(res["total_gen_tokens"]),
+        "m_content": int(res["content_tokens"]),
+        "H_first": h_first,
+        "H_1": h_first,
+        "H_4_mean": h4_mean,
+        "H_4_max": h4_max,
+        "H_8_mean": h8_mean,
+        "H_8_max": h8_max,
+        "H_16_mean": h16_mean,
+        "H_16_max": h16_max,
+        "H_mean": float(np.mean(ents)) if ents else 0.0,
+        "H_max": float(np.max(ents)) if ents else 0.0,
+        "step_entropies": ents,
+        "I_inertia": inertia,
+        "I_inertia_4": engine._prefix_inertia_flag(res, clean_fast, concise_probe, 4),
+        "I_inertia_8": engine._prefix_inertia_flag(res, clean_fast, concise_probe, 8),
+        "I_inertia_16": engine._prefix_inertia_flag(res, clean_fast, concise_probe, 16),
+        "latency_ms": float(res["latency_ms"]),
+    }
+
+
+def _execute_dedup_cont_requests(
+    engine: Any,
+    reqs: list[tuple[str, int]],
+    *,
+    batch_size: int,
+    seed_offset: int,
+) -> dict[tuple[str, int], dict[str, Any]]:
+    """Deduplicates (cont_prefix, max_new_tokens) requests and runs them in batched passes."""
+    unique_by_len: dict[int, list[str]] = {}
+    seen: set[tuple[str, int]] = set()
+    for pref, m_toks in reqs:
+        key = (pref, int(m_toks))
+        if key not in seen:
+            seen.add(key)
+            unique_by_len.setdefault(int(m_toks), []).append(pref)
+    resolved: dict[tuple[str, int], dict[str, Any]] = {}
+    for off_i, (m_toks, prefs) in enumerate(sorted(unique_by_len.items())):
+        outs = engine.batch_decode_raw(
+            prefs,
+            max_new_tokens=m_toks,
+            batch_size=batch_size,
+            log_entropies=False,
+            seed_offset=seed_offset + off_i * 17,
+        )
+        for p, o in zip(prefs, outs):
+            resolved[(p, m_toks)] = o
+    return resolved
+
+
+def _run_official_sampling_batched(
+    tasks: list[dict[str, Any]],
+    engine: Any,
+    params: Any,
+    *,
+    batch_size: int,
+    out_jsonl: pathlib.Path,
+    t0: float,
+) -> None:
+    """Runs Stage 5 official_sampling in chunked bulk-batched passes (~15-20x faster than B=1)."""
+    if batch_size <= 1:
+        for idx, task in enumerate(tasks, 1):
+            row = _run_official_sampling_item(task, engine, params, mock=False)
+            _append_jsonl_atomic(out_jsonl, row)
+            if idx % 20 == 0 or idx == len(tasks):
+                dt_s = time.perf_counter() - t0
+                print(
+                    f"  [official_sampling] {idx}/{len(tasks)} done ({dt_s:.1f}s, {dt_s / idx:.2f}s/it)",
+                    flush=True,
+                )
+        return
+
+    by_seed: dict[int, list[dict[str, Any]]] = {}
+    for t in tasks:
+        by_seed.setdefault(int(t["seed"]), []).append(t)
+
+    def _grade_pack(item: dict[str, Any], res: dict[str, Any]) -> dict[str, Any]:
+        g = grade_item(item, str(res.get("a_final", "")))
+        return {
+            "z": int(g["z"]),
+            "T_probe": int(res.get("T_probe", 0)),
+            "T_think": int(res.get("T_think", 0)),
+            "T_inj": int(res.get("T_inj", 0)),
+            "T_final": int(res.get("T_final", 0)),
+            "T_total": int(res.get("T_total", 0)),
+            "calls": int(res.get("calls", 1)),
+            "truncated": bool(res.get("truncated", False)),
+            "think_exhausted": bool(res.get("think_exhausted", False)),
+            "has_4gram_loop": bool(
+                has_4gram_repetition_loop(
+                    str(res.get("t_think", "")) + " " + str(res.get("a_final", ""))
+                )
+            ),
+            "latency_ms": float(res.get("latency_ms", 0.0)),
+            "a_final": str(res.get("a_final", "")),
+        }
+
+    done = 0
+    total = len(tasks)
+    chunk_n = max(batch_size * 2, 32)
+
+    for seed, s_tasks in sorted(by_seed.items()):
+        engine.sampling_seed = seed
+        for c_idx, start in enumerate(range(0, len(s_tasks), chunk_n)):
+            chunk = s_tasks[start : start + chunk_n]
+            m_n = len(chunk)
+            prompts = [str(t["item"]["prompt"]) for t in chunk]
+            g1s = [run_gate1_lexical(p) for p in prompts]
+            b0_prefs = [engine.build_prompt_prefix(p, enable_thinking=False) for p in prompts]
+            think_prefs = [engine.build_prompt_prefix(p, enable_thinking=True) for p in prompts]
+
+            # Pass 1: B0 (direct non-thinking)
+            b0_outs = engine.batch_decode_raw(
+                b0_prefs,
+                max_new_tokens=1024,
+                batch_size=batch_size,
+                log_entropies=False,
+                seed_offset=100 + c_idx,
+            )
+            b0_dicts: list[dict[str, Any]] = []
+            for item, out in zip([t["item"] for t in chunk], b0_outs):
+                raw_d = {
+                    "t_think": "",
+                    "a_final": strip_special_end_tokens(out["raw_text"]).strip(),
+                    "T_probe": 0,
+                    "T_think": 0,
+                    "T_wasted": 0,
+                    "T_inj": 0,
+                    "T_final": int(out["total_gen_tokens"]),
+                    "T_total": int(out["total_gen_tokens"]),
+                    "calls": 1,
+                    "truncated": False,
+                    "think_exhausted": False,
+                    "latency_ms": float(out["latency_ms"]),
+                }
+                b0_dicts.append(_grade_pack(item, raw_d))
+
+            # Pass 2: B1b Stage-1 (B=2048)
+            b1b_s1_list = engine.batch_decode_raw(
+                think_prefs,
+                max_new_tokens=2048,
+                batch_size=batch_size,
+                log_entropies=False,
+                seed_offset=200 + c_idx,
+            )
+
+            # Pass 3: Gate-2 fast probe (32 tok, exact Shannon entropies)
+            probe_raws = engine.batch_decode_raw(
+                b0_prefs,
+                max_new_tokens=32,
+                batch_size=batch_size,
+                log_entropies=True,
+                seed_offset=300 + c_idx,
+            )
+            probes = [
+                _build_probe_dict_from_raw(engine, prompts[i], g1s[i], b0_prefs[i], probe_raws[i])
+                for i in range(m_n)
+            ]
+
+            # Plan B1b, B1b_FC, s1(250), M2, and M2-Adapt Stage-2 continuations in one unified pass
+            b1b_plans: list[tuple[Any, Any, Any]] = []
+            fc_plans: list[tuple[Any, Any, Any]] = []
+            s1_250_plans: list[tuple[Any, Any, Any]] = []
+            m2_plans: list[tuple[str, Any, Any, Any]] = []
+            m2a_plans: list[tuple[str, Any, Any, Any]] = []
+            cont_reqs: list[tuple[str, int]] = []
+
+            for i in range(m_n):
+                pref = think_prefs[i]
+                s1_full = b1b_s1_list[i]
+                g1 = g1s[i]
+                probe = probes[i]
+
+                # B1b (unclosed 2048)
+                d_b1b, r_b1b, f_b1b = _plan_capped_think_from_s1(
+                    engine, pref, s1_full, anchor_clause="", max_ans_tokens=1024, allow_budget_force=False
+                )
+                b1b_plans.append((d_b1b, r_b1b, f_b1b))
+                if r_b1b is not None:
+                    cont_reqs.append(r_b1b)
+
+                # B1b_FC (only differs if B1b exhausted)
+                if d_b1b is not None and d_b1b.get("think_exhausted"):
+                    d_fc, r_fc, f_fc = _plan_capped_think_from_s1(
+                        engine, pref, s1_full, anchor_clause="", max_ans_tokens=1024, allow_budget_force=True
+                    )
+                    fc_plans.append((d_fc, r_fc, f_fc))
+                    if r_fc is not None:
+                        cont_reqs.append(r_fc)
+                else:
+                    fc_plans.append((None, None, None))
+
+                # s1(250)
+                s1_250_slice = engine._slice_precomputed_s1(s1_full, 250) or s1_full
+                d_250, r_250, f_250 = _plan_capped_think_from_s1(
+                    engine, pref, s1_250_slice, anchor_clause="", max_ans_tokens=1024, allow_budget_force=True
+                )
+                s1_250_plans.append((d_250, r_250, f_250))
+                if r_250 is not None:
+                    cont_reqs.append(r_250)
+
+                # M2 & M2-Adapt routing decisions
+                p_slow = float(score_gate2_probability(g1, probe, params))
+                b_m2 = int(select_tiered_budget(prompts[i], g1, probe, float(params.tau_h_high)))
+                anchor_str = g1.anchor_clause if (g1.phi_plan or g1.phi_prec) else ""
+
+                if g1.phi_plan:
+                    sl_m2 = engine._slice_precomputed_s1(s1_full, b_m2) or s1_full
+                    dm, rm, fm = _plan_capped_think_from_s1(
+                        engine, pref, sl_m2, anchor_clause=anchor_str, max_ans_tokens=1024, allow_budget_force=True
+                    )
+                    m2_plans.append(("plan", dm, rm, fm))
+                    if rm is not None:
+                        cont_reqs.append(rm)
+                elif g1.phi_prec:
+                    m2_plans.append(("b0", None, None, None))
+                elif p_slow >= float(params.tau_prob):
+                    sl_m2 = engine._slice_precomputed_s1(s1_full, b_m2) or s1_full
+                    dm, rm, fm = _plan_capped_think_from_s1(
+                        engine, pref, sl_m2, anchor_clause="", max_ans_tokens=1024, allow_budget_force=True
+                    )
+                    m2_plans.append(("slow", dm, rm, fm))
+                    if rm is not None:
+                        cont_reqs.append(rm)
+                else:
+                    if probe["hit_eos"] or 1024 <= probe["T_probe"]:
+                        m2_plans.append(("fast_done", None, None, None))
+                    else:
+                        rem = 1024 - int(probe["T_probe"])
+                        c_pref = probe["base_pref"] + probe["probe_raw_text"]
+                        req_f = (c_pref, int(rem))
+                        m2_plans.append(("fast_cont", None, req_f, None))
+                        cont_reqs.append(req_f)
+
+                if g1.phi_prec and not g1.phi_plan:
+                    m2a_plans.append(("b0", None, None, None))
+                elif g1.phi_plan or (p_slow >= float(params.tau_prob)):
+                    b_adapt = (
+                        512
+                        if (not g1.phi_plan and float(probe.get("H_max", 0.0)) >= float(params.tau_h_high))
+                        else (256 if not g1.phi_plan else b_m2)
+                    )
+                    sl_ad = engine._slice_precomputed_s1(s1_full, b_adapt) or s1_full
+                    da, ra, fa = _plan_capped_think_from_s1(
+                        engine, pref, sl_ad, anchor_clause=anchor_str, max_ans_tokens=1024, allow_budget_force=True
+                    )
+                    m2a_plans.append(("plan" if g1.phi_plan else "slow", da, ra, fa))
+                    if ra is not None:
+                        cont_reqs.append(ra)
+                else:
+                    m2a_plans.append(("same_m2", None, None, None))
+
+            # Pass 4: Single deduplicated batched Stage-2 decode across all 5 systems!
+            resolved = _execute_dedup_cont_requests(
+                engine, cont_reqs, batch_size=batch_size, seed_offset=400 + c_idx
+            )
+
+            # Materialize, grade, and write chunk atomically
+            for i in range(m_n):
+                task = chunk[i]
+                item = task["item"]
+                probe = probes[i]
+                b0_p = b0_dicts[i]
+
+                d_b1b, r_b1b, f_b1b = b1b_plans[i]
+                b1b_raw = d_b1b if d_b1b is not None else f_b1b(resolved[r_b1b])
+                b1b_p = _grade_pack(item, b1b_raw)
+
+                if b1b_p["think_exhausted"]:
+                    d_fc, r_fc, f_fc = fc_plans[i]
+                    fc_raw = d_fc if d_fc is not None else f_fc(resolved[r_fc])
+                    fc_p = _grade_pack(item, fc_raw)
+                else:
+                    fc_p = dict(b1b_p)
+
+                d_250, r_250, f_250 = s1_250_plans[i]
+                s250_raw = d_250 if d_250 is not None else f_250(resolved[r_250])
+                s250_p = _grade_pack(item, s250_raw)
+
+                kind_m2, dm, rm, fm = m2_plans[i]
+                if kind_m2 == "b0":
+                    m2_p = dict(b0_p)
+                elif kind_m2 == "fast_done":
+                    fast_raw = {
+                        "t_think": "",
+                        "a_final": probe["fast_answer"],
+                        "T_probe": 0,
+                        "T_think": 0,
+                        "T_inj": 0,
+                        "T_final": int(probe["T_probe"]),
+                        "T_total": int(probe["T_probe"]),
+                        "calls": 1,
+                        "truncated": not probe["hit_eos"],
+                        "think_exhausted": False,
+                        "latency_ms": float(probe["latency_ms"]),
+                    }
+                    m2_p = _grade_pack(item, fast_raw)
+                elif kind_m2 == "fast_cont":
+                    s_rem = resolved[rm]
+                    combined = strip_special_end_tokens(probe["probe_raw_text"] + s_rem["raw_text"]).strip()
+                    tot_toks = int(probe["T_probe"]) + int(s_rem["total_gen_tokens"])
+                    fast_raw = {
+                        "t_think": "",
+                        "a_final": combined,
+                        "T_probe": 0,
+                        "T_think": 0,
+                        "T_inj": 0,
+                        "T_final": tot_toks,
+                        "T_total": tot_toks,
+                        "calls": 1,
+                        "truncated": not s_rem["hit_eos"],
+                        "think_exhausted": False,
+                        "latency_ms": float(probe["latency_ms"]) + float(s_rem["latency_ms"]),
+                    }
+                    m2_p = _grade_pack(item, fast_raw)
+                else:
+                    m2_raw = dm if dm is not None else fm(resolved[rm])
+                    if kind_m2 == "slow":
+                        m2_raw = dict(m2_raw)
+                        m2_raw["T_probe"] = int(probe["T_probe"])
+                        m2_raw["T_total"] = int(m2_raw["T_total"]) + int(probe["T_probe"])
+                        m2_raw["calls"] = 2
+                    m2_p = _grade_pack(item, m2_raw)
+
+                kind_a, da, ra, fa = m2a_plans[i]
+                if kind_a == "b0":
+                    m2a_p = dict(b0_p)
+                elif kind_a == "same_m2":
+                    m2a_p = dict(m2_p)
+                else:
+                    ad_raw = da if da is not None else fa(resolved[ra])
+                    if kind_a == "slow":
+                        ad_raw = dict(ad_raw)
+                        ad_raw["T_probe"] = int(probe["T_probe"])
+                        ad_raw["T_total"] = int(ad_raw["T_total"]) + int(probe["T_probe"])
+                        ad_raw["calls"] = 2
+                    m2a_p = _grade_pack(item, ad_raw)
+
+                row = {
+                    "key": task["key"],
+                    "seed": seed,
+                    "uid": str(item["uid"]),
+                    "item": item,
+                    "b0": b0_p,
+                    "b1b": b1b_p,
+                    "b1b_fc": fc_p,
+                    "s1_250": s250_p,
+                    "m2": m2_p,
+                    "m2_adapt": m2a_p,
+                }
+                _append_jsonl_atomic(out_jsonl, row)
+                done += 1
+
+            dt_s = time.perf_counter() - t0
+            print(
+                f"  [official_sampling] seed={seed} {done}/{total} done ({dt_s:.1f}s, {dt_s / max(1, done):.2f}s/it)",
+                flush=True,
+            )
 
 
 def _dispatch_summarize(
@@ -1731,6 +2679,16 @@ def main() -> None:
     parser.add_argument("--max-gsm", type=int, default=50, help="GSM8K-Hard items for surgery_retention.")
     parser.add_argument("--max-math", type=int, default=50, help="MATH-500 L4-L5 items for surgery_retention.")
     parser.add_argument("--limit", type=int, default=0, help="Optional cap on tasks (0=all).")
+    parser.add_argument(
+        "--batch-size",
+        default="auto",
+        help="HF batched generation size ('auto' or integer; 1 disables batching).",
+    )
+    parser.add_argument(
+        "--alpha-batch-size",
+        default="auto",
+        help="Lockstep alpha batch size for Stage 3/4 hybrid state surgery ('auto' or integer).",
+    )
     parser.add_argument("--offline", action="store_true", help="Load HF checkpoints locally only.")
     parser.add_argument("--mock", action="store_true", help="Deterministic CPU mock execution.")
     parser.add_argument(

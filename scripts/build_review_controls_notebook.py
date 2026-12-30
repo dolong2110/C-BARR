@@ -54,10 +54,12 @@ import pathlib
 import shutil
 import torch
 
-# Editable run controls (default runs highest-impact review controls first!)
-STAGES = "1,2,4"             # "1,2,4" (priority), "1,2,4,3" (+math retention), or "all" (+3-seed sampling)
+# Editable run controls ("remaining" runs everything not yet completed across the suite!)
+STAGES = "remaining"         # "remaining" (auto-skips already cached S1/S2/S4), "1,2,4,3,5", or "all"
 MODELS_OVERRIDE = ""         # Leave empty for automatic GPU-VRAM-matched roster, or space-separated model IDs
 SEEDS = "42,43,44"           # Seeds for Stage 5 (official_sampling)
+BATCH_SIZE = "auto"          # Fast HF batching ("auto" -> 8-32 depending on VRAM & model)
+ALPHA_BATCH_SIZE = "auto"    # Shared-prefill lockstep alpha batching for Stage 3/4 ("auto" -> 3-5)
 AUTO_PRUNE_HF_AFTER_MODEL = True
 AUTO_PUSH_GITHUB = True      # Automatically pushes to GitHub if GITHUB_TOKEN secret is set
 DRIVE_BACKUP_DIR = "/content/drive/MyDrive/C-BARR_ReviewControls"
@@ -239,12 +241,13 @@ _run([
 # Provision fast DeltaNet kernels (flash-linear-attention + causal-conv1d) if supported by GPU
 _run([sys.executable, "scripts/setup_fast_kernels.py", "--mode", "auto"], check=False)
 
-# Quick import sanity check
+# Quick import sanity check + offline parity unit tests before touching GPU
 _run([
     sys.executable, "-c",
     "import torch, transformers, tiktoken, xgrammar, numpy, matplotlib; "
     "print(f'OK: torch={torch.__version__} transformers={transformers.__version__} numpy={numpy.__version__}')",
 ])
+_run([sys.executable, "-m", "unittest", "tests/test_review_controls.py"])
 """
         ),
         _code_cell(
@@ -317,13 +320,14 @@ else:
         ),
         _code_cell(
             """
-# === Cell 5: Execute GPU Review Controls (Per-Model Drive Backup, Git Push & HF Pruning) ===
+# === Cell 5: Execute Remaining GPU Review Controls (Fast Batched + Periodic Drive Sync) ===
 import datetime as dt
 import os
 import pathlib
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 os.chdir(str(REPO_DIR))
@@ -342,16 +346,13 @@ STAGE_MAP = {
     "5": "official_sampling",
 }
 HYBRID_TOKENS = ("qwen3.5", "qwen4", "nemotron")
-
-if STAGES.strip().lower() == "all":
-    stage_order = ["1", "2", "4", "3", "5"]
-else:
-    stage_order = [s.strip() for s in STAGES.split(",") if s.strip() in STAGE_MAP]
+SEED_LIST = [s.strip() for s in SEEDS.split(",") if s.strip()] or ["42", "43", "44"]
+CUMULATIVE_SEEDS = [",".join(SEED_LIST[:i]) for i in range(1, len(SEED_LIST) + 1)]
 
 def _slug(m: str) -> str:
     return m.replace("/", "__")
 
-def _backup_model_to_drive(model_id: str, stage_log: pathlib.Path) -> None:
+def _backup_model_to_drive(model_id: str, stage_log: pathlib.Path | None = None, quiet: bool = False) -> None:
     if not DRIVE_READY or DRIVE_OUT_DIR is None:
         return
     slug = _slug(model_id)
@@ -361,15 +362,25 @@ def _backup_model_to_drive(model_id: str, stage_log: pathlib.Path) -> None:
     n_copied = 0
     for f in src_dir.glob("ext_review_*"):
         if f.is_file():
-            shutil.copy2(f, dst_dir / f.name)
-            n_copied += 1
-    if stage_log.is_file() and DRIVE_LOG_DIR is not None:
-        shutil.copy2(stage_log, DRIVE_LOG_DIR / stage_log.name)
+            try:
+                shutil.copy2(f, dst_dir / f.name)
+                n_copied += 1
+            except Exception:
+                pass
+    if stage_log is not None and stage_log.is_file() and DRIVE_LOG_DIR is not None:
+        try:
+            shutil.copy2(stage_log, DRIVE_LOG_DIR / stage_log.name)
+        except Exception:
+            pass
     for top_f in ("EXPERIMENT_LOG.md", "outputs/experiment_history.jsonl"):
         p = REPO_DIR / top_f
         if p.is_file():
-            shutil.copy2(p, pathlib.Path(DRIVE_BACKUP_DIR) / p.name)
-    print(f"[Drive Backup] Synced {n_copied} file(s) for {model_id} -> {dst_dir}")
+            try:
+                shutil.copy2(p, pathlib.Path(DRIVE_BACKUP_DIR) / p.name)
+            except Exception:
+                pass
+    if not quiet:
+        print(f"[Drive Backup] Synced {n_copied} file(s) for {model_id} -> {dst_dir}", flush=True)
 
 def _prune_hf_model_cache() -> None:
     hub_dir = HF_CACHE_DIR / "hub"
@@ -377,52 +388,97 @@ def _prune_hf_model_cache() -> None:
         for p in hub_dir.glob("models--*"):
             shutil.rmtree(p, ignore_errors=True)
     free_gb = shutil.disk_usage(str(HF_CACHE_DIR)).free / (1024 ** 3)
-    print(f"[Disk] Pruned HF model weights cache | Free local disk: {free_gb:.1f} GiB")
+    print(f"[Disk] Pruned HF model weights cache | Free local disk: {free_gb:.1f} GiB", flush=True)
 
-# Run model-by-model across all requested stages so each model downloads weights ONCE and is pruned cleanly
-for m_idx, model_id in enumerate(ACTIVE_MODELS, 1):
+# Build prioritized job plan (already-completed S1/S2/S4 items auto-skip from unpacked repo/Drive caches!)
+JOB_PLAN: list[tuple[str, str, str, str]] = []
+if STAGES.strip().lower() == "remaining" and not MODELS_OVERRIDE.strip():
+    if total_vram_gib >= 36.0 and min_sm[0] >= 8:
+        # Premium GPU (G4 96GB / A100 40-80GB / H100): finish ALL Qwen4 controls FIRST!
+        for st in ("1", "4", "2", "3"):
+            JOB_PLAN.append(("Qwen/Qwen4-35B-A3B-FP8", st, STAGE_MAP[st], SEEDS))
+        JOB_PLAN.append(("nvidia/NVIDIA-Nemotron-Nano-9B-v2", "3", STAGE_MAP["3"], SEEDS))
+        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "3", STAGE_MAP["3"], SEEDS))
+        for m_s5 in ("Qwen/Qwen3.5-4B", "nvidia/NVIDIA-Nemotron-Nano-9B-v2", "Qwen/Qwen3-4B", "HuggingFaceTB/SmolLM3-3B"):
+            for s_arg in CUMULATIVE_SEEDS:
+                JOB_PLAN.append((m_s5, "5", STAGE_MAP["5"], s_arg))
+    elif total_vram_gib >= 20.0:
+        # L4 (22 GiB): finish Stage 3 on both hybrid models first, then 3-seed Stage 5 seed-by-seed
+        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "3", STAGE_MAP["3"], SEEDS))
+        JOB_PLAN.append(("nvidia/NVIDIA-Nemotron-Nano-9B-v2", "3", STAGE_MAP["3"], SEEDS))
+        for m_s5 in ("Qwen/Qwen3.5-4B", "nvidia/NVIDIA-Nemotron-Nano-9B-v2", "Qwen/Qwen3-4B", "HuggingFaceTB/SmolLM3-3B"):
+            for s_arg in CUMULATIVE_SEEDS:
+                JOB_PLAN.append((m_s5, "5", STAGE_MAP["5"], s_arg))
+    else:
+        # T4 (14.6 GiB): fast batched 3B/4B remaining controls (Stage 3 on Qwen3.5-4B + Stage 5 on 4B/3B)
+        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "3", STAGE_MAP["3"], SEEDS))
+        for m_s5 in ("Qwen/Qwen3.5-4B", "Qwen/Qwen3-4B", "HuggingFaceTB/SmolLM3-3B"):
+            for s_arg in CUMULATIVE_SEEDS:
+                JOB_PLAN.append((m_s5, "5", STAGE_MAP["5"], s_arg))
+else:
+    if STAGES.strip().lower() in ("all", "remaining"):
+        stage_order = ["1", "4", "2", "3", "5"]
+    else:
+        stage_order = [s.strip() for s in STAGES.split(",") if s.strip() in STAGE_MAP]
+    for model_id in ACTIVE_MODELS:
+        low_m = model_id.lower()
+        is_hybrid = any(tok in low_m for tok in HYBRID_TOKENS)
+        is_q35_9b = "qwen3.5-9b" in low_m
+        for st in stage_order:
+            if is_q35_9b and st != "1":
+                continue
+            if st in ("3", "4") and not is_hybrid:
+                continue
+            if st == "5":
+                for s_arg in CUMULATIVE_SEEDS:
+                    JOB_PLAN.append((model_id, st, STAGE_MAP[st], s_arg))
+            else:
+                JOB_PLAN.append((model_id, st, STAGE_MAP[st], SEEDS))
+
+print(f"[Plan] {len(JOB_PLAN)} fast batched job(s) queued (batch_size={BATCH_SIZE}, alpha_batch={ALPHA_BATCH_SIZE}):", flush=True)
+for idx_j, (m_j, st_j, c_j, sd_j) in enumerate(JOB_PLAN, 1):
+    print(f"  {idx_j:2d}. {m_j} :: Stage {st_j} ({c_j}) [seeds={sd_j}]", flush=True)
+
+for j_idx, (model_id, st, ctrl, seeds_arg) in enumerate(JOB_PLAN, 1):
     low_m = model_id.lower()
     is_q4 = "qwen4" in low_m
-    is_hybrid = any(tok in low_m for tok in HYBRID_TOKENS)
-    is_q35_9b = "qwen3.5-9b" in low_m
-
-    model_stages = []
-    for st in stage_order:
-        if is_q35_9b and st != "1":
-            continue
-        if st in ("3", "4") and not is_hybrid:
-            continue
-        model_stages.append(st)
-
-    if not model_stages:
-        continue
+    slug = _slug(model_id)
+    seed_tag = seeds_arg.replace(",", "_")
 
     env = os.environ.copy()
     if is_q4 and total_vram_gib < 65.0:
         env["CBARR_OFFLOAD_PLE_CPU"] = "1"
-        print(f"[Qwen4] Enabling CBARR_OFFLOAD_PLE_CPU=1 (VRAM={total_vram_gib:.1f} GiB < 65 GiB)")
+        print(f"[Qwen4] Enabling CBARR_OFFLOAD_PLE_CPU=1 (VRAM={total_vram_gib:.1f} GiB < 65 GiB)", flush=True)
     else:
         env.pop("CBARR_OFFLOAD_PLE_CPU", None)
 
-    print("=" * 78)
-    print(f">>> [{m_idx}/{len(ACTIVE_MODELS)}] MODEL: {model_id} | Stages: {model_stages}")
-    print("=" * 78)
+    stage_log = LOG_DIR / f"review_controls_{RUN_ID}_s{st}_{ctrl}_{slug}_s{seed_tag}.log"
+    cmd = [
+        sys.executable, "scripts/ext_review_controls.py",
+        "--control", ctrl,
+        "--model", model_id,
+        "--out-dir", "outputs",
+        "--dtype", "auto",
+        "--shards", "auto",
+        "--seeds", seeds_arg,
+        "--batch-size", str(BATCH_SIZE),
+        "--alpha-batch-size", str(ALPHA_BATCH_SIZE),
+    ]
+    print("=" * 78, flush=True)
+    print(f">>> [{j_idx}/{len(JOB_PLAN)}] Stage {st} ({ctrl}) | {model_id} | seeds={seeds_arg}", flush=True)
+    print("=" * 78, flush=True)
 
-    for st in model_stages:
-        ctrl = STAGE_MAP[st]
-        slug = _slug(model_id)
-        stage_log = LOG_DIR / f"review_controls_{RUN_ID}_s{st}_{ctrl}_{slug}.log"
-        cmd = [
-            sys.executable, "scripts/ext_review_controls.py",
-            "--control", ctrl,
-            "--model", model_id,
-            "--out-dir", "outputs",
-            "--dtype", "auto",
-            "--shards", "auto",
-            "--seeds", SEEDS,
-        ]
-        print(f"--- [Stage {st}: {ctrl}] {model_id} ---")
-        t0 = time.perf_counter()
+    stop_sync = threading.Event()
+    def _periodic_sync(mid: str = model_id, slog: pathlib.Path = stage_log, ev: threading.Event = stop_sync) -> None:
+        while not ev.wait(300.0):
+            _backup_model_to_drive(mid, slog, quiet=True)
+            print(f"[Drive AutoSync] Flushed checkpoint for {mid} ({time.strftime('%H:%M:%SZ', time.gmtime())})", flush=True)
+
+    sync_thread = threading.Thread(target=_periodic_sync, daemon=True)
+    sync_thread.start()
+
+    t0 = time.perf_counter()
+    try:
         with stage_log.open("w", encoding="utf-8") as lf:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
             assert proc.stdout is not None
@@ -430,51 +486,56 @@ for m_idx, model_id in enumerate(ACTIVE_MODELS, 1):
                 print(line, end="")
                 lf.write(line)
             rc = proc.wait()
-        dur = int(time.perf_counter() - t0)
-        status = "PASS" if rc == 0 else "FAIL"
-        with TIMINGS_FILE.open("a", encoding="utf-8") as tf:
-            tf.write(f"Stage{st}_{ctrl}_{slug}\\t{status}\\t{dur}\\n")
+    finally:
+        stop_sync.set()
+        sync_thread.join(timeout=5.0)
 
+    dur = int(time.perf_counter() - t0)
+    status = "PASS" if rc == 0 else "FAIL"
+    with TIMINGS_FILE.open("a", encoding="utf-8") as tf:
+        tf.write(f"Stage{st}_{ctrl}_{slug}_s{seed_tag}\\t{status}\\t{dur}\\n")
+
+    subprocess.run([
+        sys.executable, "scripts/log_experiment.py",
+        "--run-id", RUN_ID,
+        "--status", "RUNNING" if rc == 0 else "FAILED",
+        "--command", f"colab_notebook stages={STAGES} batch={BATCH_SIZE}",
+        "--out-dir", "outputs",
+        "--timings-file", str(TIMINGS_FILE),
+        "--log-file", str(stage_log),
+        "--loop-name", f"Colab-S{st}:{ctrl}:{slug}:s{seed_tag}",
+        "--notes", f"{status} {ctrl} ({seeds_arg}) on {model_id} in {dur}s",
+        "--upsert",
+    ], check=False)
+
+    _backup_model_to_drive(model_id, stage_log)
+
+    if rc != 0:
+        raise RuntimeError(f"Stage {st} ({ctrl}) failed on {model_id} (rc={rc}). See {stage_log}")
+
+    if AUTO_PUSH_GITHUB and os.environ.get("GITHUB_TOKEN"):
         subprocess.run([
-            sys.executable, "scripts/log_experiment.py",
-            "--run-id", RUN_ID,
-            "--status", "RUNNING" if rc == 0 else "FAILED",
-            "--command", f"colab_notebook stages={STAGES}",
+            sys.executable, "scripts/sync_results.py",
+            "--mode", "push",
             "--out-dir", "outputs",
-            "--timings-file", str(TIMINGS_FILE),
-            "--log-file", str(stage_log),
-            "--loop-name", f"Colab-S{st}:{ctrl}:{slug}",
-            "--notes", f"{status} {ctrl} on {model_id} in {dur}s",
-            "--upsert",
+            "--models", model_id,
+            "--label", f"colab-s{st}-{slug}-{RUN_ID}",
+            "--git-push",
         ], check=False)
 
-        _backup_model_to_drive(model_id, stage_log)
-
-        if rc != 0:
-            raise RuntimeError(f"Stage {st} ({ctrl}) failed on {model_id} (rc={rc}). See {stage_log}")
-
-        if AUTO_PUSH_GITHUB and os.environ.get("GITHUB_TOKEN"):
-            subprocess.run([
-                sys.executable, "scripts/sync_results.py",
-                "--mode", "push",
-                "--out-dir", "outputs",
-                "--models", model_id,
-                "--label", f"colab-s{st}-{slug}-{RUN_ID}",
-                "--git-push",
-            ], check=False)
-
-    if AUTO_PRUNE_HF_AFTER_MODEL and m_idx < len(ACTIVE_MODELS):
+    next_model = JOB_PLAN[j_idx][0] if j_idx < len(JOB_PLAN) else ""
+    if AUTO_PRUNE_HF_AFTER_MODEL and next_model and next_model != model_id:
         _prune_hf_model_cache()
 
 subprocess.run([
     sys.executable, "scripts/log_experiment.py",
     "--run-id", RUN_ID,
     "--status", "PASSED",
-    "--command", f"colab_notebook stages={STAGES}",
+    "--command", f"colab_notebook stages={STAGES} batch={BATCH_SIZE}",
     "--out-dir", "outputs",
     "--timings-file", str(TIMINGS_FILE),
     "--loop-name", "Colab-ReviewControls-Complete",
-    "--notes", f"Completed stages={STAGES} across {len(ACTIVE_MODELS)} models",
+    "--notes", f"Completed {len(JOB_PLAN)} fast batched jobs (stages={STAGES})",
     "--upsert",
 ], check=False)
 print(">>> ALL REQUESTED REVIEW CONTROL STAGES COMPLETE!")
@@ -645,6 +706,8 @@ for j_idx, (model_id, st, ctrl, seeds_arg) in enumerate(JOB_PLAN, 1):
         "--dtype", "auto",
         "--shards", "auto",
         "--seeds", seeds_arg,
+        "--batch-size", "auto",
+        "--alpha-batch-size", "auto",
     ]
     print("=" * 78, flush=True)
     print(f">>> [{j_idx}/{len(JOB_PLAN)}] Stage {st} ({ctrl}) | {model_id} | seeds={seeds_arg}", flush=True)
@@ -726,6 +789,19 @@ def main() -> None:
     s3s5_nb = build_s3_s5_notebook()
     s3s5_path.write_text(json.dumps(s3s5_nb, indent=2) + "\n", encoding="utf-8")
     print(f"[ok] Wrote & AST-verified {s3s5_path} ({len(s3s5_nb['cells'])} cells)")
+
+    q4_path = REPO_ROOT / "notebooks" / "C_BARR_Review_Controls_Qwen4_Colab.ipynb"
+    q4_nb = build_review_controls_notebook()
+    q4_nb["metadata"]["colab"]["gpuType"] = "G4"
+    q4_nb["metadata"]["colab"]["machine_shape"] = "hm"
+    q4_nb["cells"][1]["source"] = [
+        ln.replace('STAGES = "remaining"', 'STAGES = "1,4,2,3"').replace(
+            'MODELS_OVERRIDE = ""', 'MODELS_OVERRIDE = "Qwen/Qwen4-35B-A3B-FP8"'
+        )
+        for ln in q4_nb["cells"][1]["source"]
+    ]
+    q4_path.write_text(json.dumps(q4_nb, indent=2) + "\n", encoding="utf-8")
+    print(f"[ok] Wrote & AST-verified {q4_path} ({len(q4_nb['cells'])} cells)")
 
 
 if __name__ == "__main__":

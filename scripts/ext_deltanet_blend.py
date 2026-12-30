@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import codecs
+import copy
 from datetime import datetime, timezone
 import inspect
 import json
@@ -353,6 +354,352 @@ def generate_with_blended_deltanet(
         "decode_latency_ms": decode_ms,
         "total_latency_ms": (time.perf_counter() - t_start) * 1000.0,
     }
+
+
+def _build_batched_surgery_cache(
+    cache_think: Any,
+    cache_prompt: Any,
+    configs: list[dict[str, Any]],
+) -> tuple[Any, dict[str, int]]:
+    """Constructs a batch-size-K DynamicCache blending recurrent/conv states across K alpha configs.
+
+    All entries in ``configs`` must share the same ``evict_think_kv`` boolean so every lane
+    starts at the exact same token position with zero padding.
+    """
+    k_batch = len(configs)
+    evict = bool(configs[0]["evict_think_kv"])
+    batch_cache = copy.deepcopy(cache_think)
+    layers_t = getattr(batch_cache, "layers", [])
+    layers_p = getattr(cache_prompt, "layers", [])
+    n_blended_rec = 0
+    n_blended_conv = 0
+    n_evicted_kv = 0
+    n_evicted_indexer = 0
+
+    for idx in range(len(layers_t)):
+        lt = layers_t[idx]
+        lp = layers_p[idx] if idx < len(layers_p) else None
+
+        # 1. Recurrent states (DeltaNet / Mamba-2): shape [1, ...] -> [K, ...]
+        if _is_state_initialized(lt, "is_recurrent_states_initialized", "recurrent_states", 0):
+            s_t = lt.recurrent_states[0]
+            if (
+                lp is not None
+                and _is_state_initialized(lp, "is_recurrent_states_initialized", "recurrent_states", 0)
+                and s_t.shape == lp.recurrent_states[0].shape
+            ):
+                s_p_dev = lp.recurrent_states[0].to(s_t.device)
+                s_t_f = s_t.float()
+                s_p_f = s_p_dev.float()
+                lanes = [
+                    (((1.0 - float(cfg["alpha"])) * s_t_f) + (float(cfg["alpha"]) * s_p_f)).to(s_t.dtype)
+                    for cfg in configs
+                ]
+                lt.recurrent_states[0] = torch.cat(lanes, dim=0).contiguous()
+                n_blended_rec += 1
+            elif k_batch > 1:
+                lt.recurrent_states[0] = s_t.repeat(k_batch, *([1] * (s_t.ndim - 1))).contiguous()
+
+        # 2. Conv / PLE states (float conv blended if blend_conv; int64 slot 2 aligned on eviction)
+        for s_idx in _state_indices(lt, "is_conv_states_initialized", "conv_states"):
+            c_t = lt.conv_states[s_idx]
+            has_lp = (
+                lp is not None
+                and _is_state_initialized(lp, "is_conv_states_initialized", "conv_states", s_idx)
+                and c_t.shape == lp.conv_states[s_idx].shape
+            )
+            if has_lp and c_t.is_floating_point():
+                c_p_dev = lp.conv_states[s_idx].to(c_t.device)
+                c_t_f = c_t.float()
+                c_p_f = c_p_dev.float()
+                lanes = []
+                any_blended = False
+                for cfg in configs:
+                    if bool(cfg.get("blend_conv", False)):
+                        a = float(cfg["alpha"])
+                        lanes.append((((1.0 - a) * c_t_f) + (a * c_p_f)).to(c_t.dtype))
+                        any_blended = True
+                    else:
+                        lanes.append(c_t.clone())
+                lt.conv_states[s_idx] = torch.cat(lanes, dim=0).contiguous()
+                if any_blended:
+                    n_blended_conv += 1
+            elif has_lp and evict and not c_t.is_floating_point():
+                c_src = lp.conv_states[s_idx].to(c_t.device)
+                lt.conv_states[s_idx] = c_src.repeat(k_batch, *([1] * (c_src.ndim - 1))).contiguous()
+            elif k_batch > 1:
+                lt.conv_states[s_idx] = c_t.repeat(k_batch, *([1] * (c_t.ndim - 1))).contiguous()
+
+        # 3. Full-attention KV & QSA indexer caches
+        if getattr(lt, "keys", None) is not None and getattr(lt, "values", None) is not None:
+            if (
+                evict
+                and lp is not None
+                and getattr(lp, "keys", None) is not None
+                and getattr(lp, "values", None) is not None
+            ):
+                src_k = lp.keys.to(lt.keys.device)
+                src_v = lp.values.to(lt.values.device)
+                n_evicted_kv += 1
+            else:
+                src_k = lt.keys
+                src_v = lt.values
+            lt.keys = src_k.repeat(k_batch, *([1] * (src_k.ndim - 1))).contiguous()
+            lt.values = src_v.repeat(k_batch, *([1] * (src_v.ndim - 1))).contiguous()
+
+            if getattr(lt, "is_indexer_initialized", False) and getattr(lt, "indexer_keys", None) is not None:
+                if evict and lp is not None and getattr(lp, "indexer_keys", None) is not None:
+                    src_idx = lp.indexer_keys.to(lt.indexer_keys.device)
+                    n_evicted_indexer += 1
+                else:
+                    src_idx = lt.indexer_keys
+                lt.indexer_keys = src_idx.repeat(k_batch, *([1] * (src_idx.ndim - 1))).contiguous()
+                lt.is_indexer_initialized = True
+
+    # 4. Qwen4 3D RoPE position_ids on DynamicCache
+    if getattr(batch_cache, "position_ids", None) is not None:
+        pos_dev = batch_cache.position_ids.device
+        if evict and getattr(cache_prompt, "position_ids", None) is not None:
+            src_pos = cache_prompt.position_ids.to(pos_dev)
+        else:
+            src_pos = batch_cache.position_ids
+        if src_pos.ndim == 3 and src_pos.shape[1] == 1:
+            batch_cache.position_ids = src_pos.repeat(1, k_batch, 1).contiguous()
+        elif src_pos.shape[0] == 1:
+            batch_cache.position_ids = src_pos.repeat(k_batch, *([1] * (src_pos.ndim - 1))).contiguous()
+
+    return batch_cache, {
+        "n_blended_layers": n_blended_rec,
+        "n_blended_conv": n_blended_conv,
+        "n_evicted_kv": n_evicted_kv,
+        "n_evicted_indexer": n_evicted_indexer,
+    }
+
+
+def _decode_batched_surgery_chunk(
+    model: Any,
+    tok: Any,
+    eos_ids: set[int],
+    device: torch.device,
+    cache_think: Any,
+    cache_prompt: Any,
+    chunk_cfgs: list[dict[str, Any]],
+    *,
+    start_pos: int,
+    last_tok_id: int,
+    max_ans_tokens: int,
+    fwd_extra: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Decodes K alpha configs in lockstep with zero padding from a shared prefill."""
+    k_batch = len(chunk_cfgs)
+    t_chunk0 = time.perf_counter()
+    batch_cache, mem_stats = _build_batched_surgery_cache(cache_think, cache_prompt, chunk_cfgs)
+    pad_id = (
+        int(tok.pad_token_id)
+        if getattr(tok, "pad_token_id", None) is not None
+        else next(iter(eos_ids), 0)
+    )
+    last_tok = torch.full((k_batch, 1), int(last_tok_id), dtype=torch.long, device=device)
+    pos = torch.tensor([int(start_pos)], dtype=torch.long, device=device)
+    t_dec0 = time.perf_counter()
+    out = model(
+        input_ids=last_tok,
+        past_key_values=batch_cache,
+        cache_position=pos,
+        use_cache=True,
+        **fwd_extra,
+    )
+    next_ids = torch.argmax(out.logits[:, -1, :], dim=-1).tolist()
+    generated: list[list[int]] = [[] for _ in range(k_batch)]
+    finished = [False] * k_batch
+    cur_pos = int(start_pos) + 1
+    past = out.past_key_values
+
+    for step_idx in range(max_ans_tokens):
+        for lane in range(k_batch):
+            if not finished[lane]:
+                tid = int(next_ids[lane])
+                generated[lane].append(tid)
+                if tid in eos_ids:
+                    finished[lane] = True
+        if all(finished) or step_idx + 1 >= max_ans_tokens:
+            break
+        step_vals = [pad_id if finished[lane] else int(next_ids[lane]) for lane in range(k_batch)]
+        step_in = torch.tensor(step_vals, dtype=torch.long, device=device).unsqueeze(1)
+        step_pos = torch.tensor([cur_pos], dtype=torch.long, device=device)
+        out = model(
+            input_ids=step_in,
+            past_key_values=past,
+            cache_position=step_pos,
+            use_cache=True,
+            **fwd_extra,
+        )
+        past = out.past_key_values
+        cur_pos += 1
+        next_ids = torch.argmax(out.logits[:, -1, :], dim=-1).tolist()
+
+    decode_ms = (time.perf_counter() - t_dec0) * 1000.0
+    total_ms = (time.perf_counter() - t_chunk0) * 1000.0
+    del batch_cache, past, out
+
+    results: list[dict[str, Any]] = []
+    for lane, cfg in enumerate(chunk_cfgs):
+        text = tok.decode(generated[lane], skip_special_tokens=True).strip()
+        results.append(
+            {
+                "a_final": text,
+                "n_blended_layers": mem_stats["n_blended_layers"],
+                "n_blended_conv": mem_stats["n_blended_conv"] if bool(cfg.get("blend_conv", False)) else 0,
+                "n_evicted_kv": mem_stats["n_evicted_kv"],
+                "n_evicted_indexer": mem_stats["n_evicted_indexer"],
+                "gen_tokens": len(generated[lane]),
+                "decode_latency_ms": decode_ms / max(1, k_batch),
+                "total_latency_ms": total_ms / max(1, k_batch),
+            }
+        )
+    return results
+
+
+def generate_with_blended_deltanet_multi_alpha(
+    model: Any,
+    tok: Any,
+    eos_ids: set[int],
+    prompt_str: str,
+    t_think: str,
+    configs: list[dict[str, Any]],
+    max_ans_tokens: int = 1024,
+    model_id: str = "",
+    max_alpha_batch: int = 5,
+) -> list[dict[str, Any]]:
+    """Shared-prefill batched state surgery across multiple (alpha, blend_conv, evict_think_kv) configs.
+
+    Prefills ``prompt_no_think`` and ``prompt_with_think`` ONCE per item (saving 80-90% of prefills
+    on 5-alpha / 10-config sweeps) and decodes same-KV-length configs in lockstep with zero padding,
+    auto-falling back to K=1 (still reusing the shared prefill) on OOM or kernel batch incompatibility.
+    """
+    if not configs:
+        return []
+    if len(configs) == 1:
+        cfg0 = configs[0]
+        return [
+            generate_with_blended_deltanet(
+                model,
+                tok,
+                eos_ids,
+                prompt_str,
+                t_think,
+                alpha=float(cfg0["alpha"]),
+                max_ans_tokens=max_ans_tokens,
+                blend_conv=bool(cfg0.get("blend_conv", False)),
+                evict_think_kv=bool(cfg0.get("evict_think_kv", False)),
+                model_id=model_id,
+            )
+        ]
+
+    t_pref0 = time.perf_counter()
+    inferred_id = model_id or str(getattr(getattr(model, "config", None), "_name_or_path", "") or "")
+    prompt_no_think, think_prefix = _format_dual_mode_prefixes(tok, prompt_str, model_id=inferred_id)
+    post_close_ws = "\n\n" if prompt_no_think.endswith("</think>\n\n") else "\n"
+    prompt_with_think = f"{think_prefix}{t_think}\n</think>{post_close_ws}"
+
+    device = resolve_model_input_device(model)
+    if device.type != "cuda":
+        ensure_qwen35_device_safe_kernels()
+    ids_p = tok.encode(prompt_no_think, add_special_tokens=False)
+    ids_f = tok.encode(prompt_with_think, add_special_tokens=False)
+    if len(ids_f) < 2 or not ids_p:
+        raise ValueError("Full think prefix unexpectedly shorter than 2 tokens")
+
+    if len(ids_p) >= 2:
+        inp_p = torch.tensor([ids_p[:-1]], dtype=torch.long, device=device)
+        evict_start_pos = len(ids_p) - 1
+        evict_last_id = ids_p[-1]
+    else:
+        inp_p = torch.tensor([ids_p], dtype=torch.long, device=device)
+        evict_start_pos = len(ids_p)
+        evict_last_id = ids_f[-1]
+    inp_f_prefix = torch.tensor([ids_f[:-1]], dtype=torch.long, device=device)
+
+    out_ordered: list[dict[str, Any] | None] = [None] * len(configs)
+    with torch.inference_mode():
+        fwd_extra: dict[str, Any] = {"logits_to_keep": 1} if _supports_logits_to_keep(model) else {}
+        cache_cfg = (
+            model.config.get_text_config()
+            if hasattr(model.config, "get_text_config")
+            else model.config
+        )
+        cache_p = DynamicCache(config=cache_cfg)
+        _ = model(input_ids=inp_p, past_key_values=cache_p, use_cache=True, **fwd_extra)
+
+        cache_t = DynamicCache(config=cache_cfg)
+        _ = model(input_ids=inp_f_prefix, past_key_values=cache_t, use_cache=True, **fwd_extra)
+        del inp_p, inp_f_prefix
+        prefill_ms = (time.perf_counter() - t_pref0) * 1000.0
+
+        # Partition by evict_think_kv so every batched lane shares identical start_pos & KV length
+        partitions: dict[bool, list[tuple[int, dict[str, Any]]]] = {False: [], True: []}
+        for orig_idx, cfg in enumerate(configs):
+            partitions[bool(cfg.get("evict_think_kv", False))].append((orig_idx, cfg))
+
+        step_bs = max(1, int(max_alpha_batch))
+        for evict_flag, indexed_cfgs in partitions.items():
+            if not indexed_cfgs:
+                continue
+            start_pos = evict_start_pos if evict_flag else (len(ids_f) - 1)
+            last_tok_id = evict_last_id if evict_flag else ids_f[-1]
+            for start in range(0, len(indexed_cfgs), step_bs):
+                sub = indexed_cfgs[start : start + step_bs]
+                sub_cfgs = [c for _, c in sub]
+                try:
+                    sub_res = _decode_batched_surgery_chunk(
+                        model,
+                        tok,
+                        eos_ids,
+                        device,
+                        cache_t,
+                        cache_p,
+                        sub_cfgs,
+                        start_pos=start_pos,
+                        last_tok_id=last_tok_id,
+                        max_ans_tokens=max_ans_tokens,
+                        fwd_extra=fwd_extra,
+                    )
+                except Exception as exc:
+                    if len(sub_cfgs) == 1:
+                        raise
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    print(
+                        f"[ext_deltanet_blend] Batched K={len(sub_cfgs)} surgery fallback to K=1 "
+                        f"({type(exc).__name__}: {exc})",
+                        flush=True,
+                    )
+                    sub_res = []
+                    for single_cfg in sub_cfgs:
+                        sub_res.extend(
+                            _decode_batched_surgery_chunk(
+                                model,
+                                tok,
+                                eos_ids,
+                                device,
+                                cache_t,
+                                cache_p,
+                                [single_cfg],
+                                start_pos=start_pos,
+                                last_tok_id=last_tok_id,
+                                max_ans_tokens=max_ans_tokens,
+                                fwd_extra=fwd_extra,
+                            )
+                        )
+                for (orig_idx, _), res_item in zip(sub, sub_res):
+                    res_item["total_latency_ms"] = float(res_item["total_latency_ms"]) + (
+                        prefill_ms / max(1, len(configs))
+                    )
+                    out_ordered[orig_idx] = res_item
+
+        del cache_p, cache_t
+
+    return [r for r in out_ordered if r is not None]
 
 
 def _snapshot_cache_tensors(cache: Any) -> dict[int, dict[str, torch.Tensor]]:
