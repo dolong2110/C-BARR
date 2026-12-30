@@ -534,11 +534,198 @@ for summary_p in sorted((REPO_DIR / "outputs").glob("*/ext_review_*.json")):
     }
 
 
+def build_s3_s5_notebook() -> dict:
+    """Generates an L4-optimized Colab Pro notebook for Stage 3 (surgery_retention)
+    and Stage 5 (official_sampling, seed-by-seed with 10-min periodic Drive backups)."""
+    base = build_review_controls_notebook()
+    base["metadata"]["colab"]["gpuType"] = "L4"
+    base["metadata"]["colab"]["machine_shape"] = "hm"
+
+    base["cells"][1]["source"] = [
+        ln.replace('STAGES = "1,2,4"', 'STAGES = "3,5"')
+        for ln in base["cells"][1]["source"]
+    ]
+
+    base["cells"][0] = _md_cell(
+        """
+# C-BARR External-Review Controls — Stage 3 & Stage 5 L4 Runner (`v0.9.25`)
+
+Runs the remaining L4-compatible external-review controls with **seed-by-seed & periodic 10-minute Google Drive checkpointing**:
+1. **Stage 3 (`surgery_retention`)** — `Qwen/Qwen3.5-4B` (1,000 hard-math items: 50 GSM8K-Hard + 50 MATH-500 L4-L5 × 2 modes × 5 alphas)
+2. **Stage 3 (`surgery_retention`)** — `nvidia/NVIDIA-Nemotron-Nano-9B-v2` (1,000 hard-math items)
+3. **Stage 5 (`official_sampling`, 3 seeds)** — `Qwen/Qwen3.5-4B` (`T=1.0, top_p=0.95, top_k=20, pp=1.5`, backed up after each seed `42`, `43`, `44`)
+4. **Stage 5 (`official_sampling`, 3 seeds)** — `Qwen/Qwen3-4B` (`T=0.6, top_p=0.95, top_k=20, pp=0.0`, backed up after each seed `42`, `43`, `44`)
+
+> **Runtime:** *Runtime → Change runtime type →* **L4 GPU + High-RAM**, then *Runtime → Run all*.
+"""
+    )
+
+    base["cells"][5] = _code_cell(
+        """
+# === Cell 5: Execute Stage 3 (Surgery Retention) & Stage 5 (Official Sampling) with Periodic Drive Sync ===
+import datetime as dt
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+os.chdir(str(REPO_DIR))
+
+RUN_ID = f"colab_s3s5_{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+LOG_DIR = REPO_DIR / "outputs" / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+TIMINGS_FILE = LOG_DIR / f"review_controls_{RUN_ID}_timings.tsv"
+TIMINGS_FILE.write_text("", encoding="utf-8")
+
+# Ordered priority plan: finish both hybrid models' Stage 3 first, then 3-seed Stage 5 seed-by-seed
+JOB_PLAN = [
+    ("Qwen/Qwen3.5-4B", "3", "surgery_retention", "42"),
+    ("nvidia/NVIDIA-Nemotron-Nano-9B-v2", "3", "surgery_retention", "42"),
+    ("Qwen/Qwen3.5-4B", "5", "official_sampling", "42"),
+    ("Qwen/Qwen3.5-4B", "5", "official_sampling", "42,43"),
+    ("Qwen/Qwen3.5-4B", "5", "official_sampling", "42,43,44"),
+    ("Qwen/Qwen3-4B", "5", "official_sampling", "42"),
+    ("Qwen/Qwen3-4B", "5", "official_sampling", "42,43"),
+    ("Qwen/Qwen3-4B", "5", "official_sampling", "42,43,44"),
+]
+
+def _slug(m: str) -> str:
+    return m.replace("/", "__")
+
+def _backup_model_to_drive(model_id: str, stage_log: pathlib.Path | None = None, quiet: bool = False) -> None:
+    if not DRIVE_READY or DRIVE_OUT_DIR is None:
+        return
+    slug = _slug(model_id)
+    src_dir = REPO_DIR / "outputs" / slug
+    dst_dir = DRIVE_OUT_DIR / slug
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    n_copied = 0
+    for f in src_dir.glob("ext_review_*"):
+        if f.is_file():
+            try:
+                shutil.copy2(f, dst_dir / f.name)
+                n_copied += 1
+            except Exception:
+                pass
+    if stage_log is not None and stage_log.is_file() and DRIVE_LOG_DIR is not None:
+        try:
+            shutil.copy2(stage_log, DRIVE_LOG_DIR / stage_log.name)
+        except Exception:
+            pass
+    for top_f in ("EXPERIMENT_LOG.md", "outputs/experiment_history.jsonl"):
+        p = REPO_DIR / top_f
+        if p.is_file():
+            try:
+                shutil.copy2(p, pathlib.Path(DRIVE_BACKUP_DIR) / p.name)
+            except Exception:
+                pass
+    if not quiet:
+        print(f"[Drive Backup] Synced {n_copied} file(s) for {model_id} -> {dst_dir}", flush=True)
+
+def _prune_hf_model_cache() -> None:
+    hub_dir = HF_CACHE_DIR / "hub"
+    if hub_dir.is_dir():
+        for p in hub_dir.glob("models--*"):
+            shutil.rmtree(p, ignore_errors=True)
+    free_gb = shutil.disk_usage(str(HF_CACHE_DIR)).free / (1024 ** 3)
+    print(f"[Disk] Pruned HF model weights cache | Free local disk: {free_gb:.1f} GiB", flush=True)
+
+for j_idx, (model_id, st, ctrl, seeds_arg) in enumerate(JOB_PLAN, 1):
+    slug = _slug(model_id)
+    seed_tag = seeds_arg.replace(",", "_")
+    stage_log = LOG_DIR / f"review_controls_{RUN_ID}_s{st}_{ctrl}_{slug}_s{seed_tag}.log"
+    cmd = [
+        sys.executable, "scripts/ext_review_controls.py",
+        "--control", ctrl,
+        "--model", model_id,
+        "--out-dir", "outputs",
+        "--dtype", "auto",
+        "--shards", "auto",
+        "--seeds", seeds_arg,
+    ]
+    print("=" * 78, flush=True)
+    print(f">>> [{j_idx}/{len(JOB_PLAN)}] Stage {st} ({ctrl}) | {model_id} | seeds={seeds_arg}", flush=True)
+    print("=" * 78, flush=True)
+
+    stop_sync = threading.Event()
+    def _periodic_sync(mid: str = model_id, slog: pathlib.Path = stage_log, ev: threading.Event = stop_sync) -> None:
+        while not ev.wait(600.0):
+            _backup_model_to_drive(mid, slog, quiet=True)
+            print(f"[Drive AutoSync] Periodic checkpoint flushed for {mid} ({time.strftime('%H:%M:%SZ', time.gmtime())})", flush=True)
+
+    sync_thread = threading.Thread(target=_periodic_sync, daemon=True)
+    sync_thread.start()
+
+    t0 = time.perf_counter()
+    try:
+        with stage_log.open("w", encoding="utf-8") as lf:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=os.environ.copy())
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                print(line, end="")
+                lf.write(line)
+            rc = proc.wait()
+    finally:
+        stop_sync.set()
+        sync_thread.join(timeout=5.0)
+
+    dur = int(time.perf_counter() - t0)
+    status = "PASS" if rc == 0 else "FAIL"
+    with TIMINGS_FILE.open("a", encoding="utf-8") as tf:
+        tf.write(f"Stage{st}_{ctrl}_{slug}_s{seed_tag}\\t{status}\\t{dur}\\n")
+
+    subprocess.run([
+        sys.executable, "scripts/log_experiment.py",
+        "--run-id", RUN_ID,
+        "--status", "RUNNING" if rc == 0 else "FAILED",
+        "--command", f"colab_s3s5 job={j_idx}/{len(JOB_PLAN)} ctrl={ctrl} seeds={seeds_arg}",
+        "--out-dir", "outputs",
+        "--timings-file", str(TIMINGS_FILE),
+        "--log-file", str(stage_log),
+        "--loop-name", f"Colab-S{st}:{ctrl}:{slug}:s{seed_tag}",
+        "--notes", f"{status} {ctrl} ({seeds_arg}) on {model_id} in {dur}s",
+        "--upsert",
+    ], check=False)
+
+    _backup_model_to_drive(model_id, stage_log)
+
+    if rc != 0:
+        raise RuntimeError(f"Job {j_idx} Stage {st} ({ctrl}) failed on {model_id} (rc={rc}). See {stage_log}")
+
+    next_model = JOB_PLAN[j_idx][0] if j_idx < len(JOB_PLAN) else ""
+    if AUTO_PRUNE_HF_AFTER_MODEL and next_model != model_id:
+        _prune_hf_model_cache()
+
+subprocess.run([
+    sys.executable, "scripts/log_experiment.py",
+    "--run-id", RUN_ID,
+    "--status", "PASSED",
+    "--command", "colab_s3s5 complete",
+    "--out-dir", "outputs",
+    "--timings-file", str(TIMINGS_FILE),
+    "--loop-name", "Colab-S3S5-Complete",
+    "--notes", f"Completed all {len(JOB_PLAN)} Stage 3 & Stage 5 jobs",
+    "--upsert",
+], check=False)
+print(">>> ALL STAGE 3 & STAGE 5 REVIEW CONTROL JOBS COMPLETE!")
+"""
+    )
+    return base
+
+
 def main() -> None:
     nb = build_review_controls_notebook()
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(nb, indent=2) + "\n", encoding="utf-8")
     print(f"[ok] Wrote & AST-verified {OUT_PATH} ({len(nb['cells'])} cells)")
+
+    s3s5_path = REPO_ROOT / "notebooks" / "C_BARR_Review_Controls_S3_S5_Colab.ipynb"
+    s3s5_nb = build_s3_s5_notebook()
+    s3s5_path.write_text(json.dumps(s3s5_nb, indent=2) + "\n", encoding="utf-8")
+    print(f"[ok] Wrote & AST-verified {s3s5_path} ({len(s3s5_nb['cells'])} cells)")
 
 
 if __name__ == "__main__":

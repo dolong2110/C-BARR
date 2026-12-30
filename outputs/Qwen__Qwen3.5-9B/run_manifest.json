@@ -4,10 +4,10 @@
   "code_version": "0.8.9",
   "git_rev": "221e0be-dirty",
   "run_id": "20261206T211909Z",
-  "sync_seq": 25,
-  "result_version": "v0.8.9+m25",
-  "sync_label": "spotlight-v07-track-E-state-adapt",
-  "updated_utc": "2026-12-06T21:56:02Z",
+  "sync_seq": 26,
+  "result_version": "v0.8.9+m26",
+  "sync_label": "",
+  "updated_utc": "2026-12-30T16:18:29Z",
   "calibration": {
     "code_version": "0.8.9",
     "git_rev": "221e0be-dirty",
@@ -33,20 +33,22 @@
     }
   },
   "artifact_sha256": {
-    "calibration_summary.json": "3fd45acac9497e6e430800d4bc48981a930d384438802b8de6fc0f7f2fa8fa99",
-    "ext_m2_state_adaptive.json": "a2a310306d09af9011b026ae82b7277eed90e978e4a5689e23ef60acb693a83b",
-    "ext_math500_eval.json": "471c4c80b6e2df3cbb40b61ab10e9bcf92132494a219aaf65b56c1aa725ece1c",
-    "matrix_summary.json": "ec80bb0c011142f4126e0264a061493c927649d8c21016372a41d52923436c5d",
-    "matrix_summary_strict341.json": "ec80bb0c011142f4126e0264a061493c927649d8c21016372a41d52923436c5d",
-    "tables_rows.tex": "97b88557302c9c2308c0dc8c5f117e370c9afa430d1432909b0ffb5461b05a59",
-    "tables_rows_strict341.tex": "97b88557302c9c2308c0dc8c5f117e370c9afa430d1432909b0ffb5461b05a59",
+    "calibration_summary.json": "5ebd7301bbe5cb03dff82d446cf481293c6005292f7809113f4431e9c865d7ac",
+    "ext_m2_state_adaptive.json": "47a942a50034a22c95b9552f2e88d06a7209bead423268294213fa239fcf43d5",
+    "ext_math500_eval.json": "2492e70118a26b1e66b05e7652e7efc1d3b6d64eb4da71bd0f1da378da0a0c1f",
+    "ext_review_forced_close.json": "dc76ce2a7389d488d1634a032371b7a971b026947a2c9630441d43a46f1c55d6",
+    "matrix_summary.json": "95c7de8802c82e5cc672d53778c85f698782f2b6ccf07aa1198dc830e7222239",
+    "matrix_summary_strict341.json": "95c7de8802c82e5cc672d53778c85f698782f2b6ccf07aa1198dc830e7222239",
+    "tables_rows.tex": "3409e4545063fd824ea153c4a673b7ab32a36921566cc1cff69be7be7585c434",
+    "tables_rows_strict341.tex": "3409e4545063fd824ea153c4a673b7ab32a36921566cc1cff69be7be7585c434",
     "seed_60_cache.jsonl.gz": "14f443b79256c93d1477a0f8d2e61bcf02326b9d223457ebb594c738f3f9f751",
     "dev_60_cache.jsonl.gz": "af69cc75de512923614e452626d655e1cb53dfd33045152ded61b41dacb01c0e",
-    "eval_450_cache.jsonl.gz": "3014bc0c8bef10152e3c691dd883633f12555239f5206780b8f5027a2efe9d86",
+    "eval_450_cache.jsonl.gz": "315485fe4dcefe4c913b3413128383d0552c65fb005fecef838204a7becfec76",
     "diag_ehurt_cache.jsonl.gz": "ee66c74349dd0ecf1cf7a66a48848015646365a7e9795271994160cbe893e207",
     "diag_controls_cache.jsonl.gz": "cea08f8d7be01d4e51182f9b6ad5ff20ff3c1a44e8c83bfe72a7878d01c75848",
-    "ext_m2_state_adaptive_cache.jsonl.gz": "ef38a2f2c61965548740f2d492feaaeeecf14dc8c556faa272c60c874defcd27",
+    "ext_m2_state_adaptive_cache.jsonl.gz": "c05d2a985a1f2c3a077ea2df80715712444e954fa83e99879e723bf4f560f91f",
     "ext_dev60_state_cache.jsonl.gz": "a31207155fe8c07e54c7b1ed39e24890a84b13a1a792ac65287609fdffd2104e",
-    "ext_math500_cache.jsonl.gz": "30d2f82f61a5d67dfa8d26e5fae1ef8793a5c8d49691e97f57c0fecb30ce15c2"
+    "ext_math500_cache.jsonl.gz": "30d2f82f61a5d67dfa8d26e5fae1ef8793a5c8d49691e97f57c0fecb30ce15c2",
+    "ext_review_forced_close_cache.jsonl.gz": "233a1aca9fbeaf485245bdab03c010f41371a46543b9f6064c4bf13936105769"
   }
 }

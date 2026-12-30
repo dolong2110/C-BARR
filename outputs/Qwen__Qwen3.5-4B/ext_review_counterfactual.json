@@ -1,0 +1,92 @@
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "control": "counterfactual_controls",
+  "timestamp_utc": "2026-12-30T05:38:13Z",
+  "version": {
+    "code_version": "0.9.25",
+    "git_rev": "a1806b0-dirty",
+    "git_sha": "a1806b0",
+    "git_dirty": true,
+    "results_seq": 119
+  },
+  "sub_experiments": {
+    "collateral_c_close": {
+      "n": 69,
+      "pass_count": 69,
+      "pass_rate": 1.0,
+      "pass_rate_wilson_95ci": [
+        0.947263,
+        1.0
+      ],
+      "collateral_broken_count": 0,
+      "collateral_harm_rate": 0.0,
+      "collateral_harm_wilson_95ci": [
+        0.0,
+        0.052737
+      ]
+    },
+    "collateral_c_post": {
+      "n": 69,
+      "pass_count": 68,
+      "pass_rate": 0.985507,
+      "pass_rate_wilson_95ci": [
+        0.922369,
+        0.997437
+      ],
+      "collateral_broken_count": 1,
+      "collateral_harm_rate": 0.014493,
+      "collateral_harm_wilson_95ci": [
+        0.002563,
+        0.077631
+      ]
+    },
+    "collateral_conv_kv_075": {
+      "n": 69,
+      "pass_count": 64,
+      "pass_rate": 0.927536,
+      "pass_rate_wilson_95ci": [
+        0.841326,
+        0.968652
+      ],
+      "collateral_broken_count": 5,
+      "collateral_harm_rate": 0.072464,
+      "collateral_harm_wilson_95ci": [
+        0.031348,
+        0.158674
+      ]
+    },
+    "collateral_placebo": {
+      "n": 69,
+      "pass_count": 68,
+      "pass_rate": 0.985507,
+      "pass_rate_wilson_95ci": [
+        0.922369,
+        0.997437
+      ],
+      "collateral_broken_count": 1,
+      "collateral_harm_rate": 0.014493,
+      "collateral_harm_wilson_95ci": [
+        0.002563,
+        0.077631
+      ]
+    },
+    "placebo_bridge": {
+      "n": 336,
+      "pass_count": 316,
+      "pass_rate": 0.940476,
+      "pass_rate_wilson_95ci": [
+        0.909854,
+        0.96114
+      ],
+      "naturally_closed_n": 1,
+      "naturally_closed_pass_rate": 0.0,
+      "mcnemar_c_post_vs_this": {
+        "base_wins": 4,
+        "method_wins": 11,
+        "discordant_n": 15,
+        "p_exact": 0.11846923828125,
+        "p_midp": 0.076812744140625
+      }
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+  "control": "counterfactual_controls",
+  "timestamp_utc": "2026-12-30T11:35:13Z",
+  "version": {
+    "code_version": "0.9.25",
+    "git_rev": "a1806b0-dirty",
+    "git_sha": "a1806b0",
+    "git_dirty": true,
+    "results_seq": 119
+  },
+  "sub_experiments": {
+    "collateral_c_close": {
+      "n": 100,
+      "pass_count": 92,
+      "pass_rate": 0.92,
+      "pass_rate_wilson_95ci": [
+        0.850019,
+        0.958907
+      ],
+      "collateral_broken_count": 8,
+      "collateral_harm_rate": 0.08,
+      "collateral_harm_wilson_95ci": [
+        0.041093,
+        0.149981
+      ]
+    },
+    "collateral_c_post": {
+      "n": 100,
+      "pass_count": 96,
+      "pass_rate": 0.96,
+      "pass_rate_wilson_95ci": [
+        0.901629,
+        0.984337
+      ],
+      "collateral_broken_count": 4,
+      "collateral_harm_rate": 0.04,
+      "collateral_harm_wilson_95ci": [
+        0.015663,
+        0.098371
+      ]
+    },
+    "collateral_conv_kv_075": {
+      "n": 100,
+      "pass_count": 99,
+      "pass_rate": 0.99,
+      "pass_rate_wilson_95ci": [
+        0.945514,
+        0.998233
+      ],
+      "collateral_broken_count": 1,
+      "collateral_harm_rate": 0.01,
+      "collateral_harm_wilson_95ci": [
+        0.001767,
+        0.054486
+      ]
+    },
+    "collateral_placebo": {
+      "n": 100,
+      "pass_count": 96,
+      "pass_rate": 0.96,
+      "pass_rate_wilson_95ci": [
+        0.901629,
+        0.984337
+      ],
+      "collateral_broken_count": 4,
+      "collateral_harm_rate": 0.04,
+      "collateral_harm_wilson_95ci": [
+        0.015663,
+        0.098371
+      ]
+    },
+    "placebo_bridge": {
+      "n": 137,
+      "pass_count": 111,
+      "pass_rate": 0.810219,
+      "pass_rate_wilson_95ci": [
+        0.736447,
+        0.867069
+      ],
+      "naturally_closed_n": 13,
+      "naturally_closed_pass_rate": 0.153846,
+      "mcnemar_c_post_vs_this": {
+        "base_wins": 4,
+        "method_wins": 10,
+        "discordant_n": 14,
+        "p_exact": 0.1795654296875,
+        "p_midp": 0.11846923828125
+      }
+    }
+  }
+}

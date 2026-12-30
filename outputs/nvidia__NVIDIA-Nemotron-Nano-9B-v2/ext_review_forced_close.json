@@ -1,0 +1,87 @@
+{
+  "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+  "control": "forced_close_b1b",
+  "timestamp_utc": "2026-12-30T07:41:44Z",
+  "version": {
+    "code_version": "0.9.25",
+    "git_rev": "a1806b0-dirty",
+    "git_sha": "a1806b0",
+    "git_dirty": true,
+    "results_seq": 119
+  },
+  "eval_450": {
+    "n_items": 450,
+    "n_b1b_exhausted": 75,
+    "n_forced_closed_cached": 75,
+    "complete": true,
+    "b0_macro_acc": 0.858889,
+    "b1b_unclosed_macro_acc": 0.646111,
+    "b1b_forced_close_macro_acc": 0.864444,
+    "delta_vs_b1b_pp": 21.833,
+    "delta_vs_b0_pp": 0.556,
+    "b1b_forced_close_slice_acc": {
+      "gsm8k_easy": 0.92,
+      "gsm8k_hard": 0.973333,
+      "csqa": 0.793333,
+      "ifeval_planning": 0.8,
+      "ifeval_precision": 0.933333,
+      "ifeval_conflict": 0.766667
+    },
+    "b1b_forced_close_mean_t_tot": 876.23,
+    "b1b_forced_close_oaa_250": 0.113333,
+    "b1b_forced_close_u_005": 0.689198,
+    "mcnemar_fc_vs_b1b": {
+      "base_wins": 0,
+      "method_wins": 63,
+      "discordant_n": 63,
+      "p_exact": 2.168404344971009e-19,
+      "p_midp": 1.0842021724855044e-19
+    },
+    "mcnemar_fc_vs_b0": {
+      "base_wins": 19,
+      "method_wins": 25,
+      "discordant_n": 44,
+      "p_exact": 0.4513808323961257,
+      "p_midp": 0.3712980344710104
+    }
+  },
+  "math500": {
+    "n_items": 200,
+    "n_b1b_exhausted": 58,
+    "n_forced_closed_cached": 58,
+    "complete": true,
+    "b0_acc": 0.835,
+    "b1b_unclosed_acc": 0.69,
+    "s1_1024_acc": 0.845,
+    "b1b_forced_close_acc": 0.86,
+    "b1b_forced_close_mean_t_tot": 1722.77,
+    "b1b_forced_close_by_level": {
+      "L1": 1.0,
+      "L2": 0.95,
+      "L3": 0.825,
+      "L4": 0.9,
+      "L5": 0.625
+    },
+    "mcnemar_fc_vs_b1b": {
+      "base_wins": 0,
+      "method_wins": 34,
+      "discordant_n": 34,
+      "p_exact": 1.1641532182693481e-10,
+      "p_midp": 5.820766091346741e-11
+    },
+    "mcnemar_fc_vs_b0": {
+      "base_wins": 6,
+      "method_wins": 11,
+      "discordant_n": 17,
+      "p_exact": 0.332305908203125,
+      "p_midp": 0.237884521484375
+    },
+    "mcnemar_s1_1024_vs_fc": {
+      "base_wins": 5,
+      "method_wins": 2,
+      "discordant_n": 7,
+      "p_exact": 0.453125,
+      "p_midp": 0.2890625
+    }
+  }
+}

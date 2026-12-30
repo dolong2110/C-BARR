@@ -1,0 +1,95 @@
+{
+  "model": "HuggingFaceTB/SmolLM3-3B",
+  "control": "counterfactual_controls",
+  "timestamp_utc": "2026-12-29T19:41:04Z",
+  "version": {
+    "code_version": "0.9.25",
+    "git_rev": "a1806b0-dirty",
+    "git_sha": "a1806b0",
+    "git_dirty": true,
+    "results_seq": 119
+  },
+  "sub_experiments": {
+    "collateral_c_close": {
+      "n": 100,
+      "pass_count": 94,
+      "pass_rate": 0.94,
+      "pass_rate_wilson_95ci": [
+        0.875232,
+        0.972214
+      ],
+      "collateral_broken_count": 6,
+      "collateral_harm_rate": 0.06,
+      "collateral_harm_wilson_95ci": [
+        0.027786,
+        0.124768
+      ]
+    },
+    "collateral_c_post": {
+      "n": 100,
+      "pass_count": 89,
+      "pass_rate": 0.89,
+      "pass_rate_wilson_95ci": [
+        0.813687,
+        0.937458
+      ],
+      "collateral_broken_count": 11,
+      "collateral_harm_rate": 0.11,
+      "collateral_harm_wilson_95ci": [
+        0.062542,
+        0.186313
+      ]
+    },
+    "collateral_placebo": {
+      "n": 100,
+      "pass_count": 85,
+      "pass_rate": 0.85,
+      "pass_rate_wilson_95ci": [
+        0.767164,
+        0.90694
+      ],
+      "collateral_broken_count": 15,
+      "collateral_harm_rate": 0.15,
+      "collateral_harm_wilson_95ci": [
+        0.09306,
+        0.232836
+      ]
+    },
+    "dense_c_close": {
+      "n": 80,
+      "pass_count": 45,
+      "pass_rate": 0.5625,
+      "pass_rate_wilson_95ci": [
+        0.453411,
+        0.665861
+      ],
+      "naturally_closed_n": 35,
+      "naturally_closed_pass_rate": 0.371429,
+      "mcnemar_c_post_vs_this": {
+        "base_wins": 9,
+        "method_wins": 14,
+        "discordant_n": 23,
+        "p_exact": 0.4048728942871094,
+        "p_midp": 0.30745625495910645
+      }
+    },
+    "placebo_bridge": {
+      "n": 80,
+      "pass_count": 43,
+      "pass_rate": 0.5375,
+      "pass_rate_wilson_95ci": [
+        0.429044,
+        0.64252
+      ],
+      "naturally_closed_n": 35,
+      "naturally_closed_pass_rate": 0.342857,
+      "mcnemar_c_post_vs_this": {
+        "base_wins": 4,
+        "method_wins": 11,
+        "discordant_n": 15,
+        "p_exact": 0.11846923828125,
+        "p_midp": 0.076812744140625
+      }
+    }
+  }
+}

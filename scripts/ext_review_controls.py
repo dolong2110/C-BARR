@@ -670,6 +670,10 @@ def _summarize_counterfactual(
     cpost_by_uid: dict[str, int] = {}
     for r in diag_ctrl:
         uid = str(r["uid"])
+        if str(r.get("mode", "")) == "B2a_post_anchor":
+            g = r.get("grade") or {}
+            cpost_by_uid[uid] = int(g.get("z", int(bool(g.get("prompt_strict", False)))))
+            continue
         m_d = r.get("modes") or {}
         if "B2a_post_anchor" in m_d:
             g = (m_d["B2a_post_anchor"] or {}).get("grade") or {}
@@ -1112,21 +1116,34 @@ def _summarize_strict341_alpha(
     alpha_strict, strict_curve = _pick_best(strict_by_a)
     alpha_dev, dev_curve = _pick_best(dev_by_a)
 
-    # Check if out-of-sample eval_450 M2-Adapt+State summary exists for comparison
+    # Check if out-of-sample eval_450 M2-Adapt+State / Conv+KV summaries exist for comparison
     adapt_summary_path = model_dir / "ext_m2_state_adaptive.json"
+    blend_ckv_path = model_dir / "ext_deltanet_blend_conv_kv.json"
+    cached_alpha: float | None = None
+    if blend_ckv_path.is_file():
+        bd = json.loads(blend_ckv_path.read_text(encoding="utf-8"))
+        best_r = -1.0
+        for ak, av in sorted((bd.get("alphas") or {}).items()):
+            rec = float(av.get("overall_recovery_pct", -1.0))
+            if rec > best_r + 1e-12:
+                best_r = rec
+                cached_alpha = float(av.get("alpha", ak))
     oos_eval = None
     if adapt_summary_path.is_file():
         ad = json.loads(adapt_summary_path.read_text(encoding="utf-8"))
+        if cached_alpha is None and ad.get("selected_alpha") is not None:
+            cached_alpha = float(ad["selected_alpha"])
+        m2_state_sys = ad.get("systems", {}).get("M2_ZeroTok") or ad.get("systems", {}).get("M2_State") or {}
         oos_eval = {
-            "cached_selected_alpha": ad.get("selected_alpha"),
-            "m2_state_macro_acc": (ad.get("systems", {}).get("M2_State") or {}).get("macro_acc"),
+            "cached_selected_alpha": cached_alpha,
+            "m2_zerotok_macro_acc": m2_state_sys.get("macro_acc"),
             "m2_adapt_state_macro_acc": (ad.get("systems", {}).get("M2_Adapt_State") or {}).get(
                 "macro_acc"
             ),
             "matches_strict341_alpha": (
                 alpha_strict is not None
-                and ad.get("selected_alpha") is not None
-                and abs(float(ad["selected_alpha"]) - alpha_strict) < 1e-6
+                and cached_alpha is not None
+                and abs(cached_alpha - alpha_strict) < 1e-6
             ),
         }
 

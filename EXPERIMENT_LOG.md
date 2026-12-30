@@ -30864,3 +30864,34 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 - **R6 Multi-Seed (`HuggingFaceTB/SmolLM3-3B`, k=3 [42, 43, 44], T=0.6)**: M2 Macro=66.4+/-0.8%, Tok=354+/-11, Delta_B1b=-8.2 pp
 - **R6 Multi-Seed (`Qwen/Qwen3.5-4B`, k=3 [42, 43, 44], T=0.6)**: M2 Macro=82.3+/-1.7%, Tok=404+/-49, Delta_B1b=+41.5 pp
 <!-- CBARR_RUN_END:20261209T220703Z -->
+
+<!-- CBARR_RUN_START:colab_rc_20261229_5model_L4 -->
+## Run `colab_rc_20261229_5model_L4` — External-Review GPU Controls (Stages 1, 2, 4 on Colab Pro L4)
+
+- **UTC Completed**: `2026-12-30T16:18:00Z` | **Status**: `PASSED` | **Code Version**: `v0.9.26` (`a1806b0` + paired-McNemar/strict341 summarizer fix)
+- **Hardware**: Google Colab Pro `NVIDIA L4` (`22.0 GiB`, SM 8.9, High-RAM, `~23h` continuous run; `135.43` compute units preserved; `0` active sessions)
+- **Scope**: 11 complete GPU review-control experiments (**3,503** newly generated traces) across 5 models: `SmolLM3-3B` (S1, S2), `Qwen3-4B` (S1, S2), `Qwen3.5-4B` (S1, S2, S4), `Nemotron-Nano-9B-v2` (S1, S2, S4), and `Qwen3.5-9B` (S1).
+
+### Stage 1: Forced-Close `B1b_ForcedClose` (`eval_450` & `MATH-500`)
+
+| Model | `eval_450` `n_fc` | `B0` | `B1b` | `B1b_FC` | `M2` | `M2-Adp` | `T_FC` / `T_M2` / `T_Adp` | `OAA_250(FC)` | `U_0.05(FC/M2/Adp)` | `p(FC vs B0)` | `MATH-500` `B0/B1b/s1/FC` (`T_FC`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `HuggingFaceTB/SmolLM3-3B` | 51/51 | 67.2% | 69.4% | 76.3% | 68.5% | 77.2% | 1017 / 371 / 531 | 3.6% | 55.9% / 64.6% / 68.7% | `5.46e-6` (`71:26`) | 75.0 / 62.0 / 76.5 / 81.5% (`1870t`, `p_s1=0.0129`) |
+| `Qwen/Qwen3-4B` | 73/73 | 82.3% | 69.6% | 83.7% | 82.3% | 84.4% | 1332 / 344 / 487 | 3.1% | 57.0% / 75.1% / 74.3% | `0.590` (`25:30` n.s.) | 77.0 / 36.0 / 79.5 / 84.0% (`2395t`, `p_s1=0.0352`) |
+| `Qwen/Qwen3.5-4B` | 287/287 | 84.8% | 30.2% | 88.6% | 85.2% | 87.2% | 1908 / 360 / 621 | 0.2% | 50.4% / 78.4% / 75.1% | `0.0365` (`34:18`) | 70.5 / 24.5 / 76.0 / 78.0% (`2457t`, `p_s1=0.388` n.s.) |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` | 75/75 | 85.9% | 64.6% | 86.4% | 83.7% | 84.3% | 876 / 231 / 387 | 11.3% | 68.9% / 78.9% / 76.7% | `0.451` (`25:19` n.s.) | 83.5 / 69.0 / 84.5 / 86.0% (`1723t`, `p_s1=0.453` n.s.) |
+| `Qwen/Qwen3.5-9B` | 239/239 | 87.9% | 38.8% | 90.2% | 86.2% | 88.7% | 1803 / 380 / 637 | 0.0% | 54.2% / 78.6% / 75.5% | `0.211` (`25:16` n.s.) | 71.0 / 26.5 / 75.5 / 79.5% (`2387t`, `p_s1=0.0386`) |
+
+### Stage 2: Counterfactual Controls (`Dense C-Close`, `Placebo Turn-2 Bridge`, `Collateral Harm`)
+
+- **`HuggingFaceTB/SmolLM3-3B`** (`|E_hurt|=80`, `n_nat=35`): `Dense C-Close = 56.3%` (`37.1%` nat., vs `C-Post 62.5%` `14:9` `p=0.405`); `Placebo Bridge = 53.8%` (`34.3%` nat., vs `C-Post` `11:4` `p=0.119`); Collateral Harm (`n=100`): `C-Close 6.0%`, `C-Post 11.0%`, `Placebo 15.0%`.
+- **`Qwen/Qwen3-4B`** (`|E_hurt|=57`, `n_nat=20`): `Dense C-Close = 70.2%` (`25.0%` nat., vs `C-Post 80.7%` `9:3` `p=0.146`); `Placebo Bridge = 80.7%` (`65.0%` nat., vs `C-Post` `5:5` `p=1.00`); Collateral Harm (`n=100`): `C-Close 3.0%`, `Placebo 4.0%`, `C-Post 7.0%`.
+- **`Qwen/Qwen3.5-4B`** (`|E_hurt|=336`): `Placebo Bridge = 94.0%` (vs `C-Post 96.1%` `11:4` `p=0.119`); Collateral Harm (`n=69` all B1b-pass): `C-Close 0.0%`, `C-Post 1.4%`, `Placebo 1.4%`, `Conv+KV α=0.75 7.2%`.
+- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2`** (`|E_hurt|=137`, `n_nat=13`): `Placebo Bridge = 81.0%` (`15.4%` nat., vs `C-Post 85.4%` `10:4` `p=0.180`); Collateral Harm (`n=100`): `Conv+KV α=0.75 1.0%`, `C-Post 4.0%`, `Placebo 4.0%`, `C-Close 8.0%`.
+- **Pooled 4-Model `C-Post vs Placebo Bridge`** (`n=610`): `37:17`, exact two-sided McNemar `p=0.0091`.
+
+### Stage 4: Zero-Leakage $\alpha^*$ Selection (`diag_341_strict` & `dev_60`)
+
+- **`Qwen/Qwen3.5-4B`**: Disjoint `diag_341_strict` (`n=237`) `85.7% -> 88.6% -> 89.9% -> 91.1% -> 95.4%` selects **`α* = 1.00`** (`matches_strict341_alpha = True`, exact match to cached Conv+KV `α* = 1.00`); `dev_60` (`n=20`) ties at `80.0%` for `α ∈ {0.00, 0.25, 0.50, 1.00}`.
+- **`nvidia/NVIDIA-Nemotron-Nano-9B-v2`**: Disjoint `diag_341_strict` (`n=98`) `89.8% -> 91.8% -> 89.8% -> 90.8% -> 93.9%` selects **`α* = 1.00`** (`matches_strict341_alpha = True`, exact match to cached Conv+KV `α* = 1.00`); `dev_60` (`n=20`) peaks at `α* = 0.75` (`80.0%`, `+10.0 pp` over `α=0.00`).
+<!-- CBARR_RUN_END:colab_rc_20261229_5model_L4 -->

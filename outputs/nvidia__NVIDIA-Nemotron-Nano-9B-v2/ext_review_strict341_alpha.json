@@ -1,0 +1,64 @@
+{
+  "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+  "control": "strict341_alpha",
+  "timestamp_utc": "2026-12-30T12:39:17Z",
+  "version": {
+    "code_version": "0.9.25",
+    "git_rev": "a1806b0-dirty",
+    "git_sha": "a1806b0",
+    "git_dirty": true,
+    "results_seq": 119
+  },
+  "selected_alpha_strict341_disjoint": 1.0,
+  "strict341_disjoint_curve": {
+    "0.00": {
+      "n": 98,
+      "pass_rate": 0.897959
+    },
+    "0.25": {
+      "n": 98,
+      "pass_rate": 0.918367
+    },
+    "0.50": {
+      "n": 98,
+      "pass_rate": 0.897959
+    },
+    "0.75": {
+      "n": 98,
+      "pass_rate": 0.908163
+    },
+    "1.00": {
+      "n": 98,
+      "pass_rate": 0.938776
+    }
+  },
+  "selected_alpha_dev60_ifeval": 0.75,
+  "dev60_ifeval_curve": {
+    "0.00": {
+      "n": 20,
+      "pass_rate": 0.7
+    },
+    "0.25": {
+      "n": 20,
+      "pass_rate": 0.7
+    },
+    "0.50": {
+      "n": 20,
+      "pass_rate": 0.75
+    },
+    "0.75": {
+      "n": 20,
+      "pass_rate": 0.8
+    },
+    "1.00": {
+      "n": 20,
+      "pass_rate": 0.75
+    }
+  },
+  "oos_eval_450_check": {
+    "cached_selected_alpha": 1.0,
+    "m2_zerotok_macro_acc": 0.8422222222222221,
+    "m2_adapt_state_macro_acc": 0.8427777777777777,
+    "matches_strict341_alpha": true
+  }
+}

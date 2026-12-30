@@ -1463,6 +1463,7 @@ def main() -> None:
     keep_names = {spec.filename for spec in SPECS} | {
         "C_BARR_Review_Controls_Colab.ipynb",
         "C_BARR_Review_Controls_Qwen4_Colab.ipynb",
+        "C_BARR_Review_Controls_S3_S5_Colab.ipynb",
     }
     for old_nb in sorted(NOTEBOOKS_DIR.glob("*.ipynb")):
         if old_nb.name not in keep_names:

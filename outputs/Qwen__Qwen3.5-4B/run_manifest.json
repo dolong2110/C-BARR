@@ -4,10 +4,10 @@
   "code_version": "0.8.9",
   "git_rev": "8e28776-dirty",
   "run_id": "20261206T211909Z",
-  "sync_seq": 45,
-  "result_version": "v0.8.9+m45",
-  "sync_label": "tier1-polish-v097",
-  "updated_utc": "2026-12-13T23:33:35Z",
+  "sync_seq": 49,
+  "result_version": "v0.8.9+m49",
+  "sync_label": "",
+  "updated_utc": "2026-12-30T16:38:02Z",
   "calibration": {
     "code_version": "0.8.9",
     "git_rev": "8e28776-dirty",
@@ -48,7 +48,10 @@
     "ext_external_baselines.json": "9df6e9c1e8f38ed28b14913c5f75e6da52a2645efaf3368d907c89dc8a05f1e5",
     "ext_ifbench_ood.json": "f45536655acd29c05ad6c03659d52bf9e630312d82966b335bdf7c8f0e65c8b2",
     "ext_m2_state_adaptive.json": "92841790beab0218ae0b8a6f552d398373cfcb38d34878b3b609e8118d5d4de5",
-    "ext_math500_eval.json": "2587512197839b9fdb989ca3bb351c71b725ef09b0ddcb9fdb19e4e0b30b1bfd",
+    "ext_math500_eval.json": "aec79d3843f2819ee43b8ed096a2911d76a56ecf9e2e709c6973febf7d9d719f",
+    "ext_review_counterfactual.json": "d983832b74b1ecbcaf5bb9896d68335b41a6753cb6ea591cb2256edfdb2e0321",
+    "ext_review_forced_close.json": "ed23cffc2b7e9accbe0506f8a32e15e18afca8574c1687327588b03c4e55ef09",
+    "ext_review_strict341_alpha.json": "27ef2ae389a4d1e82fc94640b54282ddc1176dba7d2afccb06f18345f8bedfb8",
     "matrix_summary.json": "eee9861290c296e9beda033d94f706b75e004c801d630d97f9a74c4ce3c99162",
     "matrix_summary_diag491.json": "eee9861290c296e9beda033d94f706b75e004c801d630d97f9a74c4ce3c99162",
     "matrix_summary_strict341.json": "2fab8cd28ff95bc812bf7e04d7a23c6f7cc46668bd07bc3c4897ba937858c657",
@@ -68,6 +71,9 @@
     "ext_zerotok_latency_cache.jsonl.gz": "579ba97eb1d3db5595e9ead695d0a51a21bd2a8c7461be612cbaa018c437b08e",
     "ext_math500_cache.jsonl.gz": "fc990cc7315402d8bdabfe3a51cb0c34a07cfd1718608e735450d8a87f2eac9a",
     "ext_external_baselines_cache.jsonl.gz": "b90509b83d8a5af4367abc96076e6795ac35ce78ca457b0fb4f4f2c0bfb4807d",
-    "ext_promptrep_comp_cache.jsonl.gz": "dcd538c5869755708e11d35b792473621ab52bca35b4ec630b4ec9e33c975a4d"
+    "ext_promptrep_comp_cache.jsonl.gz": "dcd538c5869755708e11d35b792473621ab52bca35b4ec630b4ec9e33c975a4d",
+    "ext_review_forced_close_cache.jsonl.gz": "09c647273a7ec9ea9222e31f85be89793f24af15d2d548577a56aafd33478f51",
+    "ext_review_counterfactual_cache.jsonl.gz": "a8e55ad7fa2c197440b58ec3d633e0fc8fe3f9d5959e2b179f8d728e89235505",
+    "ext_review_strict341_alpha_cache.jsonl.gz": "1b57082f9ce9ec994897be64f320335c15d312cee2a31d01cd1818fb07fcc648"
   }
 }

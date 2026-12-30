@@ -1,0 +1,87 @@
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "control": "forced_close_b1b",
+  "timestamp_utc": "2026-12-30T02:44:06Z",
+  "version": {
+    "code_version": "0.9.25",
+    "git_rev": "a1806b0-dirty",
+    "git_sha": "a1806b0",
+    "git_dirty": true,
+    "results_seq": 119
+  },
+  "eval_450": {
+    "n_items": 450,
+    "n_b1b_exhausted": 287,
+    "n_forced_closed_cached": 287,
+    "complete": true,
+    "b0_macro_acc": 0.847778,
+    "b1b_unclosed_macro_acc": 0.302222,
+    "b1b_forced_close_macro_acc": 0.885556,
+    "delta_vs_b1b_pp": 58.333,
+    "delta_vs_b0_pp": 3.778,
+    "b1b_forced_close_slice_acc": {
+      "gsm8k_easy": 0.946667,
+      "gsm8k_hard": 0.946667,
+      "csqa": 0.853333,
+      "ifeval_planning": 0.85,
+      "ifeval_precision": 0.916667,
+      "ifeval_conflict": 0.8
+    },
+    "b1b_forced_close_mean_t_tot": 1908.17,
+    "b1b_forced_close_oaa_250": 0.002222,
+    "b1b_forced_close_u_005": 0.503922,
+    "mcnemar_fc_vs_b1b": {
+      "base_wins": 0,
+      "method_wins": 241,
+      "discordant_n": 241,
+      "p_exact": 5.659799424266695e-73,
+      "p_midp": 2.8298997121333476e-73
+    },
+    "mcnemar_fc_vs_b0": {
+      "base_wins": 18,
+      "method_wins": 34,
+      "discordant_n": 52,
+      "p_exact": 0.03648340000835981,
+      "p_midp": 0.027008317653722358
+    }
+  },
+  "math500": {
+    "n_items": 200,
+    "n_b1b_exhausted": 151,
+    "n_forced_closed_cached": 151,
+    "complete": true,
+    "b0_acc": 0.705,
+    "b1b_unclosed_acc": 0.245,
+    "s1_1024_acc": 0.76,
+    "b1b_forced_close_acc": 0.78,
+    "b1b_forced_close_mean_t_tot": 2456.7,
+    "b1b_forced_close_by_level": {
+      "L1": 0.95,
+      "L2": 0.95,
+      "L3": 0.775,
+      "L4": 0.75,
+      "L5": 0.475
+    },
+    "mcnemar_fc_vs_b1b": {
+      "base_wins": 0,
+      "method_wins": 107,
+      "discordant_n": 107,
+      "p_exact": 1.232595164407831e-32,
+      "p_midp": 6.162975822039155e-33
+    },
+    "mcnemar_fc_vs_b0": {
+      "base_wins": 5,
+      "method_wins": 20,
+      "discordant_n": 25,
+      "p_exact": 0.004077315330505371,
+      "p_midp": 0.002493917942047119
+    },
+    "mcnemar_s1_1024_vs_fc": {
+      "base_wins": 8,
+      "method_wins": 4,
+      "discordant_n": 12,
+      "p_exact": 0.3876953125,
+      "p_midp": 0.266845703125
+    }
+  }
+}
