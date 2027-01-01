@@ -30895,3 +30895,38 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 - **`Qwen/Qwen3.5-4B`**: Disjoint `diag_341_strict` (`n=237`) `85.7% -> 88.6% -> 89.9% -> 91.1% -> 95.4%` selects **`α* = 1.00`** (`matches_strict341_alpha = True`, exact match to cached Conv+KV `α* = 1.00`); `dev_60` (`n=20`) ties at `80.0%` for `α ∈ {0.00, 0.25, 0.50, 1.00}`.
 - **`nvidia/NVIDIA-Nemotron-Nano-9B-v2`**: Disjoint `diag_341_strict` (`n=98`) `89.8% -> 91.8% -> 89.8% -> 90.8% -> 93.9%` selects **`α* = 1.00`** (`matches_strict341_alpha = True`, exact match to cached Conv+KV `α* = 1.00`); `dev_60` (`n=20`) peaks at `α* = 0.75` (`80.0%`, `+10.0 pp` over `α=0.00`).
 <!-- CBARR_RUN_END:colab_rc_20261229_5model_L4 -->
+
+
+<!-- CBARR_RUN_START:colab_rc_20261231_s3_s5_v0928 -->
+## Run `colab_rc_20261231_s3_s5_v0928` — External-Review GPU Controls (Stages 3 & 5 on Colab Pro L4/A100) + Manuscript Integration (`v0.9.28`)
+
+- **UTC Completed**: `2027-01-01T14:30:00Z` | **Status**: `PASSED (16/16 Non-Qwen4 Priority Controls Harvested; Colab Pro CU Exhausted Before Remaining Optional Qwen4/Seed-44 Items)` | **Code Version**: `v0.9.28`
+- **Hardware**: Google Colab Pro `NVIDIA L4` (`22.0 GiB`, SM 8.9) & `NVIDIA A100-SXM4-80GB` (`SM 8.0`) using batched HuggingFace generation and shared-prefill multi-`alpha` state blending (`~18` single-GPU hours total across all 16 GPU controls; Colab Pro reached `0` compute units during `Qwen3.5-4B` seed 44 item `128/450` and after `Qwen4-35B-A3B-FP8` BF16-dequantization OOM on SM 8.0).
+- **Newly Harvested Frozen Artifacts (5 JSONs + 1 Cache)**:
+  - `outputs/Qwen__Qwen3.5-4B/ext_review_surgery_retention.json`
+  - `outputs/nvidia__NVIDIA-Nemotron-Nano-9B-v2/ext_review_surgery_retention.json`
+  - `outputs/Qwen__Qwen3-4B/ext_review_official_sampling.json` (+ `ext_review_official_sampling_cache.jsonl.gz`)
+  - `outputs/Qwen__Qwen3.5-4B/ext_review_official_sampling.json`
+  - `outputs/HuggingFaceTB__SmolLM3-3B/ext_review_official_sampling.json`
+
+### Stage 3: Hard-Math Reasoning-Retention Audit (`n = 100` Thinking-Solved: 50 GSM8K-Hard + 50 MATH-500 L4–L5)
+
+| Model | Mode | `alpha=0.00` (All / Helped) | `alpha=0.25` | `alpha=0.50` | `alpha=0.75` | `alpha=1.00` (All / Helped) | `alpha=1` vs `0` (`p_exact`) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Qwen/Qwen3.5-4B` (`n_helped=12`) | `Blend` (GQA KV intact) | 98.0% / 91.7% | 95.0% / 75.0% | 94.0% / 66.7% | 93.0% / 83.3% | 93.0% / 83.3% | `1:6` (`0.125`) |
+| `Qwen/Qwen3.5-4B` (`n_helped=12`) | `Conv+KV` (evicts KV) | 88.0% / 58.3% | 90.0% / 33.3% | 90.0% / 41.7% | 88.0% / 41.7% | 86.0% / 25.0% | `5:7` (`0.774`) |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` (`n_helped=9`) | `Blend` (GQA KV intact) | 99.0% / 88.9% | 95.0% / 66.7% | 95.0% / 77.8% | 95.0% / 77.8% | 94.0% / 77.8% | `0:5` (`0.0625`) |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` (`n_helped=9`) | `Conv+KV` (evicts KV) | 87.0% / 33.3% | 90.0% / 44.4% | 91.0% / 33.3% | **95.0% / 55.6%** | 88.0% / 11.1% | `6:5` (`1.000`; peak `0.75` vs `0`: `8:0 p=0.0078`, vs `1`: `8:1 p=0.039`) |
+
+### Stage 5: Official Model-Card Sampling Control (`eval_450`, 2,700 Prompt-Seed Evals; Mean ± Sample SD `ddof=1`)
+
+| Model & Sampling Profile | `B0` Macro / `U_0.05` (`Tok`) | `B1b` Macro / `U_0.05` (`Exh%`) | `B1b+FC` Macro / `U_0.05` (`Tok`) | `s1(250)` Macro / `U_0.05` (`Tok`) | `M2` Macro / `U_0.05` (`Tok`, `Loop%`) | `M2-Adapt` Macro / `U_0.05` (`Tok`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Qwen/Qwen3-4B` (`T=0.6, p=0.95, k=20`, 3 seeds `[42,43,44]`) | `81.9±1.6` / `76.5±1.6` (`270`) | `72.3±1.3` / `47.0±1.5` (`13.0%`) | `82.5±0.5` / `56.1±0.8` (`1317`) | `83.1±2.8` / `71.8±2.8` (`564`) | `84.1±0.4` / **`77.0±0.4`** (`356`, `4.7%`) | **`84.2±0.7`** / `76.7±0.7` (`377`) |
+| `Qwen/Qwen3.5-4B` (`T=1.0, p=0.95, k=20, pp=1.5`, 2 seeds `[42,43]`) | `83.1±0.4` / **`76.4±0.4`** (`332`) | `36.4±1.2` / `1.7±1.4` (`56.9%`) | **`87.3±1.0`** / `49.1±1.1` (`1910`) | `80.9±0.5` / `69.8±0.2` (`555`) | `83.4±1.1` / `75.5±1.2` (`396`, `1.6%`) | `83.5±1.1` / `75.3±1.3` (`409`) |
+| `HuggingFaceTB/SmolLM3-3B` (`T=0.6, p=0.95`, seed `42`) | `67.9` / **`62.9`** (`248`) | `70.7` / `51.1` (`7.3%`) | **`75.3`** / `55.3` (`1003`) | `72.7` / `62.8` (`493`) | `66.9` / `59.3` (`380`, `7.3%`) | `68.1` / `60.0` (`405`) |
+
+### Manuscript Integration & Dual Pre-Submission Verification (`v0.9.28`)
+- Integrated all 16 GPU controls into `paper/tables/tab6_gpu_review_controls.tex` (Tables 13–15), `paper/tables/tab3_diagnostic_control.tex` (dense `C-Close` cells), `paper/main.tex`, `paper/checklist.tex`, and synchronized `paper/main_preprint.tex` (sole author Long Chau Do, Google).
+- Passed independent First-Time-Reader Clarity Audit and Senior Reviewer Forensic Audit; compiled both `paper/main.pdf` (32 pp., exact 9-page main body, `References` p. 10) and `paper/main_preprint.pdf` (24 pp., exact 9-page main body) with **0 Overfull `\hbox`**, **57/57 BibTeX parity**, **0 double-blind leaks**, visual PNG QA pass, and rebuilt `dist/cbarr_arxiv_preprint.tar.gz` + `dist/cbarr_supp_anonymous.zip`.
+<!-- CBARR_RUN_END:colab_rc_20261231_s3_s5_v0928 -->

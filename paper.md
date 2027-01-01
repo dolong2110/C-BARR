@@ -6,65 +6,76 @@
 
 ---
 
-## Current Manuscript Deliverables (`v0.9.22`)
+## Current Manuscript Deliverables (`v0.9.28`)
 
 | Deliverable | Path | Notes |
 | :--- | :--- | :--- |
-| **Double-Blind Submission PDF** | [`paper/main.pdf`](paper/main.pdf) | 31 pp., exact 9-page main body (`References` p. 10), `Anonymous Authors`, 16-item checklist, 0 Overfull `\hbox`, 0 leaks |
-| **arXiv Preprint PDF** | [`paper/main_preprint.pdf`](paper/main_preprint.pdf) | 23 pp., sole author **Long Chau Do** (Google, `longchaudo@google.com`), exact 9-page main body, no line numbers |
-| **Canonical LaTeX Source** | [`paper/main.tex`](paper/main.tex) / [`paper/main_preprint.tex`](paper/main_preprint.tex) | 57/57 BibTeX parity ([`paper/references.bib`](paper/references.bib)), 0 prose/acronym lint warnings, zero `.sty` overrides |
-| **Submission Checklist** | [`paper/checklist.tex`](paper/checklist.tex) | Completed and synced to `v0.9.22` |
-| **Tables & Vector Figures** | [`paper/tables/`](paper/tables/) & [`paper/figures/`](paper/figures/) | Auto-generated from [`outputs/stats_summary.json`](outputs/stats_summary.json) + [`outputs/cpu_review_audit.json`](outputs/cpu_review_audit.json), visually verified via PNG QA |
+| **Double-Blind Submission PDF** | [`paper/main.pdf`](paper/main.pdf) | 32 pp., exact 9-page main body (`References` p. 10), `Anonymous Authors`, 16-item checklist, 0 Overfull `\hbox`, 0 leaks |
+| **arXiv Preprint PDF** | [`paper/main_preprint.pdf`](paper/main_preprint.pdf) | 24 pp., sole author **Long Chau Do** (Google, `longchaudo@google.com`), exact 9-page main body, no line numbers |
+| **Canonical LaTeX Source** | [`paper/main.tex`](paper/main.tex) / [`paper/main_preprint.tex`](paper/main_preprint.tex) | 57/57 BibTeX parity ([`paper/references.bib`](paper/references.bib)), 0 Overfull `\hbox`, zero `.sty` overrides, dual-audited |
+| **Submission Checklist** | [`paper/checklist.tex`](paper/checklist.tex) | Completed and synced to `v0.9.28` |
+| **Tables & Vector Figures** | [`paper/tables/`](paper/tables/) & [`paper/figures/`](paper/figures/) | Includes `tab1`–`tab5` + new [`tab6_gpu_review_controls.tex`](paper/tables/tab6_gpu_review_controls.tex) (Tables 13–15), visually verified via PDF page QA |
 | **CPU Forensic Audit Ledger** | [`outputs/cpu_review_audit.json`](outputs/cpu_review_audit.json) | Reproducible via `python3 scripts/cpu_review_audit.py` (Gate-1+M2 isolation, pooled McNemar tests, stratified `E_hurt`, Part (i) Split CRC `24/24`, normalized `MATH-500`, 3-seed SDs) |
-| **Anonymous Supplementary Archive** | [`dist/cbarr_supp_anonymous.zip`](dist/cbarr_supp_anonymous.zip) | Verified 0 identity leaks (`scripts/check_anonymity.sh` & `scripts/package_anonymous_supp.sh`) |
-| **arXiv Source Tarball** | [`dist/cbarr_arxiv_preprint.tar.gz`](dist/cbarr_arxiv_preprint.tar.gz) | Includes standalone-compiled `main.bbl` and comment-stripped `.tex` |
+| **GPU Review-Control JSONs (16 Completed)** | [`outputs/`](outputs/) (`ext_review_*.json`) | All 5 control families across 5 backbones (`Qwen3.5-4B/9B`, `Nemotron-Nano-9B-v2`, `Qwen3-4B`, `SmolLM3-3B`) |
+| **Anonymous Supplementary Archive** | [`dist/cbarr_supp_anonymous.zip`](dist/cbarr_supp_anonymous.zip) | Verified 0 identity leaks (`scripts/check_anonymity.sh` & `scripts/package_anonymous_supp.sh`), bundles all 16 GPU controls |
+| **arXiv Source Tarball** | [`dist/cbarr_arxiv_preprint.tar.gz`](dist/cbarr_arxiv_preprint.tar.gz) | Includes standalone-compiled `main_preprint.bbl`, `tab6_gpu_review_controls.tex`, and comment-stripped `.tex` |
 
 ---
 
-## `v0.9.22` External-Review Upgrades (All CPU-Only Fixes Completed)
+## `v0.9.28` Integrated GPU Review Controls (16 Completed Controls Across All 5 Families)
 
-Addressing **Review 1** (`A1–F1`, `V1–V8`), **Data Cross-Check (`stats_summary.json`)**, and **Review 2** (`N1–N13`) from the linked Google Doc:
+All 5 external-review control families from **Review 1** (`A1–F1`, `V1–V8`) and **Review 2** (`N1–N13`) have been executed on GPU (`scripts/ext_review_controls.py`), verified against frozen JSONs, integrated into **Abstract, Intro, Secs. 4–8, Table 3, and Appendix C (Tables 13–15)**, and passed dual independent clarity + forensic audits:
 
-1. **Thesis & Baseline Parity Reframing (Abstract, Intro, Sections 5–8):**
-   - Reframed the paper around its strongest falsifiable contribution: a **causal diagnosis of thinking-induced constraint drift** across hybrid linear-attention/SSM and dense backbones plus **training-free budgeted routing & state/turn-bridged recovery**.
-   - Elevated upfront parity with **B0** and **PromptRep\_B0** on single-pass `eval_450` (pooled core **M2** vs. **B0** across 8 models / 3,600 items: `121:107`, `p = 0.39`), exact variant attribution (**M2-Adapt** vs. **B0**: `269:147`, `p = 2.3e-9`, `2/8` Holm-8; **M2-Adapt** vs. **s1(250)**: `129:93`, `p = 0.019`; **IFBench** core **M2** vs. **B0**: `84:45`, `p = 7.6e-4`, vs. **B1b**: `215:89`, `p = 3.5e-13`).
-2. **Gate-1-Only + M2 Isolation (New Table 6):**
-   - Recombined cached outcomes with Gate 2 switched off (`tau = inf`): pooled **Gate-1+M2** vs. **B0** is `68:62` (`p = 0.66`), incremental Gate 2 (**M2** vs. **Gate-1+M2**) is `53:45` (`p = 0.48`; positive on `SmolLM3-3B` `19:8 p = 0.052` and `Qwen4` `13:7 p = 0.26`, off on `Q3.5-2B`/`Nemotron`, neutral elsewhere).
-3. **Normalized `MATH-500` Grader & `s1(1024)` Attribution (`scripts/ext_math500_eval.py` + Table 4):**
-   - Fixed regex `\b` bugs on LaTeX spacing (`\,`, `\!`, `\;`, `\ `), `\$`, `{,}`, and `\boxed{x = 4}` assignments; removed unreachable dead branches in `M2_Adapt-Math`.
-   - Re-graded all 6 frozen caches deterministically (`--resummarize-only`): `Qwen4` `s1(1024)` / `M2-Adapt-Math` rises `86.0% -> 94.0%` (`33:6` vs. `B0`, `p_Holm,6 = 8.6e-5`); pooled 6-model `s1(1024)` vs. `B0` is `96:39` (`p = 1.0e-6`); `M2-Adapt-Math` routes `98%–100%` (`0/1,200` fast-exits) to `B = 1024` and ties unconditional `s1(1024)` `1:1` (`p = 1.0`).
-4. **Mechanistic Stratification & Table 3 / Figure 2 Fixes:**
-   - Stratified `Qwen4` naturally-closed `E_hurt` (`n = 35`): `C-Close 31.4%` vs. `C-Post 51.4%` (`16:6`, `p = 0.052` all / `Q3.5-4B 14:4 p = 0.031`) vs. `Conv+KV alpha=0.75 82.9%` (`18:0`, `p = 7.6e-6` vs. `C-Close`; `13:2`, `p = 0.0074` vs. `C-Post`).
-   - Replaced `"cache-space C-Strip"` with `"cache-space analogue"`, fixed Table 2 bolding (true row max across `B0/B1b/M2`), fixed Table 3 caption `+3.0 pp` & paired `C-Post vs C-Close` p-values, added symmetric `B0` & `B1b` exact p-values across all 5 `IFBench` anchors in Table 10, added `B0–B1b` mix line & `U_0.05 = B0` iso-utility contour to Figure 2(a), and unified Table 4 top columns (`B0 / ZT-Strict / M2-Adapt`).
-5. **Proposition 1 Proof Repair & Empirical Part (i) Split CRC (`24/24` Pass in Table 5):**
-   - Repaired `tilde_U_CP(n-1) = 1`, explicit worst-case `k_0(p_bar)` bound, and `15/14` + `1/15` MacroAcc reweighting; verified Part (i) Split CRC (`dev_60 -> eval_420`) passes `24/24` across all 8 models × `alpha_risk in {0.02, 0.05, 0.10}`.
-6. **Complete 3-Seed `T = 0.6` Table 12, Hygiene, and Citations:**
-   - Filled exact `OAA_250`, `U_0.05` (highlighting `SmolLM3 Adapt 65.2 ± 1.6%`), and full SDs for every `SmolLM3` row; fixed `hyperref` load order, Case B verbatim URL comma leak in Table 14, `IFBench` license (`Apache-2.0` code / `ODC-BY-1.0` data), dead `conf_dev` code in `scripts/ext_m2_state_and_adaptive.py`, and 8 citation placements (57/57 BibTeX parity).
+1. **Forced-Close Always-Thinking Control (`B1b+FC`, $B=2048$ — 5 Models, Table 13):**
+   - `eval_450` pooled ($n = 2{,}250$): `B1b+FC` rescues unclosed truncation (`593:0`, $p = 6.2 \times 10^{-179}$, `+6.8` to `+58.3 pp`) and edges `B0` pooled (`180:109`, $p = 3.5 \times 10^{-5}$; tying `B0` on `3/5`), **yet burns `2.74×–5.30×` more tokens (`876–1,908` tok), keeps `OAA_250 <= 11.3%`, and loses to core `M2` on joint utility `U_0.05` by `8.6–28.0 pp` on all `5/5` models**.
+   - Normalized `MATH-500` pooled ($n = 1{,}000$): `B1b+FC` (`+17.0` to `+53.5 pp` vs. `B1b`) beats `B0` (`88:24`, $p = 9.0 \times 10^{-10}$) and adds `+1.5` to `+5.0 pp` over `s1(1024)` (`47:13`, $p = 1.2 \times 10^{-5}$, at `1,723–2,457` tok).
+2. **Counterfactual Placebo Bridge, Dense `C-Close`, & Collateral-Harm Audit (4 Models, Table 3 & Table 14 Panel A):**
+   - Dense `C-Close` recovers `70.2%` (`40/57`; `25.0%` naturally closed, $n=20$) on `Qwen3-4B` and `56.2%` (`45/80`; `37.1%` naturally closed, $n=35$) on `SmolLM3-3B` (dense pooled `C-Post vs. C-Close`: `23:12`, $p = 0.090$).
+   - Anchor-free `Placebo` Turn-2 bridging recovers `84.6%` (`516/610`), while explicit $c_{\text{anc}}$ in `C-Post` adds a statistically significant pooled lift (`37:17`, $p_{\text{exact}} = 0.0091$).
+   - Collateral harm on `B1b`-passing items ($n=69$ all passing on `Q3.5-4B`; $n=100$ others) remains low: `0.0%–8.0%` (`C-Close`), `1.4%–11.0%` (`C-Post`), `1.4%–15.0%` (`Placebo`), and `1.0%` / `7.2%` (`Conv+KV` $\alpha=0.75$ on `Nemotron` / `Q3.5-4B`).
+3. **Hard-Math Reasoning-Retention Audit (Both Non-`Qwen4` Hybrids, Table 14 Panel B):**
+   - On $n = 100$ *thinking-solved* hard math problems (`50 GSM8K-Hard + 50 MATH-500 L4–L5`), keeping GQA `<think>` KV intact (`Blend`) preserves **`93.0%`** (`Q3.5-4B`, $p = 0.125$; thinking-helped `91.7% -> 83.3%`) and **`94.0%`** (`Nemotron-9B`, $p = 0.0625$; helped `88.9% -> 77.8%`) even at full recurrent reset ($\alpha = 1.0$).
+   - By contrast, full KV eviction (`Conv+KV`) cuts thinking-helped retention to `25.0%` / `11.1%` at $\alpha = 1.0$; `Nemotron-9B` exhibits an interior optimum at $\alpha = 0.75$ (`95.0%`, beating both $\alpha = 0$ [`8:0`, $p = 0.0078$] and $\alpha = 1$ [`8:1`, $p = 0.039$]).
+4. **Zero-Leakage Eval-Disjoint `diag_341_strict` `Conv+KV` $\alpha^*$ Selection (Both Non-`Qwen4` Hybrids, Table 14 Panel C):**
+   - Strictly disjoint `diag_341_strict` confirms the exact same `Conv+KV` $\alpha^* = 1.00$ diagnostic peak as `diag_491` on `Q3.5-4B` ($n=237$: `85.7% -> 95.4%`) and `Nemotron-9B` ($n=98$: `89.8% -> 93.9%`), ruling out `eval_450` leakage (`dev_60`-gated `Ad+St` keeps surgery off on both models on `eval_450`).
+5. **Official Model-Card Sampling Control (3 Backbones, 2,700 Prompt-Seed Evals, Table 15):**
+   - `Qwen3.5-4B` ($T=1.0, \text{top-}p=0.95, \text{top-}k=20$, presence penalty `1.5`, 2 seeds `[42, 43]`): unclosed `B1b` still collapses (`36.4 ± 1.2%`, `56.9%` exh., `30.2%` loops, `U_0.05 = 1.7%`) vs. `B1b+FC` (`87.3%`, `1,910` tok, `U_0.05 = 49.1%`) and `M2` (`83.4 ± 1.1%`, `396` tok, `U_0.05 = 75.5%`, `1.6%` loops).
+   - `Qwen3-4B` ($T=0.6, \text{top-}p=0.95, \text{top-}k=20$, 3 seeds `[42, 43, 44]`): `M2` achieves top joint utility **`U_0.05 = 77.0 ± 0.4%`** (`84.1%`, `356` tok vs. `B1b+FC` `82.5%`, `1,317` tok, `U_0.05 = 56.1%`, `51.3%` loops).
+   - `SmolLM3-3B` ($T=0.6, \text{top-}p=0.95$, seed `42`): `B1b+FC` (`75.3%`, `U_0.05 = 55.3%`) and `s1(250)` (`72.7%`, `U_0.05 = 62.8%`) outperform `M2` (`66.9%`, `U_0.05 = 59.3%`), transparently documenting the small-dense boundary regime.
 
 ---
 
-## Turnkey GPU Review Controls Runbook (`scripts/run_gpu_review_controls.sh`)
+## Prior `v0.9.22` CPU Forensic & Structural Upgrades (Preserved)
 
-To resolve the remaining GPU-only review controls on an 8× NVIDIA L40 cluster with automatic incremental JSONL caching, `EXPERIMENT_LOG.md` + `outputs/experiment_history.jsonl` recording, and automatic GitHub sync/push:
+1. **Thesis & Baseline Parity Reframing:** Pooled core `M2` vs. `B0` (`121:107`, $p = 0.39$); `M2-Adapt` vs. `B0` (`269:147`, $p = 2.3 \times 10^{-9}$) and vs. `s1(250)` (`129:93`, $p = 0.019$); zero-shot `IFBench` `M2` vs. `B0` (`84:45`, $p = 7.6 \times 10^{-4}$).
+2. **Gate-1-Only + M2 Isolation (Table 6):** Pooled `Gate-1+M2` vs. `B0` `68:62` ($p = 0.66$); incremental Gate 2 `53:45` ($p = 0.48$).
+3. **Normalized `MATH-500` Grader & `s1(1024)` Attribution (Table 4):** Fixed LaTeX spacing/assignment regexes; `Qwen4` `s1(1024)` rises `86.0% -> 94.0%` ($p_{\text{Holm},6} = 8.6 \times 10^{-5}$); pooled `s1(1024)` vs. `B0` `96:39` ($p = 1.0 \times 10^{-6}$).
+4. **Proposition 1 Proof Repair & Split CRC (`24/24` Pass in Table 5):** Repaired $\tilde{U}_{\text{CP}}(n-1)=1$, worst-case $k_0(\bar{p})$ bound, and `15/14` + `1/15` MacroAcc bounds.
+
+---
+
+## Optional Remaining Cluster Controls (`Qwen4` + Extra Stage 5 Seeds)
+
+All 16 priority non-`Qwen4` controls are complete and integrated in `v0.9.28`. When `maplecg-laozi` (8× L40, SM 8.9) or fresh GPU compute is available, these optional follow-up commands finish `Qwen4-35B-A3B-FP8` and the remaining Stage 5 seeds (`Q3.5-4B` seed 44, `SmolLM3-3B` seeds 43–44, `Nemotron-9B` seeds 42–44) with automatic incremental caching and GitHub sync:
 
 ```bash
 cd ~/C-BARR && git pull --rebase origin master
+
+# 1. Remaining Stage 5 official-sampling seeds (auto-resumes cached seeds 42/43)
+python3 scripts/ext_review_controls.py --model Qwen/Qwen3.5-4B --controls official_sampling --seeds 42,43,44 --out-dir outputs --batch-size 16
+python3 scripts/ext_review_controls.py --model HuggingFaceTB/SmolLM3-3B --controls official_sampling --seeds 42,43,44 --out-dir outputs --batch-size 16
+python3 scripts/ext_review_controls.py --model nvidia/NVIDIA-Nemotron-Nano-9B-v2 --controls official_sampling --seeds 42,43,44 --out-dir outputs --batch-size 16
+
+# 2. Qwen4-35B-A3B-FP8 controls (requires >=2x L40 SM 8.9 or Hopper H100/H200 native FP8)
+python3 scripts/ext_review_controls.py --model Qwen/Qwen4-35B-A3B-FP8 --controls forced_close_b1b,counterfactual_controls,surgery_retention,strict341_alpha,official_sampling --seeds 42,43,44 --out-dir outputs --batch-size 8
+
+# Or run everything automatically via the cluster orchestrator:
 CBARR_COLOR=1 bash scripts/run_gpu_review_controls.sh --push
 ```
-
-### Included GPU Control Stages (run individually with `--stage <k>` or all at once)
-
-| Stage | Control Flag | What It Runs & Which Review Item It Closes |
-| :--- | :--- | :--- |
-| **Stage 1** | `forced_close_b1b` | Forced-close `B1b` (`B=2048 + P_TERM + </think>`, no constraint anchor) on `eval_450` (5 anchors) and `MATH-500` (6 models), reusing cached `t_think` on exhausted items (`Review 1 A1`, `Review 2 N3`) |
-| **Stage 2** | `counterfactual_controls` | (a) Dense `C-Close` on `Qwen3-4B`/`SmolLM3-3B`; (b) Placebo Turn-2 bridge (no `c_anc`) on `E_hurt` (5 anchors); (c) Collateral-harm audit on `n = 100` `B1b`-passing items; (d) Unconfounded `Qwen4` 30L-DeltaNet + 10L-QSA KV eviction without short-conv blending (`Review 1 B1/B2/Q3`, `Review 2 N4/N6`) |
-| **Stage 3** | `surgery_retention` | Hybrid state surgery (`Blend` & `Conv+KV` across `alpha in {0, 0.25, 0.5, 0.75, 1.0}`) on `n = 100` hard math problems (`GSM8K-Hard` + `MATH-500 L4–L5`, reporting all & thinking-helped subsets) (`Review 1 B3`) |
-| **Stage 4** | `strict341_alpha` | Zero-leakage `alpha` selection strictly on disjoint `diag_341_strict` and `dev_60` evaluated out-of-sample on `eval_450` (`Review 1 B3`, `Review 2 N11`) |
-| **Stage 5** | `official_sampling` | 3-seed (`42, 43, 44`) official model-card sampling (`T=1.0, top_p=0.95, top_k=20, pp=1.5` on `Q3.5-4B`/`Qwen4`; `T=0.6, top_p=0.95, top_k=20` on `Qwen3-4B`/`Nemotron`; `T=0.6, top_p=0.95` on `SmolLM3`) across `B0`, `B1b`, `B1b_ForcedClose`, `s1(250)`, `M2`, `M2-Adapt` (`Review 1 A1`, `Review 2 N7`) |
 
 ---
 
 ## Venue & Preprint Submission Notes
 
-- **Target Venue:** NeurIPS 2026 submissions closed in May 2026. Once Stage 1–5 GPU controls complete, this diagnostic + empirical study is strongly positioned for **COLM 2027**, **NeurIPS 2027**, or **TMLR** (retargeting the `.sty` file takes `< 5` minutes).
+- **Target Venue:** Strongly positioned for **COLM 2027**, **NeurIPS 2027**, or **TMLR** (retargeting the `.sty` file takes `< 5` minutes).
 - **Preprint Release Note:** Before posting `paper/main_preprint.pdf` / `dist/cbarr_arxiv_preprint.tar.gz` publicly with the **Google** affiliation and `longchaudo@google.com`, ensure standard internal publication/open-source clearance is complete.

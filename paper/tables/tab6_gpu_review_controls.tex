@@ -1,0 +1,94 @@
+% Supplementary Mechanistic and Robustness Controls (Tables 13-15)
+% Compiled verbatim from frozen JSON outputs in outputs/*/ext_review_*.json
+
+\begin{table}[htbp]
+\centering
+\caption{Forced-close always-thinking control (\textbf{B1b+FC}: $B=2048$ with \texttt{P\_TERM} + \texttt{</think>}, no constraint anchor) across five backbones (excl.\ \texttt{Qwen4}) on \texttt{eval\_450} (\texttt{E450}, $N=450$) and normalized \texttt{MATH-500} (\texttt{M500}, $N=200$). Forced closure rescues unclosed truncation ($+6.8$ to $+58.3$\,pp on \texttt{E450}, pooled $593\!:\!0$, $p_{\text{exact}}=6.2\times 10^{-179}$; $+17.0$ to $+53.5$\,pp on \texttt{M500}), yet \textbf{B1b+FC} burns $2.74\times$--$5.30\times$ more tokens than core \textbf{M2}, collapses $\text{OAA}_{250}$ to $0.0\%$--$11.3\%$, and trails \textbf{M2} on $U_{0.05}$ by $8.6$--$28.0$\,pp on all $5/5$ models. On unconstrained \texttt{M500}, \textbf{B1b+FC} ($B=2048$) beats \textbf{B0} ($88\!:\!24$, $p_{\text{exact}}=9.0\times 10^{-10}$) and \texttt{s1} ($B=1024$) ($47\!:\!13$, $p_{\text{exact}}=1.2\times 10^{-5}$) pooled. Best $U_{0.05}$ per model in \textbf{bold}.}
+\label{tab:gpu_s1_fc}
+\resizebox{\textwidth}{!}{%
+{\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Model Backbone} & \textbf{E450 Exh.} & \textbf{B1b $\to$ B1b+FC (\%)} & \textbf{FC vs.\ B0 ($p_{\text{exact}}$)} & \textbf{FC Tok / $\mathbf{OAA}_{250}$} & \textbf{FC vs.\ M2 $\mathbf{U}_{0.05}$ ($\Delta_{\text{M2}}$)} & \textbf{Tok Ratio (FC/M2)} & \textbf{M500 B1b $\to$ FC (\%)} & \textbf{M500 FC vs.\ \texttt{s1}(1024)} \\
+\midrule
+\texttt{Qwen3.5-4B}   & $287/450$ & $30.2 \to 88.6$ ($+58.3$) & $+3.8$\,pp ($0.036$) & $1908$ / $0.2\%$ & $50.4$ vs.\ $\mathbf{78.4}$ ($+28.0$) & $5.30\times$ & $24.5 \to 78.0$ ($2457$\,tok) & $+2.0$\,pp ($8\!:\!4$, $p=0.39$) \\
+\texttt{Qwen3.5-9B}   & $239/450$ & $38.8 \to 90.2$ ($+51.4$) & $+2.3$\,pp ($0.21$)  & $1803$ / $0.0\%$ & $54.2$ vs.\ $\mathbf{78.6}$ ($+24.5$) & $4.75\times$ & $26.5 \to 79.5$ ($2387$\,tok) & $+4.0$\,pp ($10\!:\!2$, $p=0.039$) \\
+\texttt{Nemotron-9B}  & $75/450$  & $64.6 \to 86.4$ ($+21.8$) & $+0.6$\,pp ($0.45$)  & $876$ / $11.3\%$ & $68.9$ vs.\ $\mathbf{78.9}$ ($+10.0$) & $3.79\times$ & $69.0 \to 86.0$ ($1723$\,tok) & $+1.5$\,pp ($5\!:\!2$, $p=0.45$) \\
+\texttt{Qwen3-4B}     & $73/450$  & $69.6 \to 83.7$ ($+14.1$) & $+1.4$\,pp ($0.59$)  & $1332$ / $3.1\%$ & $57.0$ vs.\ $\mathbf{75.1}$ ($+18.1$) & $3.88\times$ & $36.0 \to 84.0$ ($2395$\,tok) & $+4.5$\,pp ($12\!:\!3$, $p=0.035$) \\
+\texttt{SmolLM3-3B}   & $51/450$  & $69.4 \to 76.3$ ($+6.8$)  & $+9.1$\,pp ($5.5\!\times\!10^{-6}$) & $1017$ / $3.6\%$ & $55.9$ vs.\ $\mathbf{64.6}$ ($+8.6$) & $2.74\times$ & $62.0 \to 81.5$ ($1870$\,tok) & $+5.0$\,pp ($12\!:\!2$, $p=0.013$) \\
+\midrule
+\textbf{Pooled (5 models)} & $725/2250$ & \textbf{FC vs.\ B1b:} $593\!:\!0$ & $180\!:\!109$ ($3.5\!\times\!10^{-5}$) & -- & \textbf{M2 wins $U_{0.05}$: $5/5$} & $2.74$--$5.30\times$ & \textbf{vs.\ B0:} $88\!:\!24$ & $47\!:\!13$ ($1.2\!\times\!10^{-5}$) \\
+\bottomrule
+\end{tabular}}}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Supplementary counterfactual, retention, and disjoint-selection controls. \textbf{Panel~A:} Anchor-free \textbf{Placebo} turn bridge (identical Turn-2 wrapper omitting $c_{\text{anc}}$), dense \textbf{C-Close}, and collateral-harm audit on \textbf{B1b}-passing items ($n=69$ all passing on \texttt{Q3.5-4B}; $n=100$ others); pooled across all four models, \textbf{C-Post} beats \textbf{Placebo} ($37\!:\!17$, $p_{\text{exact}}=0.0091$). \textbf{Panel~B:} Reasoning-retention audit on $n=100$ \emph{thinking-solved} hard-math items ($50$ GSM8K-Hard + $50$ \texttt{MATH-500} L4--L5; ``helped'' = \textbf{B0}-wrong subset in parentheses). Recurrent-only \textbf{Blend} (keeping GQA \texttt{<think>} KV) preserves $93\%$--$94\%$ overall ($77.8\%$--$83.3\%$ helped) even at $\alpha=1.0$, whereas \textbf{Conv+KV} (evicting KV) cuts helped retention to $25.0\%$ / $11.1\%$ at $\alpha=1.0$ (\texttt{Nemotron} peaks at interior $\alpha=0.75$: $95.0\%$, beating $\alpha=0$ [$8\!:\!0$, $p=0.0078$] and $\alpha=1$ [$8\!:\!1$, $p=0.039$]). \textbf{Panel~C:} Zero-leakage \textbf{Conv+KV} $\alpha^*$ selection strictly on eval-disjoint \texttt{diag\_341\_strict} (vs.\ \texttt{dev\_60} IFEval, $n=20$) confirms the same $\alpha^*=1.00$ diagnostic peak as full \texttt{diag\_491} (ruling out \texttt{eval\_450} overlap; on \texttt{eval\_450}, \texttt{dev\_60}-gated \textbf{Ad+St} keeps surgery off on both models). Bold highlights the significant pooled lift (Panel~A) and row maxima (Panels~B--C).}
+\label{tab:gpu_s2_s3_s4}
+\resizebox{\textwidth}{!}{%
+{\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{lccccccc}
+\toprule
+\multicolumn{8}{l}{\textbf{Panel A: Counterfactual Controls ($E_{\text{hurt}}$) and Collateral-Harm Audit (\textbf{B1b}-Passing Items, $n=69$--$100$)}} \\
+\midrule
+\textbf{Model Backbone} & \textbf{Placebo ($k/n$)} & \textbf{C-Post vs.\ Placebo ($p_{\text{exact}}$)} & \textbf{Dense C-Close ($k/n$; Nat.-Closed)} & \textbf{Coll.\ C-Close} & \textbf{Coll.\ C-Post} & \textbf{Coll.\ Placebo} & \textbf{Coll.\ Conv+KV ($\alpha\!=\!0.75$)} \\
+\midrule
+\texttt{Qwen3.5-4B}   & $94.0\%$ ($316/336$) & $11\!:\!4$ ($0.118$) & -- (hybrid) & $0.0\%$ ($0/69$)  & $1.4\%$ ($1/69$)   & $1.4\%$ ($1/69$)   & $7.2\%$ ($5/69$) \\
+\texttt{Nemotron-9B}  & $81.0\%$ ($111/137$) & $10\!:\!4$ ($0.180$) & -- (hybrid) & $8.0\%$ ($8/100$) & $4.0\%$ ($4/100$)  & $4.0\%$ ($4/100$)  & $1.0\%$ ($1/100$) \\
+\texttt{Qwen3-4B}     & $80.7\%$ ($46/57$)   & $5\!:\!5$ ($1.000$)  & $70.2\%$ ($40/57$; nat.-cl.\ $25.0\%$, $n\!=\!20$) & $3.0\%$ ($3/100$) & $7.0\%$ ($7/100$)  & $4.0\%$ ($4/100$)  & -- (dense) \\
+\texttt{SmolLM3-3B}   & $53.8\%$ ($43/80$)   & $11\!:\!4$ ($0.118$) & $56.2\%$ ($45/80$; nat.-cl.\ $37.1\%$, $n\!=\!35$) & $6.0\%$ ($6/100$) & $11.0\%$ ($11/100$)& $15.0\%$ ($15/100$)& -- (dense) \\
+\textbf{Pooled}       & $84.6\%$ ($516/610$) & $\mathbf{37\!:\!17}$ ($\mathbf{p=0.0091}$) & \textbf{Dense C-Post vs.\ C-Close:} $23\!:\!12$ ($p=0.090$) & $4.6\%$ ($17/369$) & $6.2\%$ ($23/369$) & $6.5\%$ ($24/369$) & $3.6\%$ ($6/169$) \\
+\midrule
+\multicolumn{8}{l}{\textbf{Panel B: Hard-Math Reasoning-Retention Audit ($n=100$ Thinking-Solved Items: $50$ GSM8K-Hard + $50$ \texttt{MATH-500} L4--L5; Helped in Parentheses)}} \\
+\midrule
+\textbf{Backbone \& Surgery Mode} & $\alpha=0.00$ & $\alpha=0.25$ & $\alpha=0.50$ & $\alpha=0.75$ & $\alpha=1.00$ & \textbf{$\alpha\!=\!1$ vs.\ $0$ ($p_{\text{exact}}$)} & \textbf{Key Mechanistic Takeaway} \\
+\midrule
+\texttt{Qwen3.5-4B}: \textbf{Blend}    & $\mathbf{98.0\%}$ ($\mathbf{91.7\%}$) & $95.0\%$ ($75.0\%$) & $94.0\%$ ($66.7\%$) & $93.0\%$ ($83.3\%$) & $93.0\%$ ($83.3\%$) & $1\!:\!6$ ($0.125$) & GQA KV intact $\Rightarrow$ retention preserved \\
+\texttt{Qwen3.5-4B}: \textbf{Conv+KV}  & $88.0\%$ ($\mathbf{58.3\%}$) & $\mathbf{90.0\%}$ ($33.3\%$) & $\mathbf{90.0\%}$ ($41.7\%$) & $88.0\%$ ($41.7\%$) & $86.0\%$ ($25.0\%$) & $5\!:\!7$ ($0.774$) & KV eviction cuts helped $91.7\% \to 25.0\%$ \\
+\texttt{Nemotron-9B}: \textbf{Blend}   & $\mathbf{99.0\%}$ ($\mathbf{88.9\%}$) & $95.0\%$ ($66.7\%$) & $95.0\%$ ($77.8\%$) & $95.0\%$ ($77.8\%$) & $94.0\%$ ($77.8\%$) & $0\!:\!5$ ($0.0625$) & GQA KV intact $\Rightarrow$ retention preserved \\
+\texttt{Nemotron-9B}: \textbf{Conv+KV} & $87.0\%$ ($33.3\%$) & $90.0\%$ ($44.4\%$) & $91.0\%$ ($33.3\%$) & $\mathbf{95.0\%}$ ($\mathbf{55.6\%}$) & $88.0\%$ ($11.1\%$) & $6\!:\!5$ ($1.000$) & Peak $\alpha\!=\!0.75$ beats $\alpha\!=\!0$ ($p\!=\!0.0078$) \& $1$ ($p\!=\!0.039$) \\
+\midrule
+\multicolumn{8}{l}{\textbf{Panel C: Zero-Leakage \textbf{Conv+KV} $\alpha^*$ Selection on Eval-Disjoint \texttt{diag\_341\_strict} (vs.\ \texttt{dev\_60} IFEval, $n=20$)}} \\
+\midrule
+\textbf{Model Backbone} & $\alpha=0.00$ & $\alpha=0.25$ & $\alpha=0.50$ & $\alpha=0.75$ & $\alpha=1.00$ & \textbf{Selected $\alpha^*$ (Strict / Dev)} & \textbf{Matches \texttt{diag\_491} \textbf{Conv+KV} Peak?} \\
+\midrule
+\texttt{Qwen3.5-4B} ($n=237$) & $85.7\%$ & $88.6\%$ & $89.9\%$ & $91.1\%$ & $\mathbf{95.4\%}$ & $\mathbf{1.00}$ / $0.00$ ($4$-way $80\%$ tie) & Yes ($\alpha_{\text{diag491}}=1.00$; \textbf{Ad+St} off, $87.2\%$) \\
+\texttt{Nemotron-9B} ($n=98$) & $89.8\%$ & $91.8\%$ & $89.8\%$ & $90.8\%$ & $\mathbf{93.9\%}$ & $\mathbf{1.00}$ / $0.75$ ($80\%$) & Yes ($\alpha_{\text{diag491}}=1.00$; \textbf{Ad+St} off, $84.3\%$) \\
+\bottomrule
+\end{tabular}}}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Official model-card sampling control across three backbones ($2{,}700$ prompt-seed evaluations across six systems; mean $\pm$ sample SD across seeds where $k \ge 2$; ``pres.\ pen.'' = presence penalty). Under official \texttt{Qwen3.5} sampling ($T=1.0, \text{top-}p=0.95, \text{top-}k=20$, pres.\ pen.\ $1.5$), unclosed \textbf{B1b} still collapses to $36.4\%$ ($56.9\%$ exhaustion, $30.2\%$ loops), ruling out a greedy-only artifact; on \texttt{Qwen3-4B} (3 seeds), \textbf{M2} achieves top joint utility ($U_{0.05}=77.0\%$); on \texttt{SmolLM3-3B} (seed~42), \textbf{B1b+FC} and \texttt{s1}(250) outscore \textbf{M2}, documenting the small-dense boundary regime. Best MacroAcc and $U_{0.05}$ per backbone in \textbf{bold}.}
+\label{tab:gpu_s5_official}
+\resizebox{\textwidth}{!}{%
+{\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Backbone \& Official Sampling Card} & \textbf{System} & \textbf{MacroAcc (\%)} $\uparrow$ & $\mathbf{OAA}_{250}$ (\%) $\uparrow$ & $\mathbf{U}_{0.05}$ (\%) $\uparrow$ & $\overline{\mathbf{T}}_{\text{tot}}$ $\downarrow$ & \textbf{Loop (\%)} $\downarrow$ & \textbf{Exh.\ (\%)} $\downarrow$ \\
+\midrule
+\texttt{Qwen3-4B} ($T=0.6, \text{top-}p=0.95, \text{top-}k=20$; 3 seeds $\{42,43,44\}$) & \textbf{B0} ($B=0$) & $81.9 \pm 1.6$ & $82.2 \pm 1.0$ & $76.5 \pm 1.6$ & $270 \pm 1$ & $4.1 \pm 0.9$ & $0.0$ \\
+& \textbf{B1b} (unclosed $B=2048$) & $72.3 \pm 1.3$ & $3.0 \pm 0.5$ & $47.0 \pm 1.5$ & $1269 \pm 17$ & $51.3 \pm 1.4$ & $13.0 \pm 0.8$ \\
+& \textbf{B1b+FC} ($B=2048$) & $82.5 \pm 0.5$ & $3.0 \pm 0.5$ & $56.1 \pm 0.8$ & $1317 \pm 20$ & $51.3 \pm 1.4$ & $0.0$ \\
+& \texttt{s1} ($B=250$) & $83.1 \pm 2.8$ & $3.1 \pm 0.6$ & $71.8 \pm 2.8$ & $564 \pm 4$ & $9.5 \pm 2.7$ & $0.0$ \\
+& \textbf{M2} (Core C-BARR, $B \le 250$) & $84.1 \pm 0.4$ & $61.6 \pm 0.7$ & $\mathbf{77.0 \pm 0.4}$ & $356 \pm 1$ & $4.7 \pm 0.3$ & $0.0$ \\
+& \textbf{M2-Adapt} ($B_{\text{think}} \le 512$) & $\mathbf{84.2 \pm 0.7}$ & $60.6 \pm 0.7$ & $76.7 \pm 0.7$ & $377 \pm 2$ & $5.6 \pm 0.3$ & $0.0$ \\
+\midrule
+\texttt{Qwen3.5-4B} ($T=1.0, \text{top-}p=0.95, \text{top-}k=20$, pres.\ pen.\ $1.5$; 2 seeds $\{42,43\}$) & \textbf{B0} & $83.1 \pm 0.4$ & $83.9 \pm 0.5$ & $\mathbf{76.4 \pm 0.4}$ & $332 \pm 0$ & $0.8 \pm 0.2$ & $0.0$ \\
+& \textbf{B1b} (unclosed) & $36.4 \pm 1.2$ & $0.1 \pm 0.2$ & $1.7 \pm 1.4$ & $1736 \pm 9$ & $30.2 \pm 0.9$ & $56.9 \pm 0.3$ \\
+& \textbf{B1b+FC} & $\mathbf{87.3 \pm 1.0}$ & $0.1 \pm 0.2$ & $49.1 \pm 1.1$ & $1910 \pm 7$ & $33.2 \pm 1.1$ & $0.0$ \\
+& \texttt{s1} ($B=250$) & $80.9 \pm 0.5$ & $0.1 \pm 0.2$ & $69.8 \pm 0.2$ & $555 \pm 12$ & $3.3 \pm 0.0$ & $0.0$ \\
+& \textbf{M2} (Core C-BARR) & $83.4 \pm 1.1$ & $70.1 \pm 1.1$ & $75.5 \pm 1.2$ & $396 \pm 7$ & $1.6 \pm 0.0$ & $0.0$ \\
+& \textbf{M2-Adapt} & $83.5 \pm 1.1$ & $67.4 \pm 0.5$ & $75.3 \pm 1.3$ & $409 \pm 8$ & $1.7 \pm 0.2$ & $0.0$ \\
+\midrule
+\texttt{SmolLM3-3B} ($T=0.6, \text{top-}p=0.95$; seed $42$) & \textbf{B0} & $67.9$ & $68.7$ & $\mathbf{62.9}$ & $248$ & $6.7$ & $0.0$ \\
+& \textbf{B1b} (unclosed) & $70.7$ & $4.4$ & $51.1$ & $979$ & $31.1$ & $7.3$ \\
+& \textbf{B1b+FC} & $\mathbf{75.3}$ & $4.4$ & $55.3$ & $1003$ & $31.1$ & $0.0$ \\
+& \texttt{s1} ($B=250$) & $72.7$ & $4.2$ & $62.8$ & $493$ & $4.7$ & $0.0$ \\
+& \textbf{M2} (Core C-BARR) & $66.9$ & $60.0$ & $59.3$ & $380$ & $7.3$ & $0.0$ \\
+& \textbf{M2-Adapt} & $68.1$ & $40.4$ & $60.0$ & $405$ & $7.1$ & $0.0$ \\
+\bottomrule
+\end{tabular}}}
+\end{table}

@@ -1,0 +1,190 @@
+{
+  "model": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+  "control": "surgery_retention",
+  "timestamp_utc": "2026-12-30T23:08:07Z",
+  "version": {
+    "code_version": "0.9.27",
+    "git_rev": "3b8467e-dirty",
+    "git_sha": "3b8467e",
+    "git_dirty": true,
+    "results_seq": 119
+  },
+  "curves": {
+    "blend_only": {
+      "0.00": {
+        "n_all": 100,
+        "acc_all": 0.99,
+        "n_helped": 9,
+        "acc_helped": 0.888889,
+        "mcnemar_vs_alpha1": {
+          "base_wins": 0,
+          "method_wins": 5,
+          "discordant_n": 5,
+          "p_exact": 0.0625,
+          "p_midp": 0.03125
+        }
+      },
+      "0.25": {
+        "n_all": 100,
+        "acc_all": 0.95,
+        "n_helped": 9,
+        "acc_helped": 0.666667,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 4,
+          "method_wins": 0,
+          "discordant_n": 4,
+          "p_exact": 0.125,
+          "p_midp": 0.0625
+        },
+        "mcnemar_vs_alpha1": {
+          "base_wins": 3,
+          "method_wins": 4,
+          "discordant_n": 7,
+          "p_exact": 1.0,
+          "p_midp": 0.7265625
+        }
+      },
+      "0.50": {
+        "n_all": 100,
+        "acc_all": 0.95,
+        "n_helped": 9,
+        "acc_helped": 0.777778,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 4,
+          "method_wins": 0,
+          "discordant_n": 4,
+          "p_exact": 0.125,
+          "p_midp": 0.0625
+        },
+        "mcnemar_vs_alpha1": {
+          "base_wins": 1,
+          "method_wins": 2,
+          "discordant_n": 3,
+          "p_exact": 1.0,
+          "p_midp": 0.625
+        }
+      },
+      "0.75": {
+        "n_all": 100,
+        "acc_all": 0.95,
+        "n_helped": 9,
+        "acc_helped": 0.777778,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 4,
+          "method_wins": 0,
+          "discordant_n": 4,
+          "p_exact": 0.125,
+          "p_midp": 0.0625
+        },
+        "mcnemar_vs_alpha1": {
+          "base_wins": 1,
+          "method_wins": 2,
+          "discordant_n": 3,
+          "p_exact": 1.0,
+          "p_midp": 0.625
+        }
+      },
+      "1.00": {
+        "n_all": 100,
+        "acc_all": 0.94,
+        "n_helped": 9,
+        "acc_helped": 0.777778,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 5,
+          "method_wins": 0,
+          "discordant_n": 5,
+          "p_exact": 0.0625,
+          "p_midp": 0.03125
+        }
+      }
+    },
+    "conv_kv": {
+      "0.00": {
+        "n_all": 100,
+        "acc_all": 0.87,
+        "n_helped": 9,
+        "acc_helped": 0.333333,
+        "mcnemar_vs_alpha1": {
+          "base_wins": 6,
+          "method_wins": 5,
+          "discordant_n": 11,
+          "p_exact": 1.0,
+          "p_midp": 0.7744140625
+        }
+      },
+      "0.25": {
+        "n_all": 100,
+        "acc_all": 0.9,
+        "n_helped": 9,
+        "acc_helped": 0.444444,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 2,
+          "method_wins": 5,
+          "discordant_n": 7,
+          "p_exact": 0.453125,
+          "p_midp": 0.2890625
+        },
+        "mcnemar_vs_alpha1": {
+          "base_wins": 5,
+          "method_wins": 7,
+          "discordant_n": 12,
+          "p_exact": 0.7744140625,
+          "p_midp": 0.5810546875
+        }
+      },
+      "0.50": {
+        "n_all": 100,
+        "acc_all": 0.91,
+        "n_helped": 9,
+        "acc_helped": 0.333333,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 2,
+          "method_wins": 6,
+          "discordant_n": 8,
+          "p_exact": 0.2890625,
+          "p_midp": 0.1796875
+        },
+        "mcnemar_vs_alpha1": {
+          "base_wins": 3,
+          "method_wins": 6,
+          "discordant_n": 9,
+          "p_exact": 0.5078125,
+          "p_midp": 0.34375
+        }
+      },
+      "0.75": {
+        "n_all": 100,
+        "acc_all": 0.95,
+        "n_helped": 9,
+        "acc_helped": 0.555556,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 0,
+          "method_wins": 8,
+          "discordant_n": 8,
+          "p_exact": 0.0078125,
+          "p_midp": 0.00390625
+        },
+        "mcnemar_vs_alpha1": {
+          "base_wins": 1,
+          "method_wins": 8,
+          "discordant_n": 9,
+          "p_exact": 0.0390625,
+          "p_midp": 0.021484375
+        }
+      },
+      "1.00": {
+        "n_all": 100,
+        "acc_all": 0.88,
+        "n_helped": 9,
+        "acc_helped": 0.111111,
+        "mcnemar_vs_alpha0": {
+          "base_wins": 5,
+          "method_wins": 6,
+          "discordant_n": 11,
+          "p_exact": 1.0,
+          "p_midp": 0.7744140625
+        }
+      }
+    }
+  }
+}

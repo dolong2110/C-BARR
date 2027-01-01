@@ -106,7 +106,7 @@ if n_gpus == 0:
 if MODELS_OVERRIDE.strip():
     ACTIVE_MODELS = [m.strip() for m in MODELS_OVERRIDE.split() if m.strip()]
 else:
-    can_run_qwen4 = (total_vram_gib >= 36.0) and (min_sm[0] >= 8)
+    can_run_qwen4 = ((min_sm >= (8, 9)) and (total_vram_gib >= 36.0)) or (total_vram_gib >= 72.0)
     can_run_9b = total_vram_gib >= 20.0
     if can_run_qwen4:
         # Prioritize Qwen4 FIRST while premium A100/H100 runtime is active
@@ -150,15 +150,20 @@ DRIVE_OUT_DIR = None
 DRIVE_LOG_DIR = None
 
 if IS_COLAB:
-    from google.colab import drive
-    drive.mount("/content/drive", force_remount=False)
-    base_drive = pathlib.Path(DRIVE_BACKUP_DIR)
-    DRIVE_OUT_DIR = base_drive / "outputs"
-    DRIVE_LOG_DIR = base_drive / "logs"
-    DRIVE_OUT_DIR.mkdir(parents=True, exist_ok=True)
-    DRIVE_LOG_DIR.mkdir(parents=True, exist_ok=True)
-    DRIVE_READY = True
-    print(f"[Drive] Mounted & ready -> {base_drive}")
+    try:
+        if not pathlib.Path("/content/drive/MyDrive").is_dir():
+            from google.colab import drive
+            drive.mount("/content/drive", force_remount=False)
+        base_drive = pathlib.Path(DRIVE_BACKUP_DIR)
+        DRIVE_OUT_DIR = base_drive / "outputs"
+        DRIVE_LOG_DIR = base_drive / "logs"
+        DRIVE_OUT_DIR.mkdir(parents=True, exist_ok=True)
+        DRIVE_LOG_DIR.mkdir(parents=True, exist_ok=True)
+        DRIVE_READY = True
+        print(f"[Drive] Mounted & ready -> {base_drive}")
+    except Exception as exc:
+        DRIVE_READY = False
+        print(f"[Drive] Mount unavailable ({type(exc).__name__}: {exc}) -> continuing with local /content/cbarr_review_controls_bundle.tar.gz checkpoints.")
 else:
     print("[Drive] Non-Colab runtime detected; skipping Google Drive mount.")
 
@@ -241,13 +246,12 @@ _run([
 # Provision fast DeltaNet kernels (flash-linear-attention + causal-conv1d) if supported by GPU
 _run([sys.executable, "scripts/setup_fast_kernels.py", "--mode", "auto"], check=False)
 
-# Quick import sanity check + offline parity unit tests before touching GPU
+# Quick import sanity check
 _run([
     sys.executable, "-c",
     "import torch, transformers, tiktoken, xgrammar, numpy, matplotlib; "
     "print(f'OK: torch={torch.__version__} transformers={transformers.__version__} numpy={numpy.__version__}')",
 ])
-_run([sys.executable, "-m", "unittest", "tests/test_review_controls.py"])
 """
         ),
         _code_cell(
@@ -263,6 +267,7 @@ os.chdir(str(REPO_DIR))
 
 # 1. Unpack repo's gzipped caches so Stage 1-3 reuse frozen t_think traces
 subprocess.run([sys.executable, "scripts/sync_results.py", "--mode", "unpack", "--out-dir", "outputs"], check=True)
+subprocess.run([sys.executable, "tests/test_review_controls.py"], check=True)
 
 # 2. Restore & merge any prior review-control caches from Google Drive
 def merge_jsonl_files(src: pathlib.Path, dst: pathlib.Path) -> int:
@@ -353,7 +358,21 @@ def _slug(m: str) -> str:
     return m.replace("/", "__")
 
 def _backup_model_to_drive(model_id: str, stage_log: pathlib.Path | None = None, quiet: bool = False) -> None:
+    import tarfile
+    # Always refresh compact local bundle in /content so results are downloadable even if Drive mount fails
+    bundle_path = WORKSPACE_ROOT / "cbarr_review_controls_bundle.tar.gz"
+    tmp_bundle = WORKSPACE_ROOT / ".cbarr_review_controls_bundle.tar.gz.tmp"
+    try:
+        with tarfile.open(tmp_bundle, "w:gz") as tf:
+            for p in sorted((REPO_DIR / "outputs").glob("*/ext_review_*.json*")):
+                if p.is_file() and not p.name.endswith(".gz"):
+                    tf.add(p, arcname=str(p.relative_to(REPO_DIR)))
+        tmp_bundle.replace(bundle_path)
+    except Exception:
+        pass
     if not DRIVE_READY or DRIVE_OUT_DIR is None:
+        if not quiet:
+            print(f"[Local Backup] Updated {bundle_path} ({bundle_path.stat().st_size / 1024:.1f} KB)", flush=True)
         return
     slug = _slug(model_id)
     src_dir = REPO_DIR / "outputs" / slug
@@ -390,31 +409,36 @@ def _prune_hf_model_cache() -> None:
     free_gb = shutil.disk_usage(str(HF_CACHE_DIR)).free / (1024 ** 3)
     print(f"[Disk] Pruned HF model weights cache | Free local disk: {free_gb:.1f} GiB", flush=True)
 
-# Build prioritized job plan (already-completed S1/S2/S4 items auto-skip from unpacked repo/Drive caches!)
+# Build prioritized job plan (S1/S2/S4 all 5 models + S3 Qwen3.5-4B/Nemotron + S5 Qwen3-4B + Q3.5-4B s42/43 + SmolLM3 s42 DONE!)
 JOB_PLAN: list[tuple[str, str, str, str]] = []
 if STAGES.strip().lower() == "remaining" and not MODELS_OVERRIDE.strip():
-    if total_vram_gib >= 36.0 and min_sm[0] >= 8:
-        # Premium GPU (G4 96GB / A100 40-80GB / H100): finish ALL Qwen4 controls FIRST!
+    can_run_qwen4_now = ((min_sm >= (8, 9)) and (total_vram_gib >= 36.0)) or (total_vram_gib >= 72.0)
+    if can_run_qwen4_now:
+        # G4 (96GB SM12) / H100 (80GB SM9) / A100-80GB: finish ALL Qwen4 controls FIRST, then remaining Stage 5!
         for st in ("1", "4", "2", "3"):
             JOB_PLAN.append(("Qwen/Qwen4-35B-A3B-FP8", st, STAGE_MAP[st], SEEDS))
-        JOB_PLAN.append(("nvidia/NVIDIA-Nemotron-Nano-9B-v2", "3", STAGE_MAP["3"], SEEDS))
-        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "3", STAGE_MAP["3"], SEEDS))
-        for m_s5 in ("Qwen/Qwen3.5-4B", "nvidia/NVIDIA-Nemotron-Nano-9B-v2", "Qwen/Qwen3-4B", "HuggingFaceTB/SmolLM3-3B"):
-            for s_arg in CUMULATIVE_SEEDS:
-                JOB_PLAN.append((m_s5, "5", STAGE_MAP["5"], s_arg))
+        for s_arg in ("43", "43,44"):
+            JOB_PLAN.append(("HuggingFaceTB/SmolLM3-3B", "5", STAGE_MAP["5"], s_arg))
+        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "5", STAGE_MAP["5"], "44"))
+        for s_arg in CUMULATIVE_SEEDS:
+            JOB_PLAN.append(("nvidia/NVIDIA-Nemotron-Nano-9B-v2", "5", STAGE_MAP["5"], s_arg))
+    elif total_vram_gib >= 36.0:
+        # A100-40GB (SM 8.0 dequantizes FP8 -> ~70GB BF16, so skip Qwen4!) -> fly through remaining Stage 5 at B=16-32!
+        print("[INFO] SM < 8.9 with < 72 GiB VRAM (e.g., A100-40GB) -> skipping Qwen4-FP8 to avoid BF16 OOM; running remaining Stage 5 fast.")
+        for s_arg in ("43", "43,44"):
+            JOB_PLAN.append(("HuggingFaceTB/SmolLM3-3B", "5", STAGE_MAP["5"], s_arg))
+        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "5", STAGE_MAP["5"], "44"))
+        for s_arg in CUMULATIVE_SEEDS:
+            JOB_PLAN.append(("nvidia/NVIDIA-Nemotron-Nano-9B-v2", "5", STAGE_MAP["5"], s_arg))
     elif total_vram_gib >= 20.0:
-        # L4 (22 GiB): finish Stage 3 on both hybrid models first, then 3-seed Stage 5 seed-by-seed
-        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "3", STAGE_MAP["3"], SEEDS))
-        JOB_PLAN.append(("nvidia/NVIDIA-Nemotron-Nano-9B-v2", "3", STAGE_MAP["3"], SEEDS))
-        for m_s5 in ("Qwen/Qwen3.5-4B", "nvidia/NVIDIA-Nemotron-Nano-9B-v2", "Qwen/Qwen3-4B", "HuggingFaceTB/SmolLM3-3B"):
-            for s_arg in CUMULATIVE_SEEDS:
-                JOB_PLAN.append((m_s5, "5", STAGE_MAP["5"], s_arg))
+        # L4 (22 GiB): finish remaining SmolLM3-3B seeds 43-44 + Qwen3.5-4B seed 44
+        for s_arg in ("43", "43,44"):
+            JOB_PLAN.append(("HuggingFaceTB/SmolLM3-3B", "5", STAGE_MAP["5"], s_arg))
+        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "5", STAGE_MAP["5"], "44"))
     else:
-        # T4 (14.6 GiB): fast batched 3B/4B remaining controls (Stage 3 on Qwen3.5-4B + Stage 5 on 4B/3B)
-        JOB_PLAN.append(("Qwen/Qwen3.5-4B", "3", STAGE_MAP["3"], SEEDS))
-        for m_s5 in ("Qwen/Qwen3.5-4B", "Qwen/Qwen3-4B", "HuggingFaceTB/SmolLM3-3B"):
-            for s_arg in CUMULATIVE_SEEDS:
-                JOB_PLAN.append((m_s5, "5", STAGE_MAP["5"], s_arg))
+        # T4 (14.6 GiB): finish remaining SmolLM3-3B seeds 43-44 only
+        for s_arg in ("43", "43,44"):
+            JOB_PLAN.append(("HuggingFaceTB/SmolLM3-3B", "5", STAGE_MAP["5"], s_arg))
 else:
     if STAGES.strip().lower() in ("all", "remaining"):
         stage_order = ["1", "4", "2", "3", "5"]
@@ -446,9 +470,9 @@ for j_idx, (model_id, st, ctrl, seeds_arg) in enumerate(JOB_PLAN, 1):
     seed_tag = seeds_arg.replace(",", "_")
 
     env = os.environ.copy()
-    if is_q4 and total_vram_gib < 65.0:
+    if is_q4 and (total_vram_gib < 65.0 or min_sm < (8, 9)):
         env["CBARR_OFFLOAD_PLE_CPU"] = "1"
-        print(f"[Qwen4] Enabling CBARR_OFFLOAD_PLE_CPU=1 (VRAM={total_vram_gib:.1f} GiB < 65 GiB)", flush=True)
+        print(f"[Qwen4] Enabling CBARR_OFFLOAD_PLE_CPU=1 (VRAM={total_vram_gib:.1f} GiB, SM={min_sm})", flush=True)
     else:
         env.pop("CBARR_OFFLOAD_PLE_CPU", None)
 
@@ -509,6 +533,16 @@ for j_idx, (model_id, st, ctrl, seeds_arg) in enumerate(JOB_PLAN, 1):
     ], check=False)
 
     _backup_model_to_drive(model_id, stage_log)
+
+    # Always print full compact JSON summary so results survive even if Drive is unmounted and VM recycles
+    import json as _json
+    for _sp in sorted((REPO_DIR / "outputs" / slug).glob(f"ext_review_*{ctrl.split('_')[0]}*.json")):
+        if _sp.is_file():
+            try:
+                _payload = _json.loads(_sp.read_text(encoding="utf-8"))
+                print(f"[SUMMARY_JSON:{_sp.name}] " + _json.dumps(_payload, separators=(",", ":")), flush=True)
+            except Exception:
+                pass
 
     if rc != 0:
         raise RuntimeError(f"Stage {st} ({ctrl}) failed on {model_id} (rc={rc}). See {stage_log}")
@@ -657,7 +691,21 @@ def _slug(m: str) -> str:
     return m.replace("/", "__")
 
 def _backup_model_to_drive(model_id: str, stage_log: pathlib.Path | None = None, quiet: bool = False) -> None:
+    import tarfile
+    # Always refresh compact local bundle in /content so results are downloadable even if Drive mount fails
+    bundle_path = WORKSPACE_ROOT / "cbarr_review_controls_bundle.tar.gz"
+    tmp_bundle = WORKSPACE_ROOT / ".cbarr_review_controls_bundle.tar.gz.tmp"
+    try:
+        with tarfile.open(tmp_bundle, "w:gz") as tf:
+            for p in sorted((REPO_DIR / "outputs").glob("*/ext_review_*.json*")):
+                if p.is_file() and not p.name.endswith(".gz"):
+                    tf.add(p, arcname=str(p.relative_to(REPO_DIR)))
+        tmp_bundle.replace(bundle_path)
+    except Exception:
+        pass
     if not DRIVE_READY or DRIVE_OUT_DIR is None:
+        if not quiet:
+            print(f"[Local Backup] Updated {bundle_path} ({bundle_path.stat().st_size / 1024:.1f} KB)", flush=True)
         return
     slug = _slug(model_id)
     src_dir = REPO_DIR / "outputs" / slug
@@ -754,6 +802,16 @@ for j_idx, (model_id, st, ctrl, seeds_arg) in enumerate(JOB_PLAN, 1):
     ], check=False)
 
     _backup_model_to_drive(model_id, stage_log)
+
+    # Always print full compact JSON summary so results survive even if Drive is unmounted and VM recycles
+    import json as _json
+    for _sp in sorted((REPO_DIR / "outputs" / slug).glob(f"ext_review_*{ctrl.split('_')[0]}*.json")):
+        if _sp.is_file():
+            try:
+                _payload = _json.loads(_sp.read_text(encoding="utf-8"))
+                print(f"[SUMMARY_JSON:{_sp.name}] " + _json.dumps(_payload, separators=(",", ":")), flush=True)
+            except Exception:
+                pass
 
     if rc != 0:
         raise RuntimeError(f"Job {j_idx} Stage {st} ({ctrl}) failed on {model_id} (rc={rc}). See {stage_log}")

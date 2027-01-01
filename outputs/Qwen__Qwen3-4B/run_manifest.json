@@ -4,10 +4,10 @@
   "code_version": "0.8.9",
   "git_rev": "fb2a043-dirty",
   "run_id": "20261206T214742Z",
-  "sync_seq": 38,
-  "result_version": "v0.8.9+m38",
+  "sync_seq": 39,
+  "result_version": "v0.8.9+m39",
   "sync_label": "",
-  "updated_utc": "2026-12-30T16:38:01Z",
+  "updated_utc": "2026-12-31T22:26:22Z",
   "calibration": {
     "code_version": "0.8.9",
     "git_rev": "fb2a043-dirty",
@@ -49,6 +49,7 @@
     "ext_math500_eval.json": "94fbb42ee6c89c3935a8c3e781b9f1f8586ebcd198e02fa35bfc546acfc094a5",
     "ext_review_counterfactual.json": "1c3fcaa2f077bbeff520c80f7f50123337eb73c7363e7f6dfdd7bd094c5989c3",
     "ext_review_forced_close.json": "06e70abc56ec95cebad708667f12ecd5eb027cbb4b765bf6a645c0ee7640f27f",
+    "ext_review_official_sampling.json": "b7e33797b22dd7a44ec2f32e2c080b30742ed88db6c676d440af62921091e6bc",
     "matrix_summary.json": "0e449be8c0efbfbb353fd765beb865c0a4a8a86e93aafc2722e30387b36fefc3",
     "matrix_summary_diag491.json": "0e449be8c0efbfbb353fd765beb865c0a4a8a86e93aafc2722e30387b36fefc3",
     "matrix_summary_strict341.json": "3a1b41e75acb53a696285ea031697a14cc1b632d8287d46ebe4caf064c8ea760",
@@ -70,6 +71,7 @@
     "ext_external_baselines_cache.jsonl.gz": "45c79fc1491b7d9562935c3892d8bc45f6d4826e1b637bf81e70a86d3283054b",
     "ext_promptrep_comp_cache.jsonl.gz": "910fc38447941f368308e3b04e55ccdb3a4aa725f4a2092a60b0cae8bd949d1e",
     "ext_review_forced_close_cache.jsonl.gz": "55b2835cc64221c6ba0239e2dc322729f30f97b8a40f02d097de0b10579e6063",
-    "ext_review_counterfactual_cache.jsonl.gz": "ae3f9acaf29d2930502ae4a230bc534cf65b909fc87a6fb05a48f5f114771ad3"
+    "ext_review_counterfactual_cache.jsonl.gz": "ae3f9acaf29d2930502ae4a230bc534cf65b909fc87a6fb05a48f5f114771ad3",
+    "ext_review_official_sampling_cache.jsonl.gz": "7e0458a418875983fa26622cbb63884284405e57f815b12ec8d3ea9f714e0e2d"
   }
 }
