@@ -30930,3 +30930,24 @@ Tracks every test, mock dry-run, and live GPU experiment execution (wall-clock d
 - Integrated all 16 GPU controls into `paper/tables/tab6_gpu_review_controls.tex` (Tables 13–15), `paper/tables/tab3_diagnostic_control.tex` (dense `C-Close` cells), `paper/main.tex`, `paper/checklist.tex`, and synchronized `paper/main_preprint.tex` (sole author Long Chau Do, Google).
 - Passed independent First-Time-Reader Clarity Audit and Senior Reviewer Forensic Audit; compiled both `paper/main.pdf` (32 pp., exact 9-page main body, `References` p. 10) and `paper/main_preprint.pdf` (24 pp., exact 9-page main body) with **0 Overfull `\hbox`**, **57/57 BibTeX parity**, **0 double-blind leaks**, visual PNG QA pass, and rebuilt `dist/cbarr_arxiv_preprint.tar.gz` + `dist/cbarr_supp_anonymous.zip`.
 <!-- CBARR_RUN_END:colab_rc_20261231_s3_s5_v0928 -->
+
+
+<!-- CBARR_RUN_START:kaggle_s5_20270102_v0930 -->
+## Run `kaggle_s5_20270102_v0930` — Official Model-Card Sampling Completion on Kaggle `GPU T4 x2` (`v0.9.30`)
+
+- **UTC Completed**: `2027-01-02T16:15:00Z` | **Status**: `PASSED (17/17 Completed Controls; 4,500 Official-Sampling Prompt-Seed Evals Integrated; Nemotron s43/s44 Commits Queued on Kaggle)` | **Code Version**: `v0.9.30`
+- **Hardware**: Kaggle `GPU T4 x2` (`2 × NVIDIA Tesla T4`, `14.6 GiB` each, SM 7.5, `float16` verified via live direct + think sampling probe); `c-barr-kaggle-s5-fast-t4x2` completed in `5h 52m` (`21,145s`, 2-GPU data-parallel sharded, `B=8`/GPU), and `c-barr-kaggle-s5-nemotron-t4x2` completed seed `42` (`450/450`, `455m 12s`) + `288/450` items of seed `43` (`738` cached rows) before Kaggle's 12h commit timeout (`device_map="auto"`, `B=4`).
+- **Updated Frozen Artifacts**:
+  - `outputs/HuggingFaceTB__SmolLM3-3B/ext_review_official_sampling.json` (complete 3 seeds `[42, 43, 44]`, `n=1,350`)
+  - `outputs/Qwen__Qwen3.5-4B/ext_review_official_sampling.json` (complete 3 seeds `[42, 43, 44]`, `n=1,350`)
+  - `outputs/nvidia__NVIDIA-Nemotron-Nano-9B-v2/ext_review_official_sampling.json` (seed `42`, `n=450`) + `ext_review_official_sampling_cache.jsonl.gz` (`738` rows = 450 s42 + 288 s43)
+
+### Updated 4-Backbone Official Model-Card Sampling Summary (4,500 Prompt-Seed Evals; Mean ± Sample SD `ddof=1`)
+
+| Model & Sampling Profile | `B0` Macro / `U_0.05` (`Tok`) | `B1b` Macro / `U_0.05` (`Exh%`) | `B1b+FC` Macro / `U_0.05` (`Tok`) | `s1(250)` Macro / `U_0.05` (`Tok`) | `M2` Macro / `U_0.05` (`Tok`, `Loop%`) | `M2-Adapt` Macro / `U_0.05` (`Tok`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Qwen/Qwen3-4B` (`T=0.6, p=0.95, k=20`, 3 seeds `[42,43,44]`, L4 bf16) | `81.9±1.6` / `76.5±1.6` (`270`) | `72.3±1.3` / `47.0±1.5` (`13.0%`) | `82.5±0.5` / `56.1±0.8` (`1317`) | `83.1±2.8` / `71.8±2.8` (`564`) | `84.1±0.4` / **`77.0±0.4`** (`356`, `4.7%`) | **`84.2±0.7`** / `76.7±0.7` (`377`) |
+| `Qwen/Qwen3.5-4B` (`T=1.0, p=0.95, k=20, pp=1.5`, 3 seeds `[42,43,44]`, L4+T4) | `81.6±2.6` / **`74.9±2.6`** (`333`) | `35.1±2.5` / `0.3±2.7` (`58.0%`) | **`87.9±1.3`** / `49.7±1.2` (`1912`) | `79.6±2.3` / `68.5±2.4` (`557`) | `82.8±1.3` / **`74.9±1.4`** (`395`, `1.6%`) | `82.9±1.3` / `74.7±1.4` (`408`) |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` (`T=0.6, p=0.95, k=20`, seed `42`, T4x2 fp16) | **`85.7`** / **`81.9`** (`189`) | `64.2` / `47.5` (`16.2%`) | `84.8` / `67.1` (`881`) | `85.1` / `75.2` (`492`) | `83.1` / `78.3` (`238`, `2.2%`) | `83.1` / `78.3` (`238`) |
+| `HuggingFaceTB/SmolLM3-3B` (`T=0.6, p=0.95`, 3 seeds `[42,43,44]`, L4+T4) | `67.6±1.4` / `62.5±1.4` (`253`) | `70.6±0.3` / `50.9±0.2` (`7.9%`) | **`75.7±1.1`** / `55.6±0.7` (`1008`) | `73.0±0.8` / **`63.2±0.8`** (`492`) | `67.8±0.9` / `60.2±0.9` (`382`, `7.0%`) | `68.4±1.3` / `60.3±1.2` (`406`) |
+<!-- CBARR_RUN_END:kaggle_s5_20270102_v0930 -->

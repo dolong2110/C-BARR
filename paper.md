@@ -6,23 +6,23 @@
 
 ---
 
-## Current Manuscript Deliverables (`v0.9.28`)
+## Current Manuscript Deliverables (`v0.9.30`)
 
 | Deliverable | Path | Notes |
 | :--- | :--- | :--- |
-| **Double-Blind Submission PDF** | [`paper/main.pdf`](paper/main.pdf) | 32 pp., exact 9-page main body (`References` p. 10), `Anonymous Authors`, 16-item checklist, 0 Overfull `\hbox`, 0 leaks |
-| **arXiv Preprint PDF** | [`paper/main_preprint.pdf`](paper/main_preprint.pdf) | 24 pp., sole author **Long Chau Do** (Google, `longchaudo@google.com`), exact 9-page main body, no line numbers |
+| **Double-Blind Submission PDF** | [`paper/main.pdf`](paper/main.pdf) | 33 pp., exact 9-page main body (`References` p. 10), `Anonymous Authors`, 16-item checklist, 0 Overfull `\hbox`, 0 leaks |
+| **arXiv Preprint PDF** | [`paper/main_preprint.pdf`](paper/main_preprint.pdf) | 25 pp., sole author **Long Chau Do** (Google, `longchaudo@google.com`), exact 9-page main body, no line numbers |
 | **Canonical LaTeX Source** | [`paper/main.tex`](paper/main.tex) / [`paper/main_preprint.tex`](paper/main_preprint.tex) | 57/57 BibTeX parity ([`paper/references.bib`](paper/references.bib)), 0 Overfull `\hbox`, zero `.sty` overrides, dual-audited |
-| **Submission Checklist** | [`paper/checklist.tex`](paper/checklist.tex) | Completed and synced to `v0.9.28` |
-| **Tables & Vector Figures** | [`paper/tables/`](paper/tables/) & [`paper/figures/`](paper/figures/) | Includes `tab1`–`tab5` + new [`tab6_gpu_review_controls.tex`](paper/tables/tab6_gpu_review_controls.tex) (Tables 13–15), visually verified via PDF page QA |
+| **Submission Checklist** | [`paper/checklist.tex`](paper/checklist.tex) | Completed and synced to `v0.9.30` |
+| **Tables & Vector Figures** | [`paper/tables/`](paper/tables/) & [`paper/figures/`](paper/figures/) | Includes `tab1`–`tab5` + [`tab6_gpu_review_controls.tex`](paper/tables/tab6_gpu_review_controls.tex) (Tables 13–15), visually verified via PDF page QA |
 | **CPU Forensic Audit Ledger** | [`outputs/cpu_review_audit.json`](outputs/cpu_review_audit.json) | Reproducible via `python3 scripts/cpu_review_audit.py` (Gate-1+M2 isolation, pooled McNemar tests, stratified `E_hurt`, Part (i) Split CRC `24/24`, normalized `MATH-500`, 3-seed SDs) |
-| **GPU Review-Control JSONs (16 Completed)** | [`outputs/`](outputs/) (`ext_review_*.json`) | All 5 control families across 5 backbones (`Qwen3.5-4B/9B`, `Nemotron-Nano-9B-v2`, `Qwen3-4B`, `SmolLM3-3B`) |
-| **Anonymous Supplementary Archive** | [`dist/cbarr_supp_anonymous.zip`](dist/cbarr_supp_anonymous.zip) | Verified 0 identity leaks (`scripts/check_anonymity.sh` & `scripts/package_anonymous_supp.sh`), bundles all 16 GPU controls |
+| **GPU Review-Control JSONs (17 Completed)** | [`outputs/`](outputs/) (`ext_review_*.json`) | All 5 control families across 5 backbones (`Qwen3.5-4B/9B`, `Nemotron-Nano-9B-v2`, `Qwen3-4B`, `SmolLM3-3B`), incl. 4,500 official-sampling evals |
+| **Anonymous Supplementary Archive** | [`dist/cbarr_supp_anonymous.zip`](dist/cbarr_supp_anonymous.zip) | Verified 0 identity leaks (`scripts/check_anonymity.sh` & `scripts/package_anonymous_supp.sh`), bundles all 17 GPU controls |
 | **arXiv Source Tarball** | [`dist/cbarr_arxiv_preprint.tar.gz`](dist/cbarr_arxiv_preprint.tar.gz) | Includes standalone-compiled `main_preprint.bbl`, `tab6_gpu_review_controls.tex`, and comment-stripped `.tex` |
 
 ---
 
-## `v0.9.28` Integrated GPU Review Controls (16 Completed Controls Across All 5 Families)
+## `v0.9.30` Integrated GPU Review Controls (17 Completed Controls Across All 5 Families)
 
 All 5 external-review control families from **Review 1** (`A1–F1`, `V1–V8`) and **Review 2** (`N1–N13`) have been executed on GPU (`scripts/ext_review_controls.py`), verified against frozen JSONs, integrated into **Abstract, Intro, Secs. 4–8, Table 3, and Appendix C (Tables 13–15)**, and passed dual independent clarity + forensic audits:
 
@@ -38,10 +38,11 @@ All 5 external-review control families from **Review 1** (`A1–F1`, `V1–V8`) 
    - By contrast, full KV eviction (`Conv+KV`) cuts thinking-helped retention to `25.0%` / `11.1%` at $\alpha = 1.0$; `Nemotron-9B` exhibits an interior optimum at $\alpha = 0.75$ (`95.0%`, beating both $\alpha = 0$ [`8:0`, $p = 0.0078$] and $\alpha = 1$ [`8:1`, $p = 0.039$]).
 4. **Zero-Leakage Eval-Disjoint `diag_341_strict` `Conv+KV` $\alpha^*$ Selection (Both Non-`Qwen4` Hybrids, Table 14 Panel C):**
    - Strictly disjoint `diag_341_strict` confirms the exact same `Conv+KV` $\alpha^* = 1.00$ diagnostic peak as `diag_491` on `Q3.5-4B` ($n=237$: `85.7% -> 95.4%`) and `Nemotron-9B` ($n=98$: `89.8% -> 93.9%`), ruling out `eval_450` leakage (`dev_60`-gated `Ad+St` keeps surgery off on both models on `eval_450`).
-5. **Official Model-Card Sampling Control (3 Backbones, 2,700 Prompt-Seed Evals, Table 15):**
-   - `Qwen3.5-4B` ($T=1.0, \text{top-}p=0.95, \text{top-}k=20$, presence penalty `1.5`, 2 seeds `[42, 43]`): unclosed `B1b` still collapses (`36.4 ± 1.2%`, `56.9%` exh., `30.2%` loops, `U_0.05 = 1.7%`) vs. `B1b+FC` (`87.3%`, `1,910` tok, `U_0.05 = 49.1%`) and `M2` (`83.4 ± 1.1%`, `396` tok, `U_0.05 = 75.5%`, `1.6%` loops).
+5. **Official Model-Card Sampling Control (4 Backbones, 4,500 Prompt-Seed Evals, Table 15):**
    - `Qwen3-4B` ($T=0.6, \text{top-}p=0.95, \text{top-}k=20$, 3 seeds `[42, 43, 44]`): `M2` achieves top joint utility **`U_0.05 = 77.0 ± 0.4%`** (`84.1%`, `356` tok vs. `B1b+FC` `82.5%`, `1,317` tok, `U_0.05 = 56.1%`, `51.3%` loops).
-   - `SmolLM3-3B` ($T=0.6, \text{top-}p=0.95$, seed `42`): `B1b+FC` (`75.3%`, `U_0.05 = 55.3%`) and `s1(250)` (`72.7%`, `U_0.05 = 62.8%`) outperform `M2` (`66.9%`, `U_0.05 = 59.3%`), transparently documenting the small-dense boundary regime.
+   - `Qwen3.5-4B` ($T=1.0, \text{top-}p=0.95, \text{top-}k=20$, presence penalty `1.5`, 3 seeds `[42, 43, 44]`): unclosed `B1b` collapses (`35.1 ± 2.5%`, `58.0%` exh., `30.1%` loops, `U_0.05 = 0.3%`) vs. `B1b+FC` (`87.9 ± 1.3%`, `1,912` tok, `U_0.05 = 49.7%`) and `M2` (`82.8 ± 1.3%`, `395` tok, **`U_0.05 = 74.9 ± 1.4%`** tying `B0` at half the SD while edging `B0` on MacroAcc `82.8%` vs. `81.6%`, `1.6%` loops).
+   - `Nemotron-Nano-9B-v2` ($T=0.6, \text{top-}p=0.95, \text{top-}k=20$, seed `42`; seeds `43–44` queued on Kaggle with `288/450` of seed `43` cached): unclosed `B1b` drops to `64.2%` (`16.2%` exh., `20.9%` loops), while `M2` (`83.1%`, `238` tok, `U_0.05 = 78.3%`) beats `B1b+FC` (`67.1%`, `+11.2 pp`) and `s1(250)` (`75.2%`, `+3.1 pp`) on utility.
+   - `SmolLM3-3B` ($T=0.6, \text{top-}p=0.95$, 3 seeds `[42, 43, 44]`): `B1b+FC` (`75.7 ± 1.1%`, `U_0.05 = 55.6%`) and `s1(250)` (`73.0 ± 0.8%`, **`U_0.05 = 63.2 ± 0.8%`**) outperform `M2` (`67.8 ± 0.9%`, `U_0.05 = 60.2%`), transparently documenting the small-dense boundary regime.
 
 ---
 
@@ -54,16 +55,14 @@ All 5 external-review control families from **Review 1** (`A1–F1`, `V1–V8`) 
 
 ---
 
-## Optional Remaining Cluster Controls (`Qwen4` + Extra Stage 5 Seeds)
+## Optional Remaining Cluster Controls (`Qwen4` + `Nemotron-9B` Seeds `43–44`)
 
-All 16 priority non-`Qwen4` controls are complete and integrated in `v0.9.28`. When `maplecg-laozi` (8× L40, SM 8.9) or fresh GPU compute is available, these optional follow-up commands finish `Qwen4-35B-A3B-FP8` and the remaining Stage 5 seeds (`Q3.5-4B` seed 44, `SmolLM3-3B` seeds 43–44, `Nemotron-9B` seeds 42–44) with automatic incremental caching and GitHub sync:
+All 17 priority non-`Qwen4` controls are complete and integrated in `v0.9.30` (including full 3-seed official sampling for `Qwen3-4B`, `Qwen3.5-4B`, and `SmolLM3-3B`, plus `Nemotron-9B` seed `42` and `288/450` cached items of seed `43`). Two Kaggle `GPU T4 x2` commits are queued to finish `Nemotron-9B` seeds `43` & `44`; on `maplecg-laozi` (8× L40, SM 8.9), these commands finish `Nemotron-9B` seeds `43–44` and `Qwen4-35B-A3B-FP8`:
 
 ```bash
 cd ~/C-BARR && git pull --rebase origin master
 
-# 1. Remaining Stage 5 official-sampling seeds (auto-resumes cached seeds 42/43)
-python3 scripts/ext_review_controls.py --model Qwen/Qwen3.5-4B --controls official_sampling --seeds 42,43,44 --out-dir outputs --batch-size 16
-python3 scripts/ext_review_controls.py --model HuggingFaceTB/SmolLM3-3B --controls official_sampling --seeds 42,43,44 --out-dir outputs --batch-size 16
+# 1. Finish Nemotron-9B seeds 43-44 (auto-resumes cached 450 s42 + 288 s43 rows)
 python3 scripts/ext_review_controls.py --model nvidia/NVIDIA-Nemotron-Nano-9B-v2 --controls official_sampling --seeds 42,43,44 --out-dir outputs --batch-size 16
 
 # 2. Qwen4-35B-A3B-FP8 controls (requires >=2x L40 SM 8.9 or Hopper H100/H200 native FP8)
